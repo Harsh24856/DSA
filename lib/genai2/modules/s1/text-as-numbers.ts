@@ -1,7 +1,7 @@
 // Stage 1: turning text into vectors. One-hot, bag of words, TF-IDF with cosine similarity, and word2vec. Every number below is computed here or in stages/s1.calc.ts.
 // Tokenisation and the transformer's embedding table are stage 4; this module stops at whole words.
 import type { GModule } from "../../types.ts";
-import { CORPUS, cosine, COUNTS, DOCS, embCos, fmt, idf, SENT, skipPairs, VOCAB, W2V_CFG } from "../../stages/s1.calc.ts";
+import { CORPUS, cosine, COUNTS, DOCS, embCos, fmt, idf, SENT, skipPairs, tokens, VOCAB, W2V_CFG } from "../../stages/s1.calc.ts";
 
 // predict: the weight of a word found in every document
 const theJ = VOCAB.indexOf("the"), theCount = COUNTS[0][theJ];
@@ -18,6 +18,11 @@ const [dfThe, dfCat] = [VOCAB.indexOf("the"), VOCAB.indexOf("cat")].map((j) => C
 const WIN = 2, nPairs = skipPairs(SENT, WIN).length;
 // concept: one-hot length
 const VOC = 50000;
+
+// points: non-zero entries, scored pairs per sentence, word order
+const nz = new Set(tokens(DOCS[0])).size, scored = nPairs * (1 + W2V_CFG.negatives);
+const bagOf = (s: string) => s.split(" ").sort().join(" ");
+if (bagOf("dog bites man") !== bagOf("man bites dog")) throw new Error("the two sentences no longer share a bag");
 
 export const TEXT_AS_NUMBERS: GModule = {
   id: "text-as-numbers",
@@ -38,6 +43,12 @@ export const TEXT_AS_NUMBERS: GModule = {
     { kind: "play", id: "s1-idf" },
     { kind: "text", md: "**Word2vec** learns short, dense vectors from raw text, with no labels. The idea: words used in the same company mean similar things. Train a tiny model to tell real neighbour pairs from random ones, and words that share neighbours are pushed toward the same vectors.\n\nAn LLM's embedding table, in stage 4, holds learned vectors of the same kind. A whole text's simplest vector is the mean of its word vectors; [[rag-ingest]] (later, stage 7) uses trained sentence encoders instead." },
     { kind: "flow", id: "s1-w2v" },
+    { kind: "points", title: "How it works", items: [
+      `**Sparse storage.** A document vector over ${VOC.toLocaleString("en-US")} words is almost all zeros: "${DOCS[0]}" has ${nz} non-zero entries. Store only (index, value) pairs, ${nz} instead of ${VOC.toLocaleString("en-US")} numbers, and a matrix product can skip the zeros. Word2vec vectors are the opposite: short and fully used.`,
+      `**Normalise once.** Dividing each vector by its length makes cosine similarity a plain dot product. A search is then one matrix times the query vector, and a long document gets no head start from its length.`,
+      `**One pass is many small updates.** With window ${WIN}, "${SENT.join(" ")}" gives ${nPairs} (centre, context) pairs. Each is one true example plus ${W2V_CFG.negatives} random negatives: ${nPairs} × ${1 + W2V_CFG.negatives} = ${scored} scored pairs, each moving two vectors a little.`,
+      `**Two tables, one kept.** Training holds a centre vector and a context vector per word, because a word plays both roles. Afterwards the centre vectors, or the average of both, are used as the word's embedding.`,
+    ] },
     {
       kind: "compare",
       head: ["", "One-hot", "Bag of words", "TF-IDF", "Word2vec"],
@@ -83,6 +94,15 @@ assert order[0] == 4                       # both query words are in the last do
 assert idf[col["the"]] < idf[col["red"]]    # common words weigh less than rare ones
 `,
     },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Order is lost.** "dog bites man" and "man bites dog" have the same counts, so bag of words and TF-IDF cannot tell who bit whom. Word pairs recover a little; sequence models recover the rest.`,
+      `**One vector per word.** "Bank" by a river and "bank" by a loan share one vector, a blend of both uses. Contextual embeddings, later in the course, give each occurrence its own vector.`,
+      `**Words it never saw.** A word outside the vocabulary has no slot or vector, so misspellings and new names vanish. Subword tokens, covered in a later stage, split them into known pieces.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**"TF-IDF or embeddings for search?"** TF-IDF matches exact words, needs no training and handles rare terms such as names and codes well. Embeddings match meaning, so "car" finds "automobile", but can miss exact terms. Real systems often combine both.`,
+      `**"Why a log in idf, and why cosine?"** The log stops a very rare word from dominating: a word in 1 of ${BN} documents weighs ${fmt(idf(BN, 1))}, not ${BN}. Cosine compares direction, so document length does not matter.`,
+    ] },
   ],
   keyPoints: [
     "One-hot gives each word its own slot; any two different words have cosine similarity 0, so it encodes no meaning.",

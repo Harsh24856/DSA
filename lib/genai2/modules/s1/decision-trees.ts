@@ -25,6 +25,13 @@ const XOR = [{ x: 2, y: 2, c: 0 }, { x: 8, y: 8, c: 0 }, { x: 2, y: 8, c: 1 }, {
 const xorGain = bestSplit([...XOR], "gini")!.gain, xorTree = grow([...XOR], { maxDepth: 5 });
 if (xorGain > 1e-12 || xorTree.kids) throw new Error("a cut now helps on XOR: fix the greedy explain answer");
 
+// points: candidate cuts, bagging variance, leaf shares, root cuts across bootstrap samples
+const nCuts = (["x", "y"] as const).reduce((s, f) => s + new Set(TREE_TRAIN.map((p) => p[f])).size - 1, 0);
+const [BV, BB, BR] = [1, 100, 0.3], varIndep = BV / BB, varCorr = BR * BV + ((1 - BR) * BV) / BB;
+const nTrees = FOREST.trees.length, LD = [4, 1];
+const rootCuts = new Set(FOREST.trees.map((t) => { const s = bestSplit(t.boot, "gini")!; return `${F[s.f]} < ${s.t}`; }));
+if (rootCuts.size < 2) throw new Error("every bootstrap sample now has the same root cut: fix the instability point");
+
 export const DECISION_TREES: GModule = {
   id: "decision-trees",
   stage: 1,
@@ -46,6 +53,12 @@ export const DECISION_TREES: GModule = {
     { kind: "text", md: `**Depth is the knob.** A deep tree can box in every training point, noise included. Here depth ${shallow.depth} scores ${pct(shallow.train)} on training and ${pct(shallow.test)} on test; fully grown it scores ${pct(full.train)} and ${pct(full.test)}. Brake it with a max depth, a minimum of points per leaf or a minimum gain, or grow it fully and **prune** the splits validation does not support. Trees need no feature scaling: a cut only compares values.` },
     { kind: "flow", id: "s1-forest" },
     { kind: "text", md: `**Random forest = bagging + random features.** **Bagging** trains each tree on a bootstrap sample: n draws with replacement, which holds about ${pct(1 - Math.exp(-1))} of the distinct points (${pct(drawn50)} for n = ${TREE_TRAIN.length}). A random forest also lets each split try only a random subset of the features, so the trees disagree more and averaging cancels more noise. The points a tree never drew, **out of bag**, give a free validation score.` },
+    { kind: "points", title: "How it works", items: [
+      `**Regression trees use the same loop.** A leaf predicts the mean of its targets, and a cut is chosen to minimise the summed squared distance of the targets to their side's mean, the variance reduction. Boosting's stumps, one cut each, are exactly this.`,
+      `**How many cuts are tried.** For each feature, one candidate between each pair of neighbouring sorted values: the ${TREE_TRAIN.length} training points give ${nCuts} at the root. Sorting once and moving running counts across the values scores them all in one pass, not by recounting each.`,
+      `**Bagging's variance maths.** Averaging B predictions of variance σ² gives σ² / B if they are independent. Trees on overlapping samples are correlated, with correlation ρ: variance = ρ σ² + (1 - ρ) σ² / B. For σ² = ${BV}, B = ${BB}: ${fmt(varIndep)} if independent, ${fmt(varCorr)} at ρ = ${BR}. Random features lower ρ.`,
+      `**A leaf is a probability too.** A leaf with ${LD[0]} dots and ${LD[1]} ring predicts the dot share, ${fmt(LD[0] / (LD[0] + LD[1]))}. Fully grown leaves are pure, so one deep tree says 0 or 1. A forest of ${nTrees} trees votes in steps of ${fmt(1 / nTrees)}. Check calibration before treating a share as a probability.`,
+    ] },
     { kind: "flow", id: "s1-boost" },
     { kind: "text", md: "**Boosting** builds trees in sequence. Each new, shallow tree fits the **residuals**, what the ensemble so far still gets wrong; for squared error the residual is the negative gradient of the loss, hence **gradient boosting**. A learning rate shrinks each tree's say. Bagging mainly cuts variance; boosting mainly cuts bias, and it overfits if rounds are added without checking validation error." },
     {
@@ -92,6 +105,16 @@ assert score < gini(y)
 assert abs(t - (6 if f == 0 else 3)) < 1.5               # it finds one of the two real edges
 `,
     },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Unstable.** A small change in the data can change the root cut, and every cut below it. The ${nTrees} bootstrap samples of the forest walk-through give ${rootCuts.size} different root cuts. That variance is why one deep tree is a poor model and an average of trees a good one.`,
+      `**No extrapolation.** A tree predicts a stored average, so outside the training range it repeats the edge leaf's value. A trend that keeps rising looks flat to a tree.`,
+      `**Axis-parallel cuts.** A diagonal boundary needs a staircase of cuts, and on XOR no single first cut helps. Add a combined feature such as x1 - x2, or use a model with sloped boundaries.`,
+      `**Biased importance.** Counting the impurity each feature removes favours features with many distinct values, which offer more cuts to get lucky with. Check with permutation importance on held-out data.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**"Random forest or gradient boosting?"** Forest: deep trees in parallel, cuts variance, hard to overfit, few knobs. Boosting: shallow trees in sequence, cuts bias, often more accurate when tuned, but overfits with too many rounds. Start with a forest as the baseline.`,
+      `**"Why is tree building greedy?"** Finding the best whole tree is NP-hard, so each node takes the best single cut. Greedy cannot see that two cuts together would help, which is the XOR failure.`,
+    ] },
   ],
   keyPoints: [
     "A tree splits on one feature and threshold at a time; leaves predict the majority class or the mean.",
