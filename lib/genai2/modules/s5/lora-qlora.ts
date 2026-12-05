@@ -12,6 +12,18 @@ const m7 = ftMemory(7, 16), adapterMB = (m7.T * 2) / 1e6;
 // output: shape and rank of B @ A
 const [OD, OR, OK] = [6, 2, 5];
 
+// points: the gradient at step 0, which layers, 4-bit overhead, activations, merging into 4 bits, last layers against LoRA, many adapters
+const mm = (M: number[][], v: number[]) => M.map((row) => row.reduce((s, x, j) => s + x * v[j], 0));
+const norm = (M: number[][]) => Math.sqrt(M.flat().reduce((s, x) => s + x * x, 0));
+const GX = [1, 2, -1, 0.5], GA = [[0.1, -0.2, 0.3, 0.1], [0.05, 0.1, -0.1, 0.2]], GB0 = [[0, 0], [0, 0], [0, 0], [0, 0]], GUP = [1, -1, 0.5, 2];
+const Ax = mm(GA, GX), dB = GUP.map((g) => Ax.map((a) => g * a));                  // dL/dB = g (A x)^T
+const BtG = [0, 1].map((j) => GB0.reduce((s, row, i) => s + row[j] * GUP[i], 0)), dA = BtG.map((b) => GX.map((x) => b * x));  // dL/dA = (B^T g) x^T
+const [LAYERS, RR] = [32, 16], attnPer = 4 * 2 * D * RR, mlpPer = 2 * (D + 4 * D) * RR, attnAll = LAYERS * attnPer, allLin = LAYERS * (attnPer + mlpPer);
+const [BLK, SCALE_BITS] = [64, 32], bitsPer = (BLK * 4 + SCALE_BITS) / BLK, base4GB = (7e9 * bitsPer) / 8 / 1e9;
+const [ACT_B, ACT_S] = [8, 4096], oneAct = ACT_B * ACT_S * D * 2, actGB = (oneAct * LAYERS) / 1e9;
+const lastFull = 4 * 12 * m7.d ** 2;
+const NAD = 100, adaptersGB = (NAD * adapterMB) / 1e3, copiesGB = NAD * 7 * 2;
+
 export const LORA_QLORA: GModule = {
   id: "lora-qlora",
   stage: 5,
@@ -64,6 +76,19 @@ print("trainable:", A.size + B.size, "against", W.size)
 assert np.linalg.matrix_rank(delta) == r
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**At step 0 only B learns.** For \`h = W x + (α/r) B A x\` with upstream gradient g, \`dB = g (A x)ᵀ\` and \`dA = (Bᵀ g) xᵀ\` (leaving out α/r). With B = 0, a small check gives ‖dB‖ = ${norm(dB).toFixed(2)} and ‖dA‖ = ${norm(dA).toFixed(2)}. After B moves, A gets gradients too.`,
+      `**Which layers get adapters is a size choice.** At d = ${n0(D)} and r = ${RR}, one layer's four attention projections cost ${n0(attnPer)} adapter numbers; adding a 4d-wide MLP's two matrices adds ${n0(mlpPer)}. Over ${LAYERS} layers that is ${n0(attnAll)} against ${n0(allLin)}, ${(allLin / attnAll).toFixed(2)} times more.`,
+      `**4-bit storage costs a little more than 4 bits.** Weights are quantised in blocks that each keep a scale. With blocks of ${BLK} and a ${SCALE_BITS}-bit scale (an example size), a weight costs ${bitsPer} bits, not 4. A 7B base is ${base4GB.toFixed(2)} GB, not the 3.50 GB that half a byte each gives.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**LoRA does not shrink activations.** LoRA cuts optimizer and gradient memory, but backward still needs the layer inputs. One bf16 hidden-state tensor at batch ${ACT_B}, length ${n0(ACT_S)} and d = ${n0(D)} is ${(oneAct / 1e9).toFixed(2)} GB, ${actGB.toFixed(1)} GB over ${LAYERS} layers, and a layer saves several. Gradient checkpointing and shorter sequences help.`,
+      `**Merging into a 4-bit base is lossy.** The merged weight must be stored on the 4-bit grid, which has only ${2 ** 4} levels, so a small update can round away. Merge into a 16-bit copy of the base, or keep the adapter separate when serving.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Why not just train the last few layers?** Training the last 4 of ${LAYERS} layers in full is about ${big(lastFull)} numbers if a layer holds 12 d², against ${big(m7.T)} for rank-${RR} adapters on all attention projections. LoRA touches every layer with a small change, not a few layers with a big one.`,
+      `**What does serving many adapters look like?** One bf16 base is 14 GB. ${NAD} adapters of ${n0(adapterMB)} MB add ${adaptersGB.toFixed(1)} GB; ${NAD} merged copies would take ${n0(copiesGB)} GB. The catch: requests with different adapters are harder to batch together.`,
+    ] },
   ],
   keyPoints: [
     "LoRA freezes the weight W and learns its change as B A, with B of size d × r and A of size r × d, r small.",

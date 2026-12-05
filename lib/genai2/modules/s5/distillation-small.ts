@@ -1,6 +1,7 @@
 // Stage 5: Distillation and small models. Every number below is computed here.
 import type { GModule } from "../../types.ts";
 import { softmaxT } from "../../stages/s5.flows.ts";
+import { KD_LOGITS, sci } from "../../stages/s5.play.ts";
 
 const r2 = (x: number) => x.toFixed(2);
 
@@ -15,6 +16,16 @@ const Z = [1, 2, 3];
 const nearUniform = softmaxT(Z, 100).map(r2);
 // trap and text: gradient of the soft loss shrinks like 1 / T^2
 const TT = 4;
+
+// points: information in the targets, cost of making the data, storing logits, the tail, stacking savings, best of n
+const n0 = (x: number) => x.toLocaleString("en-US");
+const ent = (p: number[]) => -p.reduce((s, x) => s + (x > 0 ? x * Math.log(x) : 0), 0);
+const [pT1, pT4] = [softmaxT(KD_LOGITS, 1), softmaxT(KD_LOGITS, TT)], [h1, h4, hMax] = [ent(pT1), ent(pT4), Math.log(KD_LOGITS.length)];
+const top2 = (p: number[]) => [...p].sort((a, b) => b - a).slice(0, 2).reduce((a, b) => a + b, 0);
+const [NPROB, NSAMP, ANSLEN, KEEP] = [100_000, 8, 1000, 0.5], genToks = NPROB * NSAMP * ANSLEN, genF = 2 * BIG * 1e9 * genToks, trainF = 6 * SMALL * 1e9 * genToks * KEEP;
+const [VOC, KTOP, STORE_TOKS] = [50_000, 20, 1e9], fullTB = (VOC * 2 * STORE_TOKS) / 1e12, topGB = (KTOP * (2 + 4) * STORE_TOKS) / 1e9;
+const [PBIG, TRIES] = [0.5, 8], bestOf = 1 - (1 - PBIG) ** TRIES;
+const bf = (n: number) => n * 2, q4 = (n: number) => n * 0.5;
 
 export const DISTILLATION_SMALL: GModule = {
   id: "distillation-small",
@@ -65,6 +76,20 @@ print("loss if the student copies the teacher:", round(float(kd_loss(teacher, te
 assert kd_loss(teacher, teacher, 0) < kd_loss(teacher, student, 0)
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Temperature sets how much the targets say.** On the walk-through's ${KD_LOGITS.length} classes the teacher's entropy is ${h1.toFixed(2)} nats at T = 1, near a one-hot label, and ${h4.toFixed(2)} at T = ${TT}, out of at most ${hMax.toFixed(2)}. At T = 1 the soft loss says little beyond the label; at T = ${TT} the runner-up classes carry signal.`,
+      `**Making the data is the main bill.** ${n0(NPROB)} problems, ${NSAMP} answers each, ${n0(ANSLEN)} tokens: ${n0(genToks)} tokens from the teacher, about ${sci(genF)} FLOPs at 2N per token. Keeping the ${KEEP * 100}% verified right and one pass of fine-tuning a ${SMALL}B student costs ${sci(trainF)}, ${(genF / trainF).toFixed(1)} times less.`,
+      `**Logits are large to store.** A full ${n0(VOC)}-value distribution in 2 bytes is ${n0(VOC * 2)} bytes per token, ${fullTB.toFixed(0)} TB for ${STORE_TOKS / 1e9}B tokens. The top ${KTOP} values with a 4-byte index each take ${n0(KTOP * 6)} bytes, ${topGB.toFixed(0)} GB. The alternative is to run the teacher alongside the student.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Cutting to the top few drops the tail.** The top 2 classes hold ${r2(top2(pT1))} of the mass at T = 1 but ${r2(top2(pT4))} at T = ${TT}. A softened teacher spreads its signal into the tail, so a short list throws away what the temperature added.`,
+      `**The temperature belongs to training only.** The student is trained so that its logits divided by T match the teacher's. At serving time it runs at T = 1, which, if the match were exact, gives the teacher's own T = 1 distribution. Serving at T = ${TT} would give flat, vague answers.`,
+      `**Copying the form is not copying the skill.** A student can learn the teacher's tone and long reasoning layout without its ability. Score it on held-out tasks, not on how much it sounds like the teacher.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Do distillation and quantisation stack?** Yes. A ${BIG}B model in bf16 is ${bf(BIG)} GB. A ${SMALL}B student is ${bf(SMALL)} GB in bf16 and ${q4(SMALL)} GB in 4 bits, ${Math.round(bf(BIG) / q4(SMALL))} times smaller than the teacher. Say what you measured after each step.`,
+      `**Can the student beat the teacher?** On the teacher's own skill, rarely. But a verified filter keeps only right traces. If a teacher passes ${PBIG * 100}% of single tries on a problem, it has a right answer within ${TRIES} tries with probability ${bestOf.toFixed(3)}, so the student learns from the teacher's best.`,
+    ] },
   ],
   keyPoints: [
     "Distillation trains a small student to match a big teacher's outputs instead of, or as well as, the true labels.",
