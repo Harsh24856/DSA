@@ -26,6 +26,11 @@ const KEYS = ["the", "keys", "to", "the", "old", "cabinet", "are"], gap = KEYS.l
 const WIN = 3;
 // output: Counter equality
 const SENT = ["not", "bad", "good"];
+// points: orderings hidden by a bag, trigram sparsity, training examples per sentence, negation at a distance, factorial, sequential steps
+const fact = (n: number): number => (n <= 1 ? 1 : n * fact(n - 1));
+const TOKENS = 1e9, trigrams = V ** 3, seenMax = TOKENS / trigrams;
+const NEG = ["not", "very", "good"], negPairs = pairs(NEG), negSeen = negPairs.includes("not good");
+const TEN = 10, LEN = 1000;
 
 export const WHY_ORDER_MATTERS: GModule = {
   id: "why-order-matters",
@@ -111,6 +116,19 @@ assert cosine(vec(bi(a), pairs), vec(bi(b), pairs)) == 0
 `,
     },
     { kind: "text", md: "**What we want instead:** read one token at a time, keep a running summary of the past, and use the same weights at every step. Then the model handles any length, a pattern learned at position 3 also works at position 30, and the weight count does not grow with the sentence. That is a recurrent network, the next module." },
+    { kind: "points", title: "How it works", items: [
+      `**A bag hides every reordering.** Counting words is the same operation for any order of the same words, so the model sees one vector for all of them. Three distinct words have ${fact(3)} orders, all mapped to one count vector, and the model has no way to prefer one of them.`,
+      `**Longer n-grams run out of data.** Of ${n0(trigrams)} possible trigrams over ${n0(V)} words, a corpus of ${n0(TOKENS)} tokens holds at most ${n0(TOKENS)} trigram positions, so at most ${(seenMax * 100).toFixed(1)}% of them can ever be seen. Most counts are zero, so the model cannot learn most of them.`,
+      `**Order also gives free training data.** The chain rule turns one sentence into one prediction per word: "${KEYS.join(" ")}" gives ${KEYS.length - 1} examples (every word after the first, each predicted from the words before it), with no labelling. This is why next-token training scales.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Bigrams still miss a negation at a distance.** The bigrams of "${NEG.join(" ")}" are ${negPairs.map((p) => `"${p}"`).join(" and ")}. The pair "not good" is ${negSeen ? "present" : "absent"}, so a bigram model sees the two words "not" and "good" but not that one negates the other.`,
+      `**Order is not always worth paying for.** For a task decided by which words appear, such as the topic of a long document, a bag of words is a strong, cheap baseline. A model that reads order costs more and may add little. Measure against the bag first.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**When would you still use a bag of words?** For topic labelling, search and quick baselines, where counts decide the answer. Say what it loses: a bag of ${TEN} distinct words stands for ${n0(fact(TEN))} different orderings, and meaning can change between them.`,
+      `**What does a recurrent net cost you compared with a window?** Parallelism. A window MLP computes all positions in one matrix product. A recurrent net needs the state from step t - 1 to start step t, so ${n0(LEN)} tokens take ${n0(LEN)} dependent steps. Weights stay fixed, but time grows with length.`,
+    ] },
   ],
   keyPoints: [
     "Word order carries meaning: a bag of words gives \"dog bites man\" and \"man bites dog\" the same vector.",
