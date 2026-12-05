@@ -7,6 +7,7 @@ import { ArrowRight, CaretDown, Check, Code } from "@phosphor-icons/react";
 import { STAGES, entry, moduleKey, nextUp } from "@/lib/genai2/core";
 import { usePatterns } from "@/lib/patternStore";
 import { Bar, Count } from "@/components/ui";
+import { NEETCODE, ncKey } from "@/lib/genai2/practice";
 import { ProgressCard } from "@/components/ProgressCard";
 
 const ALL = STAGES.flatMap((s) => s.modules);
@@ -59,6 +60,12 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
       </nav>
 
       {children}
+
+      <Link href="/genai/practice" className="card flex items-start gap-3 p-4 transition hover:border-line-strong hover:bg-surface-2 active:scale-[0.99]">
+        <span className="badge-icon"><Code size={16} aria-hidden /></span>
+        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Practice on NeetCode</span><span className="mt-1 block text-xs text-muted">{NEETCODE.length} machine learning problems, grouped by topic and linked to modules.</span></span>
+        <span className="pill pill-muted num shrink-0 text-xs">{NEETCODE.filter((p) => done[ncKey(p.id)]).length}/{NEETCODE.length}</span>
+      </Link>
 
       {labs.length > 0 && (
         <section aria-labelledby="gl-labs" className="flex flex-col gap-3">

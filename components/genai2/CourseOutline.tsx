@@ -45,6 +45,7 @@ export function CourseOutline({ current }: { current: string }) {
           </div>
         );
       })}
+      <Link href="/genai/practice" className="mt-1 rounded-control px-2 py-2 text-sm font-medium text-muted transition-colors hover:bg-surface-2 hover:text-ink">Practice on NeetCode</Link>
     </nav>
   );
 }

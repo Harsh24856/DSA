@@ -8,6 +8,8 @@ import type { GModule } from "@/lib/genai2/core";
 import { usePatterns } from "@/lib/patternStore";
 import { BlockView } from "./Blocks";
 import { CourseOutline } from "./CourseOutline";
+import { ModulePractice } from "./PracticeList";
+import { NEETCODE } from "@/lib/genai2/practice";
 import { ginline, Questions } from "./Questions";
 
 type Nav = { id: string; title: string } | null;
@@ -18,7 +20,8 @@ export function ModuleView({ module: m, prev, next, lab = null }: { module: GMod
   const id = m.id, on = !!done[moduleKey(id)];
   const stage = STAGES.find((s) => s.n === m.stage)!;
   const pos = stage.modules.findIndex((e) => e.id === id) + 1;
-  const jumps: [string, string][] = [["gm-learn", "Learn"], ["gk-title", "Key points"], ...(lab ? [["gl-title", "Lab"] as [string, string]] : []), ["gq-list", "Questions"]];
+  const hasNc = NEETCODE.some((p) => p.module === id || p.also?.includes(id));
+  const jumps: [string, string][] = [["gm-learn", "Learn"], ["gk-title", "Key points"], ...(hasNc ? [["gn-title", "Practice"] as [string, string]] : []), ...(lab ? [["gl-title", "Lab"] as [string, string]] : []), ["gq-list", "Questions"]];
 
   return (
     <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
@@ -67,6 +70,8 @@ export function ModuleView({ module: m, prev, next, lab = null }: { module: GMod
             </ol>
           </section>
         )}
+
+        <ModulePractice id={id} />
 
         {lab && (
           <section className="card flex flex-col gap-3 p-6 sm:flex-row sm:items-center sm:justify-between" aria-labelledby="gl-title">
