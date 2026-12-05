@@ -21,7 +21,6 @@ const [RN, PADN] = [5, 2], padW = PADN / RN;
 const [PN, PP2] = [6, 3];
 let prefixPairs = 0; for (let i = 0; i < PN; i++) for (let j = 0; j <= i; j++) prefixPairs++;
 const prefixLm = Array.from({ length: PN }, (_, i) => (i < PP2 ? PP2 : i + 1)).reduce((a, b) => a + b, 0);
-const crossCache = 2 * ES * ED * EL2;
 
 export const ENCODER_DECODER: GModule = {
   id: "encoder-decoder",
@@ -92,11 +91,11 @@ assert np.allclose(w.sum(-1), 1)
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Cross-attention needs the source padding mask too.** Say a batch pads a source of ${RN - PADN} real tokens to ${RN}. With equal scores, unmasked pad keys take ${padW} of every target token's weight, ${PADN} of ${RN} shares. The decoder's causal mask does nothing for this; the source mask must be applied to the keys.`,
-      `**A long source makes the encoder the cost.** Summarising ${n0(LS)} tokens into ${LT} scores ${n0(pl.enc)} encoder pairs, against ${n0(pl.dec)} for the decoder's self-attention and ${n0(pl.cross)} for cross-attention. Appending text to a source changes every encoder output, so it cannot reuse earlier work the way a causal cache does.`,
+      `**A long source makes the encoder the cost.** Summarising ${n0(LS)} tokens into ${LT} scores ${n0(pl.enc)} encoder pairs, against ${n0(pl.dec)} for the decoder's self-attention and ${n0(pl.cross)} for cross-attention. Appending text to a source changes every encoder output, so it cannot reuse earlier work the way a causal cache can ([[decoding]], next).`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**Can a decoder-only model get bidirectional reading of the prompt?** Yes: a prefix mask lets the prompt tokens see each other and keeps the causal mask for the rest. For ${PN} tokens with a ${PP2}-token prefix it opens ${prefixLm} pairs, against ${prefixPairs} for the plain causal mask. It recovers some of the encoder's reading inside one stack.`,
-      `**What does an encoder-decoder keep while generating?** Two things: the cross-attention keys and values of the source, fixed for the whole answer (${n0(crossCache)} numbers for ${ES} tokens, ${EL2} layers, d = ${ED}), and the decoder's own self-attention cache, which grows with each token written.`,
+      `**Can a decoder-only model translate as well, and at what cost?** Yes: the source sits in the prompt. At the last of ${ET} output tokens it reads ${ES + ET} keys, the same ${ET + ES} as an encoder-decoder's ${ET} self keys plus ${ES} source keys. The difference is what each source token saw: left only, unless a prefix mask is used.`,
     ] },
   ],
   keyPoints: [

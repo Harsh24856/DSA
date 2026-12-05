@@ -143,12 +143,12 @@ assert torch.allclose(layer(x2)[:, :-1], y[:, :-1], atol=1e-6)   # causal: earli
 `,
     },
     { kind: "points", title: "How it works", items: [
-      `**An output is a mix, so it stays inside the values.** Weights are not negative and sum to 1, so every output number lies between the smallest and largest value in its column. In the code above, token 4 gets [${last.map(r2).join(", ")}], while the columns peak at [${colMax.join(", ")}]. Attention blends, never extrapolates.`,
+      `**An output is a mix, so it stays inside the values.** Weights are not negative and sum to 1, so every output number lies between the smallest and largest value in its column. With Q = K = V = [${XS.map((r) => `[${r.join(",")}]`).join(",")}] and a causal mask, token 4 gets [${last.map(r2).join(", ")}], inside the column peaks [${colMax.join(", ")}].`,
       `**Only the product W_Q W_Kᵀ matters for scores.** The score is \`x_i W_Q W_Kᵀ x_jᵀ\`, so the two matrices act as one d × d map of rank at most the head size. At d = ${RD} and head size ${RK} it has ${n0(RD * RD)} entries but only ${n0(2 * RD * RK)} weights, a quarter.`,
-      `**The weights do not depend on n.** The projections have ${n0(4 * RD * RD)} weights at d = ${RD}, whether the input has 10 tokens or 10,000. Only the number of scores changes. The same query and key functions apply at every position, which is why one trained layer accepts any length (the position scheme is a separate limit).`,
+      `**One layer, any length.** The ${n0(4 * RD * RD)} weights at d = ${RD} do not depend on n ([[attention-fix]] shows why). So one trained layer accepts any length, and its output for a token depends on the others only through the softmax weights. The position scheme, not these weights, sets the practical limit.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**Weight dilutes as the context grows.** A key that leads the others by ${DM2} in score holds e^${DM2} / (e^${DM2} + n - 1) of the weight: ${r2(dil(DM2, DN1))} at n = ${n0(DN1)}, ${dil(DM2, DN2).toFixed(3)} at n = ${n0(DN2)}. To hold ${WANT} against ${n0(NCOMP - 1)} equal rivals, the lead must be ${needLead.toFixed(1)}. Long inputs need sharper scores.`,
+      `**Weight dilutes as the context grows.** A key that leads the others by ${DM2} in score holds e^${DM2} / (e^${DM2} + n - 1) of the weight, the formula from [[attention-fix]]: ${r2(dil(DM2, DN1))} at n = ${n0(DN1)}, ${dil(DM2, DN2).toFixed(3)} at n = ${n0(DN2)}. To hold ${WANT} against ${n0(NCOMP - 1)} rivals the lead must be ${needLead.toFixed(1)}: long inputs need sharper scores.`,
       `**Pure averaging erases differences.** With no learned weights, no residual and no FFN, applying plain attention (no mask) again and again shrinks the largest spread between tokens from ${spread(passes[0]).toFixed(2)} to ${spread(passes[1]).toFixed(2)}, ${spread(passes[2]).toFixed(2)}, then below 0.001 at pass 3. Real stacks avoid this with residuals and FFNs ([[transformer-block]], next).`,
     ] },
     { kind: "points", title: "Interview angle", items: [

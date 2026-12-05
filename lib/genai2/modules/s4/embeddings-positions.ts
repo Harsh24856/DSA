@@ -34,7 +34,7 @@ const rotErr = Math.max(...Array.from({ length: SD / 2 }, (_, i) => {
   return Math.abs(a * Math.cos(t) + b * Math.sin(t) - c) + Math.abs(-a * Math.sin(t) + b * Math.cos(t) - e);
 }));
 if (rotErr > 1e-9 || Math.abs(sinDot(SP, SK) - sinDot(SQ, SK)) > 1e-9) throw new Error("sinusoid rotation");
-const [HD] = [128], waveFast = 2 * Math.PI, waveSlow = 2 * Math.PI * 10000 ** ((HD - 2) / HD);
+const waveFast = 2 * Math.PI, waveSlow = 2 * Math.PI * 10000 ** ((SD - 2) / SD);
 const [ALM, ALD] = [0.25, 10], alPen = ALM * ALD;
 const cosTypical = 1 / Math.sqrt(ED);
 
@@ -118,14 +118,14 @@ assert np.isclose(np.linalg.norm(rope(q, 7)), np.linalg.norm(q))   # a rotation 
     { kind: "points", title: "How it works", items: [
       `**Only the rows in the batch get a gradient.** A batch of ${n0(BT)} tokens touches at most ${n0(BT)} of the ${n0(EV)} rows, ${pct(rowShare)} of the table. Rare tokens appear in few batches, so their rows train slowly. This is the cost of a large vocabulary that [[tokenisation-bpe]] trades against short sequences.`,
       `**A sinusoid pair is an arrow, so a shift is a turn.** Position p + ${SK} is position p with each pair turned ${SK} times its speed. Two position vectors' dot product depends on the gap alone: at d = ${SD}, positions ${SP}, ${SP + SK} give ${sinDot(SP, SK).toFixed(2)} and ${SQ}, ${SQ + SK} give ${sinDot(SQ, SK).toFixed(2)}. RoPE does this to q and k.`,
-      `**Base 10000 spans neighbours to tens of thousands of tokens.** A pair with speed w repeats every 2π / w positions. At head size ${HD} the fastest pair repeats every ${waveFast.toFixed(1)} positions and the slowest every ${n0(Math.round(waveSlow))}. Fast pairs separate neighbours, slow pairs separate far positions.`,
+      `**Base 10000 spans neighbours to tens of thousands of tokens.** A pair with speed w repeats every 2π / w positions. At d = ${SD} the fastest pair repeats every ${waveFast.toFixed(1)} positions and the slowest every ${n0(Math.round(waveSlow))}, so one vector covers both scales.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**Stretching blurs neighbours.** Dividing positions by ${STRETCH} makes two adjacent tokens differ by ${(1 / STRETCH).toFixed(2)} radians in the fastest pair, not 1. Close words become harder to tell apart, which is why refinements slow the slow pairs more and leave the fast ones.`,
+      `**Stretching blurs neighbours.** Dividing positions by ${STRETCH} makes two adjacent tokens differ by ${(1 / STRETCH).toFixed(2)} radians in the fastest pair, not 1. Close words become harder to tell apart.`,
       `**An embedding row has no context.** The word "bank" enters the first layer as the same vector in "river bank" and "bank loan". Only the layers after it, through attention, make it mean one or the other. Reading the table alone as word meaning overstates what it holds.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**How does ALiBi differ from RoPE?** ALiBi adds nothing to the vectors and rotates nothing. It subtracts a penalty of slope times distance from each score, with a different slope per head. At slope ${ALM} and distance ${ALD} the score drops by ${alPen}, so that key's weight is multiplied by ${Math.exp(-alPen).toFixed(2)}.`,
+      `**How does ALiBi differ from RoPE?** ALiBi adds nothing to the vectors and rotates nothing. It subtracts a penalty of slope times distance from each score, with a different slope per head. At slope ${ALM} and distance ${ALD} the score drops by ${alPen}, so that key's weight is ${Math.exp(-alPen).toFixed(2)} times that of an unpenalised key with the same score.`,
       `**Why add position to the embedding instead of joining it on?** Adding keeps the width at d, so every later matrix is unchanged. It loses little because two random directions in ${ED} dimensions are nearly perpendicular, with a typical cosine of about ${cosTypical.toFixed(2)}, so the model can tell content from position.`,
     ] },
   ],

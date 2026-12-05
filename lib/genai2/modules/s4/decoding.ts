@@ -29,10 +29,10 @@ const KVH = 8, CTX = 4096, perTok = 2 * KV_SHAPE.layers * KVH * KV_SHAPE.headDim
 if (Math.abs(perTok * CTX / 1e9 - seqGB) > 1e-12) throw new Error("kv size");
 
 // points: log space, entropy against temperature, cache savings, order of settings, float order, constrained decoding, prefill and decode
-const [LN, LP] = [100, 0.5], prodP = LP ** LN, sumLog = LN * Math.log(LP);
+const [LN, LP] = [1100, 0.5], prodP = LP ** LN, sumLog = LN * Math.log(LP);
 const entropy = (ps: number[]) => -ps.reduce((a, p) => a + (p > 0 ? p * Math.log(p) : 0), 0), lg = NEXT.map((x) => x[1]);
 const entAt = (t: number) => entropy(softmax(lg.map((x) => x / t))), [TA, TB] = [0.5, 2];
-const [PL, GN] = [1000, 200], withCache = PL + GN, noCache = Array.from({ length: GN }, (_, k) => PL + k).reduce((a, b) => a + b, 0);
+const [PL, GN] = [1000, 200], withCache = PL + GN - 1, noCache = Array.from({ length: GN }, (_, k) => PL + k).reduce((a, b) => a + b, 0);
 const nucleus = (t: number) => keptCount(softmax(lg.map((x) => x / t)), P_TOP);
 const [OT1, OT2] = [1, 0.5], [k1, k2] = [nucleus(OT1), nucleus(OT2)];
 const fa = 0.1 + 0.2 + 0.3, fb = 0.1 + (0.2 + 0.3);
@@ -102,16 +102,16 @@ assert all(d in words[:${st.final.filter((x) => x > 0).length}] for d in draws) 
     { kind: "flow", id: "g-kv" },
     { kind: "text", md: `**The KV cache.** A new token's query meets the keys and values of every earlier token, in every layer. They never change, so they are stored, not recomputed. Per token: 2 (K and V) × layers × K, V heads × head size × bytes: ${n0(perTok)} bytes at ${KV_SHAPE.layers} layers and ${KVH} heads of ${KV_SHAPE.headDim} in ${KV_SHAPE.bytes}-byte numbers. Each step reads the whole cache, so memory reads, not math, set the pace. [[kv-cache-paged]] later scales it.` },
     { kind: "points", title: "How it works", items: [
-      `**Sequences are scored in log space.** A text's probability is a product of per-token probabilities, and it underflows. ${LN} tokens at ${LP} each multiply to ${prodP.toExponential(1)}, but the sum of logs is ${sumLog.toFixed(1)}, easy to add and compare. Beam search ranks by that sum, which is also why it needs a length penalty: every extra token adds a negative number.`,
+      `**Sequences are scored in log space.** A text's probability is a product of per-token probabilities, and it underflows. ${n0(LN)} tokens at ${LP} each multiply to ${prodP} in float64, but the sum of logs is ${sumLog.toFixed(1)}, easy to add. Beam search ranks by that sum, so it needs a length penalty: every extra token adds a negative number.`,
       `**Temperature moves between greedy and uniform.** On the walk-through's ${NEXT.length} tokens, the entropy of the next-token distribution is ${entAt(TA).toFixed(2)} nats at T = ${TA}, ${entAt(1).toFixed(2)} at T = 1 and ${entAt(TB).toFixed(2)} at T = ${TB}. As T falls to 0 it goes to 0 (greedy), and as T grows it nears ${Math.log(NEXT.length).toFixed(2)}, a uniform pick.`,
-      `**The cache turns repeated work into reads.** For a ${n0(PL)}-token prompt and ${GN} new tokens, a model that recomputes everything each step pushes ${n0(noCache)} token positions through its layers. With the cache it pushes ${n0(withCache)}: the prompt once, then one new token per step. The price is the memory above.`,
+      `**The cache turns repeated work into reads.** For a ${n0(PL)}-token prompt and ${GN} new tokens, a model that recomputes everything each step pushes ${n0(noCache)} token positions through its layers. With the cache it pushes ${n0(withCache)}: the prompt once, which also yields the first new token, then one token per step. The price is the memory above.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**The order of settings changes the result.** Temperature before top-p reshapes the nucleus. On the walk-through's logits, top-p = ${P_TOP} keeps ${k1} tokens at T = ${OT1} and ${k2} at T = ${OT2}. Libraries differ in the order they apply them, so the same numbers can behave differently across stacks.`,
       `**Greedy is not always bit-for-bit repeatable.** Floating-point addition is not associative: (0.1 + 0.2) + 0.3 is ${fa} but 0.1 + (0.2 + 0.3) is ${fb}. A GPU that sums in a different order, for instance with a different batch size, can flip a near-tie between two tokens, and then the texts diverge.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**Why is generation slow even on a fast GPU?** The first pass (prefill) reads the whole prompt at once and keeps the chip busy. Then every new token is a pass of its own: ${GN} tokens need ${GN} sequential passes after prefill, each reading all the weights and the cache for one token.`,
+      `**Why is generation slow even on a fast GPU?** The first pass (prefill) reads the whole prompt at once and keeps the chip busy. Then every new token is a pass of its own: ${GN} tokens need ${GN - 1} sequential passes after prefill, each reading all the weights and the cache for one token.`,
       `**How do you force valid JSON?** Constrain the decoding: at each step, set the logit of every token that would break the format to minus infinity, then sample from what is left. If only ${allowed.map((i) => `"${NEXT[i][0]}"`).join(", ")} were legal above, they would share ${r2(pAllow)} of the mass and be renormalised to ${r2(pAll[allowed[0]] / pAllow)}, ${r2(pAll[allowed[1]] / pAllow)} and ${r2(pAll[allowed[2]] / pAllow)}.`,
     ] },
   ],

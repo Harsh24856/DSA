@@ -105,12 +105,12 @@ assert np.all(np.triu(w[0], k=1) == 0)    # nobody reads the future
     },
     { kind: "points", title: "How it works", items: [
       `**Heads add into the stream one by one.** Joining the heads and multiplying by W_O is the same as giving each head its own slice of W_O, ${hs} rows by ${d} columns here, and adding the ${h} results. So each head writes its own update to the residual stream, which is why single heads can be studied alone.`,
-      `**More heads cost no extra arithmetic but more score memory.** The score FLOPs are ${h} heads times a head of ${QD / QHD}, the same as one head of ${QD}: ${n0(scoreFlops(QHD))} at n = ${n0(QT)}. But ${QHD} heads store ${n0(scoreMem(QHD))} scores, ${QHD} times the ${n0(scoreMem(1))} of one head.`,
+      `**More heads add no score FLOPs, but a naive kernel stores more scores.** The score FLOPs are ${h} heads times a head of ${QD / QHD}, the same as one head of ${QD}: ${n0(scoreFlops(QHD))} at n = ${n0(QT)}. But ${QHD} heads then store ${n0(scoreMem(QHD))} scores, ${QHD} times the ${n0(scoreMem(1))} of one head.`,
       `**A sliding window opens about n times W pairs.** At n = ${n0(WN)} and W = ${n0(WW)} that is ${n0(winPairs)} pairs, against ${n0(fullPairs)} for the full causal mask. Stacking ${WL} layers lets information travel ${n0(reach)} tokens in principle, each layer adding W - 1. In practice distant signal fades.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**A row with every key masked gives NaN.** Softmax of ${nanRow.length} scores that are all minus infinity is 0 / 0. This happens to a pad query under both masks when nothing is left open. The code above avoids it by letting a pad query read itself, and its output is ignored.`,
-      `**Fill values can overflow.** A float16 number tops out at ${n0(FP16_MAX)}, so a mask fill of minus ${n0(BIGNEG)} written in float16 becomes minus infinity, and the NaN case returns. Fill with the dtype's own lowest value, or with minus infinity only where a row keeps one open key.`,
+      `**Fill values can overflow.** A float16 number tops out at ${n0(FP16_MAX)}, so a mask fill of minus ${n0(BIGNEG)} written in float16 becomes minus infinity, and the NaN case returns. Set masked scores with a masked fill, to the dtype's lowest value or to minus infinity where a row keeps an open key, instead of adding a huge number.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How many heads, and how big?** Fix d and the choice is patterns against rank: more heads give more patterns, but each head's scores come from fewer numbers, d / h, so its score matrix has lower rank ([[self-attention]]). Heads of 64 or 128 are common. At d = ${QD}, ${QHD} heads give ${QD / QHD}.`,
