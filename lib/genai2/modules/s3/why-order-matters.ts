@@ -121,7 +121,7 @@ assert cosine(vec(bi(a), pairs), vec(bi(b), pairs)) == 0
     { kind: "points", title: "How it works", items: [
       `**Position-specific weights break the tie.** Give each slot of a window its own weight, here ${SLOT.join(", ")}, and give dog, bites and man the values ${A.map((w) => VAL[w]).join(", ")}. "${A.join(" ")}" scores ${slotSum(A)} and "${B.join(" ")}" scores ${slotSum(B)}. A plain sum gives both ${A.reduce((s, w) => s + VAL[w], 0)}.`,
       `**Longer n-grams run out of data.** Of ${n0(trigrams)} possible trigrams over ${n0(V)} words, a corpus of ${n0(TOKENS)} tokens holds at most ${n0(TOKENS)} trigram positions, so at most ${(seenMax * 100).toFixed(1)}% of them can ever be seen. Most counts are zero, so the model cannot learn most of them.`,
-      `**Order also gives free training data.** The chain rule turns one sentence into one prediction per word: "${KEYS.join(" ")}" gives ${KEYS.length - 1} examples (every word after the first, each predicted from the words before it), with no labelling. This is why next-token training scales.`,
+      `**Order also gives free training data.** The chain rule turns one sentence into one prediction per word after the first: "${KEYS.join(" ")}" gives ${KEYS.length - 1} examples (every word after the first, each predicted from the words before it), with no labelling. This is why next-token training scales.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Bigrams still miss a negation at a distance.** The bigrams of "${NEG.join(" ")}" are ${negPairs.map((p) => `"${p}"`).join(" and ")}. The pair "not good" is ${negSeen ? "present" : "absent"}, so a bigram model sees the two words "not" and "good" but not that one negates the other.`,
