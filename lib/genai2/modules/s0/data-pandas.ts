@@ -37,7 +37,7 @@ export const DATA_PANDAS: GModule = {
     },
     { kind: "flow", id: "s0-log" },
     { kind: "points", title: "How it works", items: [
-      `**A gap is NaN.** In this log ${GAPS} of ${LOG.length} requests have no latency. NaN spreads through arithmetic and fails every comparison, so a latency filter drops those rows without a word.`,
+      `**A gap is NaN.** In this log ${GAPS} of ${LOG.length} requests have no latency. NaN spreads through arithmetic and fails every comparison except !=, so a latency filter drops those rows without a word.`,
       "**A mask is a True/False column.** df[mask] keeps the True rows, and they keep their index labels, so results always line up with the original table.",
       `**groupby is split, apply, combine.** It splits rows by a key, applies a function to each group, and combines the results. agg gives one row per group, transform one value per original row. This log splits into ${COUNTS.length} groups of ${COUNTS.map(([, n]) => n).join(", ")} rows.`,
       "**merge matches rows on a key.** Each left row pairs with every right row sharing that key, so a repeated key multiplies rows. how=\"left\" keeps unmatched left rows with NaN.",
@@ -66,11 +66,11 @@ assert df["model"].value_counts().to_dict() == ${pyDict(COUNTS)}
 assert df.sort_values("tok", ascending=False)["id"].tolist() == [${BY_TOK.join(", ")}]
 `,
     },
-    { kind: "text", md: "**Two habits.** Write with df.loc[mask, \"col\"] = value, in one step. The chained form df[mask][\"col\"] = value may write into a temporary copy and leave df unchanged.\n\nPrefer whole-column maths to df.apply(f, axis=1), which calls a Python function once per row. The next module, [[vectorising-loops]], shows why that is slow." },
+    { kind: "text", md: "**Two habits.** Write with df.loc[mask, \"col\"] = value, in one step. The chained form df[mask][\"col\"] = value writes into a temporary copy and leaves df unchanged in pandas 3 (older versions sometimes wrote through).\n\nPrefer whole-column maths to df.apply(f, axis=1), which calls a Python function once per row. The next module, [[vectorising-loops]], shows why that is slow." },
     { kind: "points", title: "Where it breaks", items: [
       `**Merge row counts.** Keys ${py(LK)} and ${py(RK)} give ${mergeRows(LK, RK, "inner")} rows from ${LK.length} and ${RK.length}. Compare row counts before and after every merge.`,
       "**Text in a number column.** One stray \"-\" makes the whole column text. Check df.dtypes after loading and use pd.to_numeric(errors=\"coerce\").",
-      "**Chained assignment and NaN costs.** df[mask][\"c\"] = v may write to a temporary copy; use .loc. A NaN price makes every cost NaN, so count gaps per group first.",
+      "**Chained assignment and NaN costs.** In pandas 3, df[mask][\"c\"] = v never changes df; write with .loc. A NaN price makes only that row's cost NaN, and .sum() skips it, so the total is too low with no error. Count gaps first.",
     ] },
     { kind: "points", title: "Interview angle", items: [
       "**\"Average latency per model, and join prices.\"** First answer: groupby then agg, and merge then check the row count. Name the traps before being asked.",

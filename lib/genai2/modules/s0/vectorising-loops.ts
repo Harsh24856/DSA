@@ -18,6 +18,7 @@ const QX = [[1, 3, 0], [5, 0, 0]], QM = [[1, 1, 0], [1, 0, 0]], QOUT = maskedMea
 // numeric: memory of the broadcast difference
 const [NN, ND] = [10_000, 64], gbStr = (b: number) => `${fmt(b / 1e9)} GB`, P = pairBytes(NN, NN, ND);
 // code: timing sizes
+const CHUNK = Math.floor(1e9 / (NN * ND * 4));
 const [TN, TD] = [5_000, 64];
 
 export const VECTORISING_LOOPS: GModule = {
@@ -30,8 +31,8 @@ export const VECTORISING_LOOPS: GModule = {
     { kind: "text", md: "**Rewriting a loop, in four moves.**\n\n1. Name what each loop index walks over: i over rows of A, j over rows of B, k over features.\n2. Give each index its own axis, using None where an array lacks one.\n3. Turn the innermost sum into .sum(axis=...) or a matrix multiply.\n4. Compare with the loop on a small random input, using np.allclose." },
     { kind: "flow", id: "s0-pairwise" },
     { kind: "points", title: "How it works", items: [
-      "**Give each loop index its own axis.** Name what i, j and k walk over, add None where an array lacks that axis, and the broadcast pairs every i with every j.",
-      "**Reduce the innermost sum.** Replace the inner loop with .sum(axis=...) or a matrix multiply, so the compiled loop does the adding.",
+      "**einsum is the general form.** np.einsum(\"ik,jk->ij\", A, B) says in one string which axes to pair and which to sum away. Any loop nest of multiplies and sums can be written this way, and it avoids building the big temporary.",
+      "**Broadcasting allocates in full.** A - B[None] builds the whole difference array before the sum starts, so peak memory is the size of that array, not of the inputs.",
       `**The distance identity.** The squared distance is the sum of (a - b)^2, which expands to |a|^2 + |b|^2 - 2 a.b. The cross term is one matrix multiply.`,
       `**Why it matters.** At ${n0(NN)} points the broadcast difference holds ${gbStr(P.cube)}; the identity needs ${gbStr(P.trick)} plus the ${gbStr(P.out)} result.`,
     ] },
@@ -87,7 +88,7 @@ assert np.allclose(slow, fast)       # same answers, to rounding
     { kind: "text", md: "**Keep the loop when each step needs the last.** If step t uses the result of step t - 1 through a rule like x = f(x), the steps cannot run side by side. A few running patterns have their own array functions, such as cumsum and cumprod; the rest stay loops, or go to a tool that compiles them.\n\nA loop over a few hundred items that runs once is rarely worth rewriting." },
     { kind: "points", title: "Where it breaks", items: [
       "**Memory.** A broadcast temporary holds every pair at once. Chunk the work or use the identity.",
-      "**Dependent steps.** If step t needs step t - 1 through a rule like x = f(x), keep the loop. np.vectorize is still a Python loop underneath.",
+      `**Chunking has a size.** Splitting the first array into blocks of rows bounds the temporary: ${CHUNK} rows at a time keeps the ${n0(NN)} by ${ND} difference slab under ${gbStr(CHUNK * NN * ND * 4)}. The answer is the same, joined block by block.`,
       `**Hidden mistakes.** A wrong axis in sum, or padding counted in a mean (plain ${fmt(plainMean([MX[0]])[0])}, masked ${fmt(maskedMean([MX[0]], [MASK[0]])[0])} for one row). Check against the loop with np.allclose.`,
     ] },
     { kind: "points", title: "Interview angle", items: [

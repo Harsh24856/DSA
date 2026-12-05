@@ -99,7 +99,7 @@ export function BlockView({ b, seed }: { b: Block; seed: string }) {
       <section className="card flex flex-col gap-3 p-6">
         <h2 className="t-h2">{b.title}</h2>
         <ol className="m-0 grid list-none gap-3 p-0 text-base leading-relaxed">{b.items.map((p, i) => (
-          <li key={p} className="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
+          <li key={i} className="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
             <span className="num grid size-7 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-ink" aria-hidden>{i + 1}</span>
             <GRich text={p} className="gap-2" />
           </li>))}

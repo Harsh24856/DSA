@@ -147,7 +147,8 @@ for (const [id, m] of Object.entries(MODULES)) {
   assert.equal(new Set(titles).size, titles.length, `${id}: each points title used once`);
   for (const b of m.blocks) if (b.kind === "points") {
     assert.ok(["How it works", "Where it breaks", "Interview angle"].includes(b.title), `${id}: points title`);
-    assert.ok(b.items.length >= 2 && b.items.length <= 6, `${id}/${b.title}: 2 to 6 items`);
+    const [lo, hi] = { "How it works": [3, 6], "Where it breaks": [2, 4], "Interview angle": [2, 3] }[b.title];
+    assert.ok(b.items.length >= lo && b.items.length <= hi, `${id}/${b.title}: ${lo} to ${hi} items`);
     for (const it of b.items) {
       assert.ok(it.startsWith("**"), `${id}/${b.title}: an item starts with a bold lead`);
       assert.ok(it.trim().split(/\s+/).length <= 60, `${id}/${b.title}: an item is over 60 words`);

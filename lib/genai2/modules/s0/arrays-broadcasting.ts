@@ -40,7 +40,7 @@ export const ARRAYS_BROADCASTING: GModule = {
     { kind: "points", title: "How it works", items: [
       `**Right-align the shapes.** Write both shapes, pad the shorter one with 1s on the left. Then go axis by axis: equal sizes stay, a 1 takes the other size, anything else is an error. For ${shapeStr(PA)} and ${shapeStr(PB)} the second becomes ${shapeStr([1, ...PB])}, and the result is ${shapeStr(PR)}.`,
       `**The result can be bigger than the inputs.** That result holds ${size(PR)} entries, though the inputs hold only ${size(PA)} and ${size(PB)}. The stretch costs no copy.`,
-      `**A shape is a recipe for reading memory.** Each axis has a stride, the bytes to step to the next entry. Broadcasting sets that stride to 0 on the stretched axis, so the same numbers are read again. This is why it is fast.`,
+      `**A shape is a recipe for reading memory.** Each axis has a stride, the bytes to step to the next entry. Broadcasting sets that stride to 0 on the stretched axis, so the same numbers are read again. This is why it costs no memory.`,
       `**A reduction removes the axis you name.** sum(axis=1) walks along axis 1 and adds, so that axis is gone from the shape. keepdims=True leaves a size 1 axis so the result broadcasts back against the input.`,
     ] },
     {
@@ -89,7 +89,7 @@ assert big.strides[0] == 0    # step 0 bytes to reach the next row: the same row
     ] },
     { kind: "points", title: "Interview angle", items: [
       "**\"What shape comes out of this line?\"** First answer: shapes match from the right, and each pair of sizes must be equal or contain a 1. Then work the example axis by axis.",
-      "**\"View or copy?\"** Slices and most reshapes are views; a reshape after a transpose copies. Say you call .copy() when you need independent data.",
+      "**\"View or copy?\"** Slices and most reshapes are views; a reshape after a transpose usually copies, since the data is no longer contiguous. Fancy and boolean indexing also return copies. Say you call .copy() when you need independent data.",
     ] },
   ],
   keyPoints: [
