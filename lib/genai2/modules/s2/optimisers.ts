@@ -20,7 +20,10 @@ let ema = 0; for (const g of [1, 1, 1]) ema = 0.9 * ema + 0.1 * g;
 const [NORM, MAXN] = [5, 1];
 
 // points: momentum's steady state, noisy weights, epsilon, slow decay, a spike, resuming, horizons, momentum's stability limit
-const BETA = 0.9, steadyV = Math.round(1 / (1 - BETA));
+const BETA = 0.9, MLR = 0.01;
+{ let v = 0, m = 0, a = 1, b = 1; for (let i = 0; i < 50; i++) { const g1 = C * a, g2 = C * b; v = BETA * v + g1; m = BETA * m + (1 - BETA) * g2; a -= MLR * v; b -= (MLR / (1 - BETA)) * m; }
+  if (Math.abs(a - b) > 1e-9) throw new Error("momentum forms differ"); }
+const afterSpike = adamSteps([...Array(1000).fill(1), 10, 1])[1001].step / ADAM.lr;
 const NSTEP = 20, alt = adamSteps(Array.from({ length: NSTEP }, (_, i) => (i % 2 ? -1 : 1))), steady = adamSteps(Array(NSTEP).fill(1));
 const altRatio = Math.abs(alt[NSTEP - 1].step) / ADAM.lr, steadyRatio = steady[NSTEP - 1].step / ADAM.lr;
 const tinyRatio = adamSteps([1e-9])[0].step / ADAM.lr;
@@ -42,7 +45,7 @@ export const OPTIMISERS: GModule = {
     { kind: "play", id: "s2-ravine" },
     { kind: "flow", id: "s2-adam" },
     { kind: "points", title: "How it works", items: [
-      `**Momentum multiplies a steady slope.** With velocity v = β v + g and a constant gradient g, v settles at g / (1 - β). For β = ${BETA} that is ${steadyV} g, so on a long even slope the effective step is ${steadyV} times the learning rate.`,
+      `**The two momentum forms are one optimiser.** The sum form v = β v + g, step lr × v, matches the average form m = β m + (1 - β) g, step lr/(1 - β) × m. So lr ${MLR} in one is ${fmt(MLR / (1 - BETA))} in the other, as a simulation confirms. Adam uses the average form.`,
       `**A noisy weight moves less.** Feed Adam a gradient that flips between +1 and -1 and m averages toward 0 while v stays near 1: after ${NSTEP} steps the step is ${fmt(altRatio)} of lr. A steady gradient of 1 gives ${fmt(steadyRatio)} of lr. Adam normalises size but still follows direction agreement.`,
       `**Epsilon keeps the division safe, and it can matter.** The step is lr × m̂ / (√v̂ + ε). With ε = ${ADAM.eps} and a gradient of 1e-9, the step is ${fmt(tinyRatio)} of lr, not the full lr. Tiny gradients are damped; ε is a floor below which Adam stops normalising.`,
       `**AdamW decay is slow and cumulative.** Each step multiplies the weight by 1 - lr λ. At lr ${DLR} and λ ${DLAM} that is 1 - ${fmt(DLR * DLAM)} per step, so a weight with no gradient keeps ${fmt(kept)} of its size after ${SCHED.total.toLocaleString("en-US")} steps at that rate.`,
@@ -97,7 +100,7 @@ assert out[0.1][1] < out[0.001][1] - 0.03
 `,
     },
     { kind: "points", title: "Where it breaks", items: [
-      `**Adam reacts slowly to a sudden jump.** v averages about ${HB2} steps of history. After ${HB2} steady gradients of 1, one gradient of 10 gives a step of ${fmt(spikeRatio)} × lr, far above the usual 1 × lr. Clipping the gradient norm, or a lower β2, limits the damage of a bad batch.`,
+      `**Adam damps a spike, then remembers it.** After ${HB2} gradients of 1, one gradient of 10 moves a weight ${fmt(spikeRatio)} × lr, not 10 ×. But m carries the spike for about ${HB1} steps: the next ordinary gradient still moves it ${fmt(afterSpike)} × lr. And v stays inflated for about ${HB2} steps. Clipping the norm limits the damage.`,
       `**Resuming without the optimiser state jolts the model.** m and v are part of the training state. Reload only the weights and both restart at 0, so with bias correction the first step moves every weight by about lr, whatever its gradient. Save and restore them with the checkpoint.`,
     ] },
     { kind: "points", title: "Interview angle", items: [

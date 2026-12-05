@@ -100,7 +100,7 @@ print("softmax of [1000, 1001]:", np.round(softmax(np.array([[1000.0, 1001.0]]))
     { kind: "text", md: "**Wide or deep?** Universal approximation says one hidden layer, wide enough, can approximate any continuous function on a bounded region. It does not say how wide, or whether training will find the weights.\n\nDepth lets later layers reuse features built by earlier ones, so many functions need far fewer units when stacked. That is why real networks are deep, not just wide." },
     { kind: "points", title: "Where it breaks", items: [
       `**Flattening forgets neighbours.** A ${IN}-pixel digit is small. A 224 by 224 colour image has ${n0(IMG3)} inputs, so a first layer of ${HID} units alone has ${n0(lin(IMG3, HID))} parameters, and shuffling the pixels the same way for every image would not change what it can learn. The next module, [[cnn]], fixes both.`,
-      `**A bias of the wrong shape can run without error.** (B, H) plus a bias of shape (B,) raises an error unless B equals H, and then it quietly adds a different number to each column of every row. Print shapes and check that the bias is (H,); see [[arrays-broadcasting]].`,
+      `**A bias of the wrong shape can run without error.** (B, H) plus a bias of shape (B,) raises an error unless B equals H (or is 1), and then it quietly adds a different number to each column of every row. Print shapes and check that the bias is (H,); see [[arrays-broadcasting]].`,
       `**The input size is fixed.** W1 has exactly ${IN} rows, so an image of another size or a longer text cannot go in. Resize or pad first, or use a model that reads a variable number of positions.`,
     ] },
     { kind: "points", title: "Interview angle", items: [

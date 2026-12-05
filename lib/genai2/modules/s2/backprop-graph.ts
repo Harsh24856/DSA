@@ -31,7 +31,7 @@ export const BACKPROP_GRAPH: GModule = {
       `**Each node type has a tiny rule.** Add sends the incoming gradient to both inputs unchanged. Multiply sends each input the gradient times the other input: for a = ${MA}, b = ${MB} and ${MUP} arriving, a gets ${fmt(mDa)} and b gets ${fmt(mDb)}. ReLU passes it where z > 0 and blocks it elsewhere.`,
       `**A linear layer needs two matrix products backward.** One gives the weight gradient Xᵀ dY, the other the gradient to pass on, dY Wᵀ. For a ${BI}-${BH}-${BO} MLP the forward pass is ${n0(fwdMacs)} multiply-adds and the backward pass ${n0(bwdMacs)}: the first layer skips dY Wᵀ because nothing needs the gradient on the pixels.`,
       `**Every node keeps what its rule needs.** A multiply keeps both inputs, ReLU keeps which units were on, sigmoid keeps its output. For this MLP that is ${n0(saved)} numbers per example, so a batch of ${SAVEB} holds ${n0(SAVEB * saved)} floats until the backward pass uses them.`,
-      `**PyTorch records the graph as the code runs.** Each result tensor remembers the operation that made it, so loops and if statements just work and the graph can differ on every step. Calling backward walks that record in reverse.`,
+      `**The graph is rebuilt on every run.** PyTorch builds it while the forward code executes, so loops and if statements just work, and the graph can have a different shape on every step. Static-graph tools fix the graph first and run it after.`,
     ] },
     { kind: "flow", id: "g-backprop" },
     {
@@ -150,7 +150,7 @@ assert final < loss.item() < 0.1
       `**Overwriting a saved value breaks the backward rule.** The sigmoid rule needs its output and a multiply needs both inputs. If code changes such a tensor in place, PyTorch raises an error rather than return a wrong gradient. Make a new tensor instead.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**Write the two-layer backward on the board.** With P the softmax output, Y the one-hot labels and a batch of B: dlogits = (P - Y) / B, dW2 = Hᵀ dlogits, dH = dlogits W2ᵀ, dZ1 = dH where Z1 > 0, dW1 = Xᵀ dZ1. The 1/B is there because the loss is a mean.`,
+      `**Write the two-layer backward on the board.** ([[loss-gradient-descent]] gives P - Y.) With P the softmax output, Y the one-hot labels and a batch of B: dlogits = (P - Y) / B, dW2 = Hᵀ dlogits, dH = dlogits W2ᵀ, dZ1 = dH where Z1 > 0, dW1 = Xᵀ dZ1. The 1/B comes from the mean loss.`,
       `**Why not nudge each weight and measure?** It needs two forward passes per weight: ${n0(2 * nParams)} for this ${n0(nParams)}-parameter MLP, against one backward pass worth about two forward passes. Numerical gradients are a test tool for a few weights, not a training method.`,
     ] },
   ],
