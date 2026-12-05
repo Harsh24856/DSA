@@ -11,6 +11,7 @@ import { LABS } from "./labs/index.ts";
 import { EXTRAS } from "./extras/index.ts";
 import { FACTS } from "../landingFacts.ts";
 import type { Block, Stage } from "./types.ts";
+import { NC_GROUPS, NEETCODE } from "./practice.ts";
 
 const mulberry32 = (a: number) => () => {
   a = (a + 0x6d2b79f5) | 0;
@@ -210,6 +211,14 @@ for (const p of EXTRAS) {
   const qids = p.sections.flatMap((s) => (s.questions ?? []).map((q) => q.id));
   assert.equal(new Set(qids).size, qids.length, `${p.id}: question ids are unique`);
   assert.ok(!text.includes("\u2014") && !/\bModules? \d/.test(text), `${p.id}: no em dashes or old module numbers`);
+}
+
+// NeetCode practice list: unique ids, real modules, NeetCode links, known groups
+assert.equal(new Set(NEETCODE.map((p) => p.id)).size, NEETCODE.length, "NeetCode ids are unique");
+for (const p of NEETCODE) {
+  for (const m of [p.module, ...(p.also ?? [])]) assert.ok(ids.includes(m), `NeetCode ${p.id}: unknown module ${m}`);
+  assert.ok(p.url.startsWith("https://neetcode.io/"), `NeetCode ${p.id}: url`);
+  assert.ok(NC_GROUPS.includes(p.group), `NeetCode ${p.id}: unknown group ${p.group}`);
 }
 
 console.log(`genai ok: ${STAGES.length} stages, ${ids.length} modules, ${Object.keys(MODULES).length} built`);
