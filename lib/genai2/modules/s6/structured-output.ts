@@ -96,12 +96,12 @@ assert tries == 2 and invoice.currency == "INR" and invoice.total == 12.4
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**A huge enum is paid for on every call.** ${n0(BIGENUM)} allowed values at about ${TOKPER} tokens each add ${n0(bigTok)} input tokens per call, ${n0(bigTok * DAILY)} over ${n0(DAILY)} calls. Narrow the list first, with retrieval or a two step choice (group, then item).`,
-      `**A retry cannot supply what the document lacks.** If the retry fixes ${Q * 100}% of format errors, ${T} tries get valid output ${r3(withQ(T, Q))} of the time. If the failure is missing data and a retry fixes none, it stays at ${r3(withQ(T, 0))}. Allow null, and send those documents to review.`,
+      `**A retry cannot supply what the document lacks.** If the retry fixes ${Q * 100}% of format errors, ${T} tries get valid output ${r3(withQ(T, Q))} of the time. If the failure is missing data and a retry fixes none, it stays at ${r3(withQ(T, 0))}.`,
       `**Strict modes cover only part of JSON Schema.** Providers usually support a subset of the keywords, and limit depth or size. A rule they ignore is still your validator's job. Check your provider's documentation for what is enforced.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**What does a 3% failure rate mean?** At ${n0(DOCS)} documents a day it is ${n0(failNow)} failures a day. Retries with the error fed back leave about ${Math.round(failAfter)} (${((1 - PV) * 100).toFixed(0)}% × ${(1 - Q).toFixed(1)}^${T - 1}). Send those to a review queue and log them; never let them crash the pipeline.`,
-      `**Constrained decoding or validate and retry?** Retry costs extra calls: with ${P * 100}% valid first time and the retry odds from this module, the mean is ${meanCalls.toFixed(2)} calls per document, ${T} at worst. Constrained decoding needs one. Use it when available, and keep the validator for business rules.`,
+      `**Constrained decoding or validate and retry?** Retry costs extra calls: with ${P * 100}% valid first time and the retry odds from this module, the mean is ${meanCalls.toFixed(2)} calls per document, ${T} at worst. Constrained decoding needs one.`,
     ] },
   ],
   keyPoints: [

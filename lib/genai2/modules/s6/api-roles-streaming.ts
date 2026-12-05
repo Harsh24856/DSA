@@ -22,6 +22,8 @@ const [TMO, TRY] = [30, 4], retryDelays = Array.from({ length: TRY - 1 }, (_, i)
 const [DROP_AT, nDrop] = [300, LEN], wastedShare = DROP_AT / nDrop;
 const LIMIT = 100000, chatTokens = total + K * A, chatsPerMin = Math.floor(LIMIT / chatTokens);
 const wait2 = TTFT + LEN / 2 / SPEED;
+const PREFILL = 5000, [ttft1, ttft6] = [turnIn(1) / PREFILL, turnIn(6) / PREFILL];             // an example prefill speed, tokens per second
+
 
 
 export const API_ROLES_STREAMING: GModule = {
@@ -110,8 +112,8 @@ assert stop == "end_turn"             # max_tokens here would mean the answer wa
     },
     { kind: "points", title: "How it works", items: [
       `**A reply is a bundle, and the bill has two prices.** The reply also has a stop reason and usage. Cost is \`input × p_in + output × p_out\`, output usually costs more per token. At an example ${OUTX}x, turn ${KT} (${n0(inT)} in, ${A} out) is ${n0(costT)} units. Output is ${(outShareTok * 100).toFixed(0)}% of tokens but ${(outShareCost * 100).toFixed(0)}% of the cost.`,
-      `**A stream is one long response made of events.** Each event is a \`data:\` line and a blank line. At one token per event (some servers batch), a ${LEN} token answer is ${events} events with start and stop. A read can end mid-line, so buffer and parse only at the blank line.`,
-      `**Stateless is a design choice.** A call keeps nothing on the server, so any server can take any call, and a failed call can be sent again with no clean-up. The price is that you resend the history. The gain is that your app decides what the model sees: it can cut, summarise or edit old turns.`,
+      `**A stream is one long response made of events.** Each event has at least a \`data:\` line, then a blank line. At one token per event (some servers batch), a ${LEN} token answer is ${events} events with start and stop. A read can end mid-line, so buffer and parse only at the blank line.`,
+      `**Stateless is a design choice.** A call keeps nothing on the server, so any server can take any call, and a failed call can be sent again with no clean-up. The price is that you resend the history.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Retries multiply the wait.** With a ${TMO} s timeout and ${TRY} attempts, waits of ${retryDelays.join(", ")} s between them, the worst case is ${TRY} × ${TMO} + ${retryDelays.reduce((a, b) => a + b, 0)} = ${worstWait} s. Nobody waits that long. Set one overall deadline for the whole call, and a short limit on the gap between stream events.`,
@@ -119,8 +121,8 @@ assert stop == "end_turn"             # max_tokens here would mean the answer wa
       `**Retrying the call is safe; retrying what you did with it is not.** The model call has no side effect. But if a timeout hits after your code sent an email from the output, a retry sends it twice. Give each real-world action its own idempotency key.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**What latency numbers do you track?** Time to first token and tokens per second, not only the total. At ${TTFT} s and ${SPEED}/s a ${LEN} token answer takes ${r1(wait)} s end to end. Streaming moves what the user sees to ${r1(TTFT)} s. Only a shorter answer cuts the total: ${LEN / 2} tokens would take ${r1(wait2)} s.`,
-      `**How many users can one key serve?** Limits are counted in tokens per minute as well as requests, so long chats set the number. A ${K} turn chat from this module uses ${n0(chatTokens)} tokens (${n0(total)} in, ${n0(K * A)} out). Against an example limit of ${n0(LIMIT)} a minute, that is ${chatsPerMin} chats a minute. Queue the rest.`,
+      `**What makes time to first token drift?** The prompt is read before the first token and grows every turn; tokens per second does not. At an example prefill speed of ${n0(PREFILL)} tokens a second, turn 1's ${n0(turnIn(1))} input tokens add ${ttft1.toFixed(2)} s and turn ${K}'s ${n0(turnIn(K))} add ${ttft6.toFixed(2)} s. Chart p50 and p95 by turn, not one average.`,
+      `**How many chats can one key serve?** Limits are counted in tokens per minute as well as requests, so long chats set the number. A ${K} turn chat from this module uses ${n0(chatTokens)} tokens (${n0(total)} in, ${n0(K * A)} out). If each chat ran within one minute, an example limit of ${n0(LIMIT)} a minute fits ${chatsPerMin}. Queue the rest.`,
     ] },
   ],
   keyPoints: [
