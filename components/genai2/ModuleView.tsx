@@ -59,7 +59,12 @@ export function ModuleView({ module: m, prev, next, lab = null }: { module: GMod
         {m.keyPoints.length > 0 && (
           <section className="card flex flex-col gap-3 p-6" aria-labelledby="gk-title">
             <h2 id="gk-title" className="t-h2 scroll-mt-24">Key points</h2>
-            <ul className="grid gap-2 text-sm leading-relaxed">{m.keyPoints.map((p) => <li key={p} className="flex gap-2"><Check size={16} className="mt-1 shrink-0 text-accent" aria-hidden /><span>{ginline(p)}</span></li>)}</ul>
+            <ol className="m-0 grid list-none gap-3 p-0 text-base leading-relaxed">{m.keyPoints.map((p, i) => (
+              <li key={p} className="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
+                <span className="num grid size-7 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-ink" aria-hidden>{i + 1}</span>
+                <span>{ginline(p)}</span>
+              </li>))}
+            </ol>
           </section>
         )}
 
@@ -79,14 +84,16 @@ export function ModuleView({ module: m, prev, next, lab = null }: { module: GMod
         {m.real && m.real.length > 0 && (
           <section className="card flex flex-col gap-3 p-6" aria-labelledby="gr-title">
             <h2 id="gr-title" className="t-h2">In the real world</h2>
+            <div className="grid gap-3 md:grid-cols-2">
             {m.real.map((s) => (
-              <article key={s.who + s.when} className="inset grid gap-2 p-4 text-sm leading-relaxed">
+              <article key={s.who + s.when} className="inset grid content-start gap-2 p-4 text-sm leading-relaxed">
                 <div className="flex flex-wrap items-center gap-2"><b>{s.who}</b><span className="pill pill-muted num text-xs">{s.when}</span></div>
                 <p>{s.what}</p>
                 <p><b>Takeaway:</b> {s.takeaway}</p>
                 <a href={s.url} target="_blank" rel="noreferrer" className="inline-flex w-fit items-center gap-1 text-xs text-muted hover:text-accent">Read the source<ArrowSquareOut size={12} aria-hidden /><span className="sr-only"> (opens in a new tab)</span></a>
               </article>
             ))}
+            </div>
           </section>
         )}
 

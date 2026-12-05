@@ -136,6 +136,9 @@
   .tile{background:var(--surface-2);border-radius:12px;padding:12px}
   .inset{border:1px solid var(--line);border-radius:12px}
   .callout{border:1px solid color-mix(in oklab,var(--accent) 45%,var(--line));background:var(--accent-soft);border-radius:12px;padding:12px 16px}
+  /* Gen AI module prose: paragraphs breathe, the bold lead line is the idea, lists get markers */
+  .gm-prose strong{font-weight:600;color:var(--ink)}
+  .gm-prose ul{display:grid;gap:4px;padding-left:1.25em;list-style:disc}
   .callout-warn{border-color:color-mix(in oklab,var(--medium) 45%,var(--line));background:color-mix(in oklab,var(--medium) 10%,transparent)}
   .code{display:block;overflow-x:auto;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:16px;font-family:var(--mono);font-size:12px;line-height:1.65}
   .study .code{font-size:14px}

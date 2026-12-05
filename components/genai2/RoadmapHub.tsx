@@ -50,7 +50,7 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
                 <a href={`#stage-${s.n}`} onClick={() => show(s.n, true)} aria-current={s.n === here ? "step" : undefined}
                   className="chip gap-2 whitespace-nowrap">
                   <span className="num font-semibold">{s.n}</span>{s.title}
-                  {full ? <Check size={12} weight="bold" className="text-accent" aria-label="complete" /> : <span className="num text-xs opacity-75">{n}/{s.modules.length}</span>}
+                  {full ? <Check size={12} weight="bold" className="text-accent" aria-label="complete" /> : <span className="num text-xs font-normal">{n}/{s.modules.length}</span>}
                 </a>
               </li>
             );

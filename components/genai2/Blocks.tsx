@@ -2,6 +2,7 @@
 // Renders one block of a Gen AI module. Blocks are plain data (lib/genai2/types.ts); this is the only place that knows how they look.
 import dynamic from "next/dynamic";
 import { useMemo, useRef, useState } from "react";
+import { Check, Copy, Graph, Lightbulb, Table, TerminalWindow, type Icon } from "@phosphor-icons/react";
 import type { Block } from "@/lib/genai2/core";
 import { mcqOptions, seededRng } from "@/lib/genai2/core";
 import { RunPanel } from "../RunPanel";
@@ -29,14 +30,40 @@ const STAGE_FIGURES = [
   dynamic(() => import("./figures/s10").then((m) => byId(m.FIGURES_10))),
 ];
 
+// A small label above a block so a reader knows what kind of thing it is before reading it.
+const Label = ({ icon: I, children }: { icon: Icon; children: React.ReactNode }) => (
+  <div className="flex items-center gap-2 text-xs font-semibold text-muted"><I size={14} aria-hidden />{children}</div>
+);
+
 function Mermaid({ src, caption }: { src: string; caption: string }) {
   const ref = useRef<HTMLElement>(null);
   useMermaid(ref, src);
   return (
     <figure ref={ref} className="gx-diagram">
+      <Label icon={Graph}>Diagram</Label>
       <div className="mermaid" data-src={src} />
       <figcaption>{caption}</figcaption>
     </figure>
+  );
+}
+
+function CodeBlock({ src, run, torch }: { src: string; run?: boolean; torch?: boolean }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => { void navigator.clipboard?.writeText(src).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); };
+  return (
+    <div className="grid gap-3">
+      <div className="overflow-hidden rounded-tile border border-line bg-bg">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
+          <Label icon={TerminalWindow}>{torch ? "Python with PyTorch" : "Python"}</Label>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={copy} aria-label={copied ? "Copied" : "Copy code"}>
+            {copied ? <Check size={14} aria-hidden /> : <Copy size={14} aria-hidden />}{copied ? "Copied" : "Copy"}
+          </button>
+        </div>
+        <pre className="code rounded-none border-0"><code>{src}</code></pre>
+      </div>
+      {run && <RunPanel src={src} />}
+      {torch && <p className="text-xs text-muted">PyTorch does not run in the browser: copy this into Python with torch installed.</p>}
+    </div>
   );
 }
 
@@ -44,9 +71,10 @@ function Predict({ b, seed }: { b: Extract<Block, { kind: "predict" }>; seed: st
   const opts = useMemo(() => mcqOptions(b, seededRng(seed)), [b, seed]);
   const [choice, setChoice] = useState<string | null>(null);
   return (
-    <div className="tile grid gap-3 p-4">
-      <h3 className="t-h3">Predict first: {b.q}</h3>
-      <Choices className="grid gap-2" opts={opts} answer={b.answer} pick={choice} onPick={setChoice} />
+    <div className="card grid gap-4 p-6">
+      <Label icon={Lightbulb}>Predict first, then check</Label>
+      <h3 className="t-h3 leading-snug">{b.q}</h3>
+      <Choices className="grid gap-2 md:grid-cols-2" opts={opts} answer={b.answer} pick={choice} onPick={setChoice} />
       <div className="text-sm leading-relaxed" role="status">{choice !== null && <>
           <strong className={choice === b.answer ? "text-easy" : "text-hard"}>{choice === b.answer ? "Right. " : `Not quite, it is ${b.answer}. `}</strong>
           <GRich text={b.why} />
@@ -62,27 +90,26 @@ export function BlockView({ b, seed }: { b: Block; seed: string }) {
     case "lab": return <GenaiLab kind={b.id} />;
     case "figure": {
       const F = STAGE_FIGURES[Number(/^s(\d+)-/.exec(b.id)?.[1])];
-      return F ? <figure className="gx-diagram"><F id={b.id} /><figcaption>{b.caption}</figcaption></figure> : null;
+      return F ? <figure className="gx-diagram"><Label icon={Graph}>Diagram</Label><F id={b.id} /><figcaption>{b.caption}</figcaption></figure> : null;
     }
     case "mermaid": return <Mermaid src={b.src} caption={b.caption} />;
-    case "text": return <div className="max-w-[72ch] text-sm leading-relaxed"><GRich text={b.md} /></div>;
+    // prose: the bold lead line is the idea, the rest explains it
+    case "text": return <div className="gm-prose max-w-[68ch] px-1 text-base leading-7"><GRich text={b.md} className="gap-3" /></div>;
     case "compare":
       return (
-        <div className="tile overflow-x-auto" tabIndex={0} role="region" aria-label={`Table: ${b.head.join(", ")}`}>
-          <table className="w-full text-sm">
-            <thead><tr>{b.head.map((h) => <th key={h} scope="col" className="p-2 text-left font-semibold">{h}</th>)}</tr></thead>
-            <tbody>{b.rows.map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => <td key={j} className="p-2 align-top">{ginline(c)}</td>)}</tr>)}</tbody>
-          </table>
-        </div>
-      );
-    case "code":
-      return (
         <div className="grid gap-2">
-          <pre className="code"><code>{b.src}</code></pre>
-          {b.run && <RunPanel src={b.src} />}
-          {b.torch && <p className="caption-1 text-muted">PyTorch does not run in the browser: copy this into Python with torch installed.</p>}
+          <Label icon={Table}>Compare</Label>
+          <div className="overflow-x-auto rounded-tile border border-line" tabIndex={0} role="region" aria-label={`Table: ${b.head.join(", ")}`}>
+            <table className="w-full text-sm">
+              <thead className="bg-surface-2"><tr>{b.head.map((h, j) => <th key={j} scope="col" className="px-4 py-2 text-left font-semibold">{h}</th>)}</tr></thead>
+              <tbody>{b.rows.map((r, i) => <tr key={i} className="border-t border-line">{r.map((c, j) => j === 0
+                ? <th key={j} scope="row" className="px-4 py-2 text-left align-top font-semibold">{ginline(c)}</th>
+                : <td key={j} className="px-4 py-2 align-top text-muted">{ginline(c)}</td>)}</tr>)}</tbody>
+            </table>
+          </div>
         </div>
       );
+    case "code": return <CodeBlock src={b.src} run={b.run} torch={b.torch} />;
     case "predict": return <Predict b={b} seed={seed} />;
   }
 }
