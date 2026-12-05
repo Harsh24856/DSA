@@ -36,21 +36,14 @@ export const DATA_PANDAS: GModule = {
       why: `pandas skips missing values by default, so the mean is over the ${known.length} recorded latencies: ${known.reduce((a, b) => a + b, 0)} / ${known.length} = ${r2(smallMean)}. Counting the gap as 0 would give ${r2(known.reduce((a, b) => a + b, 0) / SMALL.length)}.`,
     },
     { kind: "flow", id: "s0-log" },
-    { kind: "text", md: `**Missing values and masks.** A gap is stored as NaN, which spreads through arithmetic and fails every comparison. In this log ${GAPS} of ${LOG.length} requests have no latency. A mask is a True/False column the same length as the table; df[mask] keeps the True rows.\n\nSo a latency filter drops the gap rows silently. Count gaps with df.isna().sum() before you trust any average.` },
+    { kind: "points", title: "How it works", items: [
+      `**A gap is NaN.** In this log ${GAPS} of ${LOG.length} requests have no latency. NaN spreads through arithmetic and fails every comparison, so a latency filter drops those rows without a word.`,
+      "**A mask is a True/False column.** df[mask] keeps the True rows, and they keep their index labels, so results always line up with the original table.",
+      `**groupby is split, apply, combine.** It splits rows by a key, applies a function to each group, and combines the results. agg gives one row per group, transform one value per original row. This log splits into ${COUNTS.length} groups of ${COUNTS.map(([, n]) => n).join(", ")} rows.`,
+      "**merge matches rows on a key.** Each left row pairs with every right row sharing that key, so a repeated key multiplies rows. how=\"left\" keeps unmatched left rows with NaN.",
+    ] },
     { kind: "play", id: "s0-filter" },
     { kind: "flow", id: "s0-merge" },
-    { kind: "mermaid", src: `flowchart TB
-  subgraph A["After a merge"]
-    A1["row count the same"]:::ok --> A2["keys were unique"]
-    A3["rows dropped or NaN added"]:::warn --> A4["a key had no match"]
-    A5["more rows than before"]:::bad --> A6["a key repeated"]
-  end`, caption: "Read the row count after a merge. It tells you which kind of key problem you have." },
-    { kind: "text", md: `**How groupby and merge work.** groupby splits rows by a key, applies a function to each group, and combines the results: agg gives one row per group, transform one value per original row. Here the log splits into ${COUNTS.length} groups of ${COUNTS.map(([, n]) => n).join(", ")} rows.\n\nmerge matches rows on a key. Each left row pairs with every right row sharing that key, so repeated keys multiply the rows.` },
-    { kind: "mermaid", src: `flowchart TB
-  subgraph A["Missing value?"]
-    A1["crash or timeout"]:::bad --> A2["count it as a fail"]
-    A3["not applicable"]:::warn --> A4["leave NaN, report the count"]
-  end`, caption: "Decide what a gap means before you average. Always show the count beside the mean." },
     {
       kind: "code",
       run: true,
@@ -74,14 +67,15 @@ assert df.sort_values("tok", ascending=False)["id"].tolist() == [${BY_TOK.join("
 `,
     },
     { kind: "text", md: "**Two habits.** Write with df.loc[mask, \"col\"] = value, in one step. The chained form df[mask][\"col\"] = value may write into a temporary copy and leave df unchanged.\n\nPrefer whole-column maths to df.apply(f, axis=1), which calls a Python function once per row. The next module, [[vectorising-loops]], shows why that is slow." },
-    { kind: "mermaid", src: `flowchart TB
-  subgraph A["One question about a table"]
-    A1["which rows"] --> A2["mask: df[df.ok]"]
-    A3["per group"] --> A4["groupby, then agg or transform"]
-    A5["add columns from another table"] --> A6["merge, then check row count"]
-  end`, caption: "Pick the pandas tool by the question you are asking." },
-    { kind: "text", md: `**Where it breaks.** Four quiet failures: a stray text value such as "-" turns a whole column into text; a merge with repeated keys multiplies rows (${LK.length} and ${RK.length} keys gave ${mergeRows(LK, RK, "inner")} rows); chained assignment writes to a temporary copy; and a NaN passes through a cost calculation unseen.\n\nFixes: check dtypes after loading, compare row counts around every merge, write with .loc, and count missing values per group.` },
-    { kind: "text", md: "**Interview angle.** Common asks: \"average latency per model\", \"join logs to prices\", \"why did my row count change?\". Say first: filter with a mask, group with groupby, join with merge, and check the row count after each step.\n\nThen name the traps: NaN handling, merge key duplicates, and apply(axis=1) being a Python loop. Naming the traps before being asked shows practice." },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Merge row counts.** Keys ${py(LK)} and ${py(RK)} give ${mergeRows(LK, RK, "inner")} rows from ${LK.length} and ${RK.length}. Compare row counts before and after every merge.`,
+      "**Text in a number column.** One stray \"-\" makes the whole column text. Check df.dtypes after loading and use pd.to_numeric(errors=\"coerce\").",
+      "**Chained assignment and NaN costs.** df[mask][\"c\"] = v may write to a temporary copy; use .loc. A NaN price makes every cost NaN, so count gaps per group first.",
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      "**\"Average latency per model, and join prices.\"** First answer: groupby then agg, and merge then check the row count. Name the traps before being asked.",
+      "**\"Why did my row count change?\"** A repeated or missing key in a merge. Also name apply(axis=1) as a Python loop to avoid.",
+    ] },
   ],
   keyPoints: [
     "A DataFrame is named columns, each a typed Series, sharing one row index.",

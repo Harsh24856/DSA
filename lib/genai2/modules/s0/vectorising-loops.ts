@@ -29,7 +29,12 @@ export const VECTORISING_LOOPS: GModule = {
     { kind: "figure", id: "s0-loopvec", caption: "A Python loop pays the interpreter for every element. NumPy pays it once, then a compiled loop runs over numbers packed side by side." },
     { kind: "text", md: "**Rewriting a loop, in four moves.**\n\n1. Name what each loop index walks over: i over rows of A, j over rows of B, k over features.\n2. Give each index its own axis, using None where an array lacks one.\n3. Turn the innermost sum into .sum(axis=...) or a matrix multiply.\n4. Compare with the loop on a small random input, using np.allclose." },
     { kind: "flow", id: "s0-pairwise" },
-    { kind: "text", md: `**Why the identity helps.** The squared distance between a and b is the sum of (a - b)², which expands to |a|² + |b|² - 2 a·b. The cross term is one matrix multiply, so no ${n0(NN)} by ${n0(NN)} by ${ND} array is built.\n\nThe broadcast version needs ${gbStr(P.cube)} for the differences at ${n0(NN)} points; the identity needs ${gbStr(P.trick)} plus the ${gbStr(P.out)} result.` },
+    { kind: "points", title: "How it works", items: [
+      "**Give each loop index its own axis.** Name what i, j and k walk over, add None where an array lacks that axis, and the broadcast pairs every i with every j.",
+      "**Reduce the innermost sum.** Replace the inner loop with .sum(axis=...) or a matrix multiply, so the compiled loop does the adding.",
+      `**The distance identity.** The squared distance is the sum of (a - b)^2, which expands to |a|^2 + |b|^2 - 2 a.b. The cross term is one matrix multiply.`,
+      `**Why it matters.** At ${n0(NN)} points the broadcast difference holds ${gbStr(P.cube)}; the identity needs ${gbStr(P.trick)} plus the ${gbStr(P.out)} result.`,
+    ] },
     { kind: "play", id: "s0-memory" },
     {
       kind: "predict",
@@ -39,17 +44,6 @@ export const VECTORISING_LOOPS: GModule = {
       why: `mean has no idea which entries are padding: (${ROW.join(" + ")}) / ${ROW.length} = ${fmt(plainMean([ROW])[0])}. The real mean is ${fmt(maskedMean([ROW], [MASK[0]])[0])}. The fix is a mask, shown next.`,
     },
     { kind: "flow", id: "s0-mask" },
-    { kind: "mermaid", src: `flowchart TB
-  subgraph A["Does step t need step t-1's result?"]
-    A1["no"]:::ok --> A2["vectorise: axes, broadcast, reduce"]
-    A3["yes"]:::warn --> A4["keep the loop or use cumsum-style helpers"]
-  end`, caption: "Can this loop become an array call? Only if its steps do not depend on each other." },
-    { kind: "text", md: `**Masks replace if and ragged rows.** Pad short rows to one length, and keep a 0/1 mask marking the real entries. Multiply by the mask before summing, and divide by the mask's sum, not the row length.\n\nFor ${pyList(MX[0])} with mask ${pyList(MASK[0])}, the plain mean is ${fmt(plainMean([MX[0]])[0])}, the masked mean ${fmt(maskedMean([MX[0]], [MASK[0]])[0])}.` },
-    { kind: "mermaid", src: `flowchart TB
-  subgraph A["Rewritten loop"]
-    A1["run both on a small input"] --> A2["np.allclose says same"]:::ok
-    A2 --> A3["then time the large input"]
-  end`, caption: "Check the rewrite against the loop first, then time it." },
     { kind: "compare", head: ["Loop that does", "Array version", `On x = ${pyList(CX)}`], rows: [
       ["total += v", "x.sum()", String(sum(CX))],
       ["append(v if v > 0 else 0)", "np.where(x > 0, x, 0)", pyList(where(CX, 0))],
@@ -91,14 +85,15 @@ assert np.allclose(slow, fast)       # same answers, to rounding
 `,
     },
     { kind: "text", md: "**Keep the loop when each step needs the last.** If step t uses the result of step t - 1 through a rule like x = f(x), the steps cannot run side by side. A few running patterns have their own array functions, such as cumsum and cumprod; the rest stay loops, or go to a tool that compiles them.\n\nA loop over a few hundred items that runs once is rarely worth rewriting." },
-    { kind: "mermaid", src: `flowchart TB
-  subgraph A["Pairwise distance, n points"]
-    A1["loops: n x n x d Python steps"]:::bad
-    A2["broadcast: n x n x d array in memory"]:::warn
-    A3["identity: one matrix multiply"]:::ok
-  end`, caption: "Three ways to get all pairwise distances, from slowest to leanest." },
-    { kind: "text", md: "**Where it breaks.** Vectorising can cost memory: a broadcast difference holds every pair at once. It can hide mistakes too, such as a wrong axis in sum, or padding counted in a mean.\n\nFixes: process the data in chunks, use the distance identity, build a small input whose answer you know, and compare against the plain loop with np.allclose. np.vectorize does not speed anything up." },
-    { kind: "text", md: "**Interview angle.** Expect: \"make this loop faster\" or \"compute all pairwise distances without loops\". Say first: give each loop index its own axis, broadcast, then reduce.\n\nThen state the limits: steps that depend on the previous result stay loops, and the temporary array can be too big. Time it before and after, and check the answer against the loop." },
+    { kind: "points", title: "Where it breaks", items: [
+      "**Memory.** A broadcast temporary holds every pair at once. Chunk the work or use the identity.",
+      "**Dependent steps.** If step t needs step t - 1 through a rule like x = f(x), keep the loop. np.vectorize is still a Python loop underneath.",
+      `**Hidden mistakes.** A wrong axis in sum, or padding counted in a mean (plain ${fmt(plainMean([MX[0]])[0])}, masked ${fmt(maskedMean([MX[0]], [MASK[0]])[0])} for one row). Check against the loop with np.allclose.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      "**\"Make this loop faster.\"** First answer: give each index its own axis, broadcast, then reduce. Time before and after.",
+      "**\"All pairwise distances without loops.\"** Use the identity and one matrix multiply, and mention the memory of the naive broadcast.",
+    ] },
   ],
   keyPoints: [
     "A Python loop pays interpreter work on every element; one NumPy call pays it once and loops in compiled code.",

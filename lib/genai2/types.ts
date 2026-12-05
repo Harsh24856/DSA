@@ -10,6 +10,8 @@ export type GQuestion = { id: string; level: Level } & (
   | { kind: "trap"; claim: string; truth: boolean; why: string }
 );
 
+export type PointsTitle = "How it works" | "Where it breaks" | "Interview angle";
+
 export type Block =
   | { kind: "flow"; id: string }
   | { kind: "play"; id: string }
@@ -17,6 +19,8 @@ export type Block =
   | { kind: "figure"; id: string; caption: string }
   | { kind: "mermaid"; src: string; caption: string }
   | { kind: "text"; md: string }
+  // Numbered points under one of three fixed titles; each item opens with a bold lead line. check:genai enforces the shape.
+  | { kind: "points"; title: PointsTitle; items: string[] }
   | { kind: "compare"; head: string[]; rows: string[][] }
   // run: a Run button (Pyodide, numpy only) and check:genai runs it. torch: PyTorch code, shown with no Run button; check:genai runs it with the local python3 and torch.
   | { kind: "code"; src: string; run?: boolean; torch?: boolean }

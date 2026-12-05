@@ -143,6 +143,16 @@ for (const [id, m] of Object.entries(MODULES)) {
   assert.ok(visual >= 3, `${id}: at least 3 visual blocks`);
   assert.ok(visual > text, `${id}: visual blocks outnumber text blocks`);
   for (const b of m.blocks) if (b.kind === "text") assert.ok(b.md.split(/\s+/).length <= 80, `${id}: text block over 80 words`);
+  const titles = m.blocks.flatMap(b => (b.kind === "points" ? [b.title] : []));
+  assert.equal(new Set(titles).size, titles.length, `${id}: each points title used once`);
+  for (const b of m.blocks) if (b.kind === "points") {
+    assert.ok(["How it works", "Where it breaks", "Interview angle"].includes(b.title), `${id}: points title`);
+    assert.ok(b.items.length >= 2 && b.items.length <= 6, `${id}/${b.title}: 2 to 6 items`);
+    for (const it of b.items) {
+      assert.ok(it.startsWith("**"), `${id}/${b.title}: an item starts with a bold lead`);
+      assert.ok(it.trim().split(/\s+/).length <= 60, `${id}/${b.title}: an item is over 60 words`);
+    }
+  }
   assert.ok(m.questions.length >= 12 && m.questions.length <= 20, `${id}: 12 to 20 questions`);
   const kinds = new Set(m.questions.map(x => x.kind));
   for (const k of ["concept", "explain", "trap"]) assert.ok(kinds.has(k as never), `${id}: has a ${k} question`);
@@ -170,7 +180,7 @@ const linkErrors = (id: string, texts: string[]) => texts.flatMap(t => [...t.mat
 assert.deepEqual(linkErrors("self-attention", ["See [[nope]].", "Builds on [[tokenisation-bpe]] and [[decoding|this]] (next).", "Uses [[decoding]]."]),
   ["self-attention: link to unknown module nope", "self-attention: forward link to decoding needs \"later\" or \"next\" nearby"], "link check catches unknown and unmarked forward links");
 for (const [id, m] of Object.entries(MODULES)) {
-  const shown = [m.hook, ...m.keyPoints, ...m.blocks.flatMap(b => (b.kind === "text" ? [b.md] : b.kind === "predict" ? [b.why] : [])),
+  const shown = [m.hook, ...m.keyPoints, ...m.blocks.flatMap(b => (b.kind === "text" ? [b.md] : b.kind === "points" ? b.items : b.kind === "predict" ? [b.why] : [])),
     ...m.questions.flatMap(x => (x.kind === "trap" ? [x.claim, x.why] : x.kind === "explain" ? [x.q, x.answer] : [x.q, x.why]))];
   assert.deepEqual(linkErrors(id, shown), [], `${id}: module links`);
   const total = (JSON.stringify(m).match(LINK) ?? []).filter(l => ids.includes(l.slice(2).split(/[|\]]/)[0])).length;

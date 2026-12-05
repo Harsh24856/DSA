@@ -6,6 +6,7 @@ import type { Block, GModule } from "../lib/genai2/types.ts";
 
 type Row = {
   id: string; stage: number; words: number; texts: number; explain: number;
+  works: number; breaks: boolean; angle: boolean;
   example: boolean; built: boolean; below: boolean;
 };
 
@@ -25,10 +26,12 @@ const audit = (id: string, stage: number, m: GModule | undefined): Row => {
   const words = texts.reduce((n, b) => n + b.md.trim().split(/\s+/).filter(Boolean).length, 0);
   const explain = (m?.questions ?? []).filter(q => q.kind === "explain").length;
   const example = hasExample(blocks);
+  const pts = (t: string) => blocks.find((b): b is Extract<Block, { kind: "points" }> => b.kind === "points" && b.title === t);
+  const works = pts("How it works")?.items.length ?? 0, breaks = !!pts("Where it breaks"), angle = !!pts("Interview angle");
   return {
-    id, stage, words, texts: texts.length, explain, example,
+    id, stage, words, texts: texts.length, explain, works, breaks, angle, example,
     built: m !== undefined,
-    below: texts.length < 5 || !example,
+    below: works < 3 || !breaks || !angle || !example,
   };
 };
 
@@ -37,16 +40,16 @@ for (const s of STAGES) for (const mod of s.modules) rows.push(audit(mod.id, s.n
 
 const yn = (b: boolean) => (b ? "yes" : "no");
 
-console.log("id | stage | text words | text blocks | explain q | example | below bar");
+console.log("id | stage | text words | text blocks | explain q | how-it-works items | breaks | angle | example | below bar");
 for (const r of rows) {
-  console.log(`${r.id} | ${r.stage} | ${r.words} | ${r.texts} | ${r.explain} | ${yn(r.example)} | ${yn(r.below)}`);
+  console.log(`${r.id} | ${r.stage} | ${r.words} | ${r.texts} | ${r.explain} | ${r.works} | ${yn(r.breaks)} | ${yn(r.angle)} | ${yn(r.example)} | ${yn(r.below)}`);
 }
 
 const ranked = [...rows].sort((a, b) => a.words - b.words || a.id.localeCompare(b.id));
 const table = [
-  "| Rank | Module | Stage | Text words | Text blocks | Explain q | Example with numbers | Below bar |",
-  "| --- | --- | --- | --- | --- | --- | --- | --- |",
-  ...ranked.map((r, i) => `| ${i + 1} | ${r.id} | ${r.stage} | ${r.words} | ${r.texts} | ${r.explain} | ${yn(r.example)} | ${yn(r.below)} |`),
+  "| Rank | Module | Stage | Text words | Text blocks | Explain q | How it works items | Where it breaks | Interview angle | Example with numbers | Below bar |",
+  "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+  ...ranked.map((r, i) => `| ${i + 1} | ${r.id} | ${r.stage} | ${r.words} | ${r.texts} | ${r.explain} | ${r.works} | ${yn(r.breaks)} | ${yn(r.angle)} | ${yn(r.example)} | ${yn(r.below)} |`),
 ].join("\n");
 const below = rows.filter(r => r.below).length;
 console.log("\n" + table);
