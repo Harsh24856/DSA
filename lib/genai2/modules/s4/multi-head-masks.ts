@@ -20,6 +20,17 @@ let open = 0;
 for (let i = 0; i < MN; i++) for (let j = 0; j <= i; j++) if (REAL[j]) open++;
 const causalPairs = (MN * (MN + 1)) / 2, padIdx = REAL.indexOf(false);
 
+// points: per-head slices of W_O, score memory against FLOPs, window pairs and reach, all-masked rows, fp16 range, masking after softmax
+const hs = d / h, [QT, QD, QHD] = [1024, 512, 8];
+const scoreFlops = (heads: number) => heads * 2 * QT * QT * (QD / heads), scoreMem = (heads: number) => heads * QT * QT;
+if (scoreFlops(1) !== scoreFlops(QHD)) throw new Error("score flops");
+const [WN, WW, WL] = [8192, 1024, 32];
+const winPairs = Array.from({ length: WN }, (_, i) => Math.min(i + 1, WW)).reduce((a, b) => a + b, 0), fullPairs = (WN * (WN + 1)) / 2, reach = WL * (WW - 1) + 1;
+const nanRow = (() => { const s = [-Infinity, -Infinity, -Infinity], m = Math.max(...s), e = s.map((x) => Math.exp(x - m)), z = e.reduce((a, b) => a + b, 0); return e.map((x) => x / z); })();
+if (!nanRow.every(Number.isNaN)) throw new Error("nan row");
+const FP16_MAX = (2 - 2 ** -10) * 2 ** 15, BIGNEG = 1e9;
+const lateRow = Array(MN).fill(1 / MN), lateSum = lateRow.map((x, j) => (j < 2 ? x : 0)).reduce((a, b) => a + b, 0);
+
 export const MULTI_HEAD_MASKS: GModule = {
   id: "multi-head-masks",
   stage: 4,
@@ -92,6 +103,19 @@ assert np.all(w[:, 1:, 0] == 0)           # no real token reads the pad key
 assert np.all(np.triu(w[0], k=1) == 0)    # nobody reads the future
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Heads add into the stream one by one.** Joining the heads and multiplying by W_O is the same as giving each head its own slice of W_O, ${hs} rows by ${d} columns here, and adding the ${h} results. So each head writes its own update to the residual stream, which is why single heads can be studied alone.`,
+      `**More heads cost no extra arithmetic but more score memory.** The score FLOPs are ${h} heads times a head of ${QD / QHD}, the same as one head of ${QD}: ${n0(scoreFlops(QHD))} at n = ${n0(QT)}. But ${QHD} heads store ${n0(scoreMem(QHD))} scores, ${QHD} times the ${n0(scoreMem(1))} of one head.`,
+      `**A sliding window opens about n times W pairs.** At n = ${n0(WN)} and W = ${n0(WW)} that is ${n0(winPairs)} pairs, against ${n0(fullPairs)} for the full causal mask. Stacking ${WL} layers lets information travel ${n0(reach)} tokens in principle, each layer adding W - 1. In practice distant signal fades.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**A row with every key masked gives NaN.** Softmax of ${nanRow.length} scores that are all minus infinity is 0 / 0. This happens to a pad query under both masks when nothing is left open. The code above avoids it by letting a pad query read itself, and its output is ignored.`,
+      `**Fill values can overflow.** A float16 number tops out at ${n0(FP16_MAX)}, so a mask fill of minus ${n0(BIGNEG)} written in float16 becomes minus infinity, and the NaN case returns. Fill with the dtype's own lowest value, or with minus infinity only where a row keeps one open key.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How many heads, and how big?** Fix d and the choice is patterns against rank: more heads give more patterns, but each head's scores come from fewer numbers, d / h, so its score matrix has lower rank ([[self-attention]]). Heads of 64 or 128 are common. At d = ${QD}, ${QHD} heads give ${QD / QHD}.`,
+      `**Why mask before softmax and not after?** Zeroing weights afterwards leaves rows that no longer sum to 1. With ${MN} equal weights of ${lateRow[0]}, zeroing the last ${MN - 2} leaves a row summing to ${lateSum}. Minus infinity before softmax redistributes the weight, so every row still sums to 1.`,
+    ] },
   ],
   keyPoints: [
     "Multi-head attention splits the width into h slices; each head runs its own attention, and W_O mixes the joined outputs.",

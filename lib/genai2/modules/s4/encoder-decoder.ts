@@ -10,6 +10,19 @@ const [TT, TS] = [7, 12];
 // output: cross-attention output shape
 const [DQ, DS, DK, DV] = [3, 5, 8, 16];
 
+// points: block sizes, where the pairs go, projection work, padded sources, long sources, the prefix mask, the cross cache
+const [ED, EL2, ES, ET] = [512, 6, 512, 128];
+const encBlock = 12 * ED * ED, decBlock = (4 + 4 + 8) * ED * ED;
+const pairs = (S: number, T: number) => ({ enc: S * S, dec: (T * (T + 1)) / 2, cross: T * S }), pe = pairs(ES, ET), peTotal = pe.enc + pe.dec + pe.cross;
+const decOnly = ((ES + ET) * (ES + ET + 1)) / 2;
+const kvProj = 4 * ES * ED * ED * EL2;
+const [LS, LT] = [4000, 200], pl = pairs(LS, LT);
+const [RN, PADN] = [5, 2], padW = PADN / RN;
+const [PN, PP2] = [6, 3];
+let prefixPairs = 0; for (let i = 0; i < PN; i++) for (let j = 0; j <= i; j++) prefixPairs++;
+const prefixLm = Array.from({ length: PN }, (_, i) => (i < PP2 ? PP2 : i + 1)).reduce((a, b) => a + b, 0);
+const crossCache = 2 * ES * ED * EL2;
+
 export const ENCODER_DECODER: GModule = {
   id: "encoder-decoder",
   stage: 4,
@@ -72,6 +85,19 @@ assert w.shape == (3, 5)             # target rows, source columns
 assert np.allclose(w.sum(-1), 1)
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**A decoder block is a third bigger.** It has masked self-attention (4d²), cross-attention (4d²) and an FFN (8d²): ${n0(decBlock)} weights at d = ${ED}, against ${n0(encBlock)} for an encoder block. The encoder has no cross-attention, so its block is 12d².`,
+      `**Count where the pairs go.** For ${ES} source and ${ET} target tokens, the encoder scores ${n0(pe.enc)} pairs, the decoder's self-attention ${n0(pe.dec)} and cross-attention ${n0(pe.cross)}: ${n0(peTotal)}. One causal decoder over the joined ${ES + ET} tokens scores ${n0(decOnly)}. It is fewer pairs, but each source token sees only the tokens before it.`,
+      `**Every decoder layer reads the same encoder output.** Each of the ${EL2} decoder layers has its own W_K and W_V, applied to the one final source matrix. That costs about ${n0(kvProj)} FLOPs for a ${ES}-token source, paid once per input, not once per generated token.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Cross-attention needs the source padding mask too.** Say a batch pads a source of ${RN - PADN} real tokens to ${RN}. With equal scores, unmasked pad keys take ${padW} of every target token's weight, ${PADN} of ${RN} shares. The decoder's causal mask does nothing for this; the source mask must be applied to the keys.`,
+      `**A long source makes the encoder the cost.** Summarising ${n0(LS)} tokens into ${LT} scores ${n0(pl.enc)} encoder pairs, against ${n0(pl.dec)} for the decoder's self-attention and ${n0(pl.cross)} for cross-attention. Appending text to a source changes every encoder output, so it cannot reuse earlier work the way a causal cache does.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Can a decoder-only model get bidirectional reading of the prompt?** Yes: a prefix mask lets the prompt tokens see each other and keeps the causal mask for the rest. For ${PN} tokens with a ${PP2}-token prefix it opens ${prefixLm} pairs, against ${prefixPairs} for the plain causal mask. It recovers some of the encoder's reading inside one stack.`,
+      `**What does an encoder-decoder keep while generating?** Two things: the cross-attention keys and values of the source, fixed for the whole answer (${n0(crossCache)} numbers for ${ES} tokens, ${EL2} layers, d = ${ED}), and the decoder's own self-attention cache, which grows with each token written.`,
+    ] },
   ],
   keyPoints: [
     "Encoder-only models use bidirectional self-attention and suit understanding tasks such as classification and embeddings.",

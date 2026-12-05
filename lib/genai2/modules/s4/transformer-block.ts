@@ -19,6 +19,10 @@ const blockF = (d: number) => 2 * (4 + 8) * d * d, crossN = (d: number) => block
 const DX = 4096;
 if (crossN(CD) !== 6 * CD) throw new Error("block crossover");
 
+// points: writes to the stream, FFN rows, stream growth, rounding, the original FFN ratio, training FLOPs
+const writes = 2 * CL, dff = 4 * CD, streamRms = Math.sqrt(1 + writes), lastRel = 1 / Math.sqrt(writes);
+const [DR, ORIG_D, ORIG_FF, TOKENS] = [4096, 512, 2048, 1e9], swiR = (8 * DR) / 3, swiRound = Math.ceil(swiR / 256) * 256, trainFlops = 6 * cTotal * TOKENS;
+
 export const TRANSFORMER_BLOCK: GModule = {
   id: "transformer-block",
   stage: 4,
@@ -90,6 +94,19 @@ assert np.allclose(block(x, zero), x)           # zero sublayers: the residual p
 `,
     },
     { kind: "text", md: "**Modern defaults.** RMSNorm is the usual norm. SwiGLU replaces the plain ReLU FFN: a gate branch and an up branch are multiplied, then projected down. With three matrices instead of two, the hidden width is cut to about 8d/3 to keep the weights equal." },
+    { kind: "points", title: "How it works", items: [
+      `**The stream is the embedding plus ${writes} edits.** With ${CL} blocks, each token's final vector is its embedding plus ${writes} updates, two per block, because every sublayer only adds. Nothing is overwritten, so a late layer can read what an early one wrote. The stream is a shared bus, and each sublayer reads from it and writes to it.`,
+      `**The FFN is a sum of ${n0(dff)} rows.** The first matrix scores the token against ${n0(dff)} hidden units. The output is the sum of the down-projection rows, each weighted by its unit's activation: \`sum_j act_j × row_j\`. Each unit is a detector that adds its row when it fires, which is why FFNs are often read as a memory.`,
+      `**The stream grows, so there is a last norm.** If the embedding and every update have unit size and are independent, the stream's variance after ${writes} edits is ${1 + writes}, so its typical size is ${streamRms.toFixed(1)}. The final norm (see [[deep-nets-train]]) brings it back to a fixed scale before the output layer.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Late blocks are small edits.** Under the same assumption, the last update is about ${lastRel.toFixed(2)} of the stream's size, while the first block's is about 1. In a pre-norm model, depth then adds ever finer corrections, and each late block changes the stream by a smaller fraction.`,
+      `**8d / 3 is rarely a whole number.** At d = ${n0(DR)} it is ${swiR.toFixed(2)}. Implementations round the hidden width up to a multiple of 256 for hardware, here ${n0(swiRound)}, so the weight match with a 4d FFN is close, not exact.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Why is the FFN 4d wide?** It is a convention, not a law. The original transformer used ${ORIG_D} for the model width and ${n0(ORIG_FF)} for the FFN, a ratio of ${ORIG_FF / ORIG_D}. It gives the FFN two thirds of a block's weights, and gated variants shrink it to 8d / 3 to keep the same count.`,
+      `**How would you estimate training compute?** Take about 6 FLOPs per weight per token: 2 forward and 4 backward, ignoring attention scores. For the ${n0(cTotal)}-weight model above on ${n0(TOKENS)} tokens that is ${trainFlops.toExponential(1)} FLOPs. Divide by the chip's sustained speed, not its peak, for time.`,
+    ] },
   ],
   keyPoints: [
     "A block is attention (tokens exchange information) then an FFN (each token processed alone with shared weights).",
