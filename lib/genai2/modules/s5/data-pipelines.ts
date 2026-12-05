@@ -84,7 +84,7 @@ assert abs(est - jac) < 0.1
     },
     { kind: "text", md: "**The mixture is a choice.** Teams decide how much web, code, maths, books and other languages go in, and may repeat the best sources. They test mixtures with small proxy runs, just like scaling laws.\n\nRepeating data has limits: a few passes over the same text are nearly as good as new text, but the value fades as repeats pile up." },
     { kind: "points", title: "How it works", items: [
-      `**A page becomes a fixed-size signature.** A ${PAGE}-word page has ${SHP} word-pair shingles, and a longer page has more. MinHash keeps the smallest hash from each of ${HASHES} hash functions, so every page is ${HASHES} numbers, and two pages are compared by how many positions agree.`,
+      `**A page becomes a fixed-size signature.** A ${PAGE}-word page has up to ${SHP} distinct word-pair shingles, and a longer page has more. MinHash keeps the smallest hash from each of ${HASHES} hash functions, so every page is ${HASHES} numbers, and two pages are compared by how many positions agree.`,
       `**More hashes, less noise.** Each position agrees with probability J, so the estimate is an average of ${HASHES} coin flips with standard deviation \`sqrt(J (1 - J) / n)\`. At J = ${J5} that is ${mhSd.toFixed(3)}. Four times the hashes would halve it.`,
       `**LSH bands make a steep S-curve.** With ${LB} bands of ${LR} rows, \`P = 1 - (1 - s^${LR})^${LB}\`. A pair at s = ${SHI} becomes a candidate with probability ${pHi.toFixed(4)}, a pair at s = ${SLO} with only ${pLo.toFixed(4)}. Most true copies are caught and most unrelated pages never meet.`,
     ] },
@@ -95,7 +95,7 @@ assert abs(est - jac) < 0.1
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How do you pick bands and rows?** Pick the similarity where the curve should turn, about \`(1/b)^(1/r)\`. With 100 hashes: ${BR.map(([b, r]) => `${b} bands of ${r} rows turn at ${thr(b, r).toFixed(2)}`).join(", ")}. Lower thresholds catch more near copies and compare more pairs.`,
-      `**How do you know a filter helped?** Train small proxy models on each version of the data and compare scores. A 1B model on 20B tokens costs about ${sci(proxyF)} FLOPs, ${Math.round(fullF / proxyF)} times less than ${sci(fullF)} for a 7B model on 2T tokens.`,
+      `**What does a proxy run cost?** A 1B model on 20B tokens costs about ${sci(proxyF)} FLOPs, ${Math.round(fullF / proxyF)} times less than ${sci(fullF)} for a 7B model on 2T tokens. That is cheap enough to test each version of the data and compare scores, so filter choices rest on results, not looks.`,
     ] },
   ],
   keyPoints: [

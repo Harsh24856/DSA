@@ -87,8 +87,8 @@ assert kd_loss(teacher, teacher, 0) < kd_loss(teacher, student, 0)
       `**Copying the form is not copying the skill.** A student can learn the teacher's tone and long reasoning layout without its ability. Score it on held-out tasks, not on how much it sounds like the teacher.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**Do distillation and quantisation stack?** Yes. A ${BIG}B model in bf16 is ${bf(BIG)} GB. A ${SMALL}B student is ${bf(SMALL)} GB in bf16 and ${q4(SMALL)} GB in 4 bits, ${Math.round(bf(BIG) / q4(SMALL))} times smaller than the teacher. Say what you measured after each step.`,
-      `**Can the student beat the teacher?** On the teacher's own skill, rarely. But a verified filter keeps only right traces. If a teacher passes ${PBIG * 100}% of single tries on a problem, it has a right answer within ${TRIES} tries with probability ${bestOf.toFixed(3)}, so the student learns from the teacher's best.`,
+      `**Distil first or quantise first?** Distil first, then quantise the student, so the rounding error lands on the finished model, where you can measure it. A ${SMALL}B student is ${bf(SMALL)} GB in bf16 and ${q4(SMALL)} GB in 4 bits. Score it before and after on held-out tasks; ship the 4-bit one only if the gap is small.`,
+      `**Can the student beat the teacher?** On the teacher's own skill, rarely. But a verified filter keeps only right traces. If a teacher passes ${PBIG * 100}% of single tries on a problem and tries are independent, it has a right answer within ${TRIES} tries with probability ${bestOf.toFixed(3)}, so the student learns from the teacher's best.`,
     ] },
   ],
   keyPoints: [

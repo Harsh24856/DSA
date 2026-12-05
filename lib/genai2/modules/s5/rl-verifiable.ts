@@ -86,7 +86,7 @@ assert obj[0] <= 1.2 * adv[0] + 1e-9  # a big jump on a good answer earns no ext
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How do you choose the group size?** Bigger groups give a steadier baseline and more chance of mixed rewards, at linear cost. At a ${P1} pass rate, a group of ${G1} has a signal with probability ${hasSignal(G1).toFixed(2)} and ${G2} has ${hasSignal(G2).toFixed(2)}, for ${G2 / G1} times the generation.`,
-      `**What does dropping the critic save?** A value model the size of the policy needs weights, gradients and Adam state: 16 bytes per parameter, ${criticGB} GB for 7B, before activations. GRPO also skips training it. The cost is more samples per prompt.`,
+      `**What does the critic give that the group mean does not?** A value per token, so credit can differ along an answer, while GRPO gives all ${LEN} tokens one advantage. Dropping it saves the memory counted in [[preference-tuning]], but PPO commonly samples one answer per prompt and GRPO ${GROUP}: ${GROUP} times the generation, ${n0(PROMPTS * LEN)} against ${n0(genTokens)} tokens per step.`,
     ] },
   ],
   keyPoints: [

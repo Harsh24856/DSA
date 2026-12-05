@@ -24,15 +24,18 @@ const twice = flops(2 * N7, D2) / flops(N7, D2);
 const gb = (m: { w: number; g: number; o: number }) => (m.w + m.g + m.o) / 1e9;
 const MEM7 = gb(trainMem(N7, 8, 0)), [ZB, ZN] = [70e9, 64], MEMZ3 = gb(trainMem(ZB, ZN, 3));
 
-// points: tokens per step, the 20-per-parameter split, the learning-rate shape, a crash, the data wall, warmup, a held-out fit
+// points: tokens per step, batch size, the 20-per-parameter split, comparing losses, a crash, the data wall, a spike, a held-out fit
 const [BSEQ, SLEN] = [1024, 4096], tokStep = BSEQ * SLEN, nSteps = D2 / tokStep;
+const [stepsBig, noiseRatio] = [nSteps / 4, Math.sqrt(1 / 4)];
 const optN = Math.sqrt(C7 / 120), optD = 20 * optN;
-const [LRMAX, LRFLOOR] = [3e-4, 0.1], lrMid = LRMAX * (LRFLOOR + (1 - LRFLOOR) * 0.5);
-const stepSec = C7 / GPU / CLUSTER / nSteps, [CKPT, STATE_GB] = [1000, MEM7], lostMin = (CKPT * stepSec) / 60;
+const [BYTES, TOKA, TOKB, NLLA] = [1000, 250, 200, 2.0], nats = TOKA * NLLA, nllB = nats / TOKB, bpb = nats / Math.LN2 / BYTES;
+const stepSec = C7 / GPU / CLUSTER / nSteps, CKPT = 1000, lostMin = (CKPT * stepSec) / 60;
+const ck = trainMem(N7, 8, 0), CKPT_GB = (ck.w + ck.o) / 1e9, FULL_GB = (ck.w + ck.g + ck.o) / 1e9;
 const need1T = 20 * 1e12;
-const [WARM, warmShare] = [2000, 2000 / nSteps];
+const [SPIKE_AT, SKIP] = [200_000, 50];
 const logC = [18, 19, 20, 21, 22], noise = [0.004, -0.006, 0.003, -0.002, 0.005];
 const obsLoss = logC.map((c, i) => 25 * 10 ** (-0.05 * c) * (1 + noise[i]));
+const runsShown = obsLoss.slice(0, 4).map((l, i) => `1e${logC[i]}: ${l.toFixed(3)}`).join(", ");
 const fitLine = (xs: number[], ys: number[]) => { const n = xs.length, mx = xs.reduce((a, b) => a + b) / n, my = ys.reduce((a, b) => a + b) / n; const sl = xs.reduce((s, x, i) => s + (x - mx) * (ys[i] - my), 0) / xs.reduce((s, x) => s + (x - mx) ** 2, 0); return { sl, ic: my - sl * mx }; };
 const lf = fitLine(logC.slice(0, 4), obsLoss.slice(0, 4).map(Math.log10)), predLast = 10 ** (lf.ic + lf.sl * logC[4]), errLast = Math.abs(predLast / obsLoss[4] - 1);
 
@@ -104,17 +107,17 @@ assert abs(-slope - 0.05) < 0.01
     },
     { kind: "text", md: `**Why labs care:** scaling laws let a team fit small, cheap runs and extrapolate the loss of a run ${n0(1000)} times bigger before paying for it.\n\nCompute-optimal is not the whole story. A model is trained once but served billions of times, and serving cost grows with N. So many small open models are trained on far more than 20 tokens per parameter.` },
     { kind: "points", title: "How it works", items: [
-      `**A step is millions of tokens.** A batch of ${n0(BSEQ)} sequences of ${n0(SLEN)} tokens is ${n0(tokStep)} tokens, and every position adds its own loss term. The step uses their mean, so the loss keeps one scale whatever the batch size. ${big(D2)} tokens then take ${n0(nSteps)} steps.`,
-      `**Compute-optimal sizes follow from C = 6ND.** With D = 20N, \`C = 120 N²\`, so \`N = sqrt(C / 120)\`. The ${big(N7)} run's budget of ${sci(C7)} FLOPs buys ${big(optN)} parameters on ${big(optD)} tokens at that ratio. The ${big(N7)} run used ${Math.round(D2 / N7)} tokens per parameter instead, a choice made for cheaper serving.`,
-      `**The learning rate has a shape.** It warms up to a peak (here ${LRMAX.toExponential(1)}, as in [[optimisers]]), then decays on a cosine to ${LRFLOOR * 100}% of the peak. Halfway through the decay it is \`floor + (peak - floor) / 2\` = ${lrMid.toExponential(2)}. Big steps early cross the landscape fast; small late steps average out gradient noise.`,
+      `**A step is millions of tokens, and batch size trades noise for steps.** ${n0(BSEQ)} sequences of ${n0(SLEN)} tokens is ${n0(tokStep)} tokens, so ${big(D2)} tokens take ${n0(nSteps)} steps. Four times the batch needs ${n0(stepsBig)} steps and cuts gradient noise to ${noiseRatio.toFixed(1)} of its size. Past some batch size, extra tokens per step stop helping.`,
+      `**Compute-optimal sizes follow from C = 6ND.** With D = 20N, \`C = 120 N²\`, so \`N = sqrt(C / 120)\`. The ${big(N7)} run's budget of ${sci(C7)} FLOPs buys ${big(optN)} parameters on ${big(optD)} tokens at that ratio. The ${big(N7)} run used ${Math.round(D2 / N7)} tokens per parameter instead, ${(D2 / N7 / 20).toFixed(1)} times more.`,
+      `**Compare models by bytes, not tokens.** Loss is per token, and tokenizers differ. A ${n0(BYTES)}-byte text is ${TOKA} tokens for one model at loss ${NLLA.toFixed(1)}, which is ${n0(nats)} nats in all. For a model that needs ${TOKB} tokens, the same quality reads ${nllB.toFixed(1)} per token. Bits per byte is ${bpb.toFixed(2)} for both.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**A crash costs the steps since the last save.** At the assumed ${sci(GPU)} FLOP/s on ${CLUSTER} GPUs, a step takes about ${stepSec.toFixed(1)} s. Saving every ${n0(CKPT)} steps risks up to ${Math.round(lostMin)} minutes of work, and each save writes about ${Math.round(STATE_GB)} GB of weights and Adam state. After a loss spike, restart from before it.`,
+      `**A crash costs the steps since the last save.** At the assumed ${sci(GPU)} FLOP/s on ${CLUSTER} GPUs, a step takes about ${stepSec.toFixed(1)} s. Saving every ${n0(CKPT)} steps risks up to ${Math.round(lostMin)} minutes. A save keeps weights, fp32 copy and Adam state, 14 bytes per parameter: ${Math.round(CKPT_GB)} GB, not training's ${Math.round(FULL_GB)} GB (no gradients).`,
       `**Data is a wall.** At 20 tokens per parameter a 1T-parameter model needs ${big(need1T)} tokens. Clean, unique text is finite, so large runs repeat data or add synthetic text. How many repeats are safe is covered in [[data-pipelines]], the next module.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**Why does the learning rate warm up?** Early Adam statistics are noisy, so a full-size step can damage the weights. Ramp up over the first part of the run: ${n0(WARM)} steps is ${(warmShare * 100).toFixed(2)}% of ${n0(nSteps)}. A warmup that is too short shows up as an early loss spike.`,
-      `**How do you trust a scaling-law fit?** Hold one run out. Fitting the line on the four smaller runs of five and predicting the biggest gives ${predLast.toFixed(3)} against ${obsLoss[4].toFixed(3)}, an error of ${(errLast * 100).toFixed(1)}%. Quote that error, and say the fit is only trusted near the range it saw.`,
+      `**The loss spikes at step ${n0(SPIKE_AT)}. What do you check?** First whether it recovers: a spike that settles is noise, one that stays is damage. Then the gradient norm and the batch at that step, for a corrupt shard. Common fixes: skip the next ${SKIP} batches, lower the peak rate, or restart from the last save before the spike.`,
+      `**How do you trust a scaling-law fit?** Hold one run out. Five made-up runs have losses ${runsShown} and a fifth at 1e22 of ${obsLoss[4].toFixed(3)}. A line fitted to the first four predicts ${predLast.toFixed(3)}, an error of ${(errLast * 100).toFixed(1)}%. Quote that error, and trust the fit only near the range it saw.`,
     ] },
   ],
   keyPoints: [
