@@ -1,6 +1,6 @@
 // Stage 0: NumPy arrays, shapes, axes and broadcasting, the habits every later stage's code leans on. Every number below is computed here.
 import type { GModule } from "../../types.ts";
-import { broadcastShape, fmt, matmulShape, n0, pyList, reduceShape, shapeStr } from "../../stages/s0.calc.ts";
+import { broadcastShape, fmt, matmulShape, n0, pyList, reduceShape, shapeStr, size } from "../../stages/s0.calc.ts";
 
 const must = <T,>(x: T | null): T => { if (x === null) throw new Error("these shapes were meant to broadcast"); return x; };
 
@@ -37,6 +37,7 @@ export const ARRAYS_BROADCASTING: GModule = {
     { kind: "figure", id: "s0-stretch", caption: "A column plus a row. Each is reused along its size 1 axis (dashed), so the sum is a full grid that neither input had." },
     { kind: "text", md: `**An array is one block of numbers with a shape.** Every element has the same type (the dtype), and the shape says how to read the block. A batch of text inside a model is usually (batch, tokens, features): here x is ${shapeStr(X)}, ${B} sequences of ${T} tokens, ${D} numbers per token.\n\nOne line of NumPy acts on the whole block at once.` },
     { kind: "flow", id: "s0-broadcast" },
+    { kind: "text", md: `**The rule, step by step.** Write both shapes, right-aligned, and pad the shorter one with 1s on the left. Then go axis by axis: equal sizes stay, a 1 takes the other size, anything else is an error.\n\nFor ${shapeStr(PA)} and ${shapeStr(PB)}, the second becomes ${shapeStr([1, ...PB])}, and the result is ${shapeStr(PR)}. The result has ${size(PR)} entries, though the inputs hold only ${size(PA)} and ${size(PB)}.` },
     {
       kind: "predict",
       q: `What shape does an array of shape ${shapeStr(PA)} plus one of shape ${shapeStr(PB)} give?`,
@@ -46,6 +47,12 @@ export const ARRAYS_BROADCASTING: GModule = {
     },
     { kind: "figure", id: "s0-axes", caption: "The axis you name is the one that disappears. axis=0 runs down the rows and leaves one answer per column." },
     { kind: "play", id: "s0-reduce" },
+    { kind: "text", md: `**Why NumPy works this way.** The shape is only a recipe for reading memory. Each axis has a stride, the bytes to step to reach the next entry. Broadcasting sets that stride to 0 on the stretched axis, so the same numbers are read again and nothing is copied.\n\nA reduction is the opposite move: it walks along the named axis and adds up, so that axis is gone from the result's shape.` },
+    { kind: "mermaid", src: `flowchart TB
+  subgraph A["Shapes line up from the right?"]
+    A1["equal or 1 on every axis"]:::ok --> A2["result takes the larger size"]
+    A3["any pair unequal, neither 1"]:::bad --> A4["ValueError"]
+  end`, caption: "The broadcast test, axis by axis. Pad the shorter shape with 1s on the left, then compare each pair." },
     { kind: "compare", head: ["Line, x is " + shapeStr(X), "Shape", "What it means"], rows: OPS.map(([code, s, m]) => [code, shapeStr(s), m]) },
     {
       kind: "code",
@@ -75,7 +82,22 @@ assert x[0, 0] == 99 and np.shares_memory(x, r) and not np.shares_memory(x, t)
 assert big.strides[0] == 0    # step 0 bytes to reach the next row: the same row again
 `,
     },
+    { kind: "mermaid", src: `flowchart TB
+  subgraph A["Need separate data?"]
+    A1["yes"] --> A2[".copy()"]:::ok
+  end
+  subgraph B["Slice or reshape of row-order data"]
+    B1["a view: edits reach the original"]:::warn
+  end
+  A --> B`, caption: "View or copy. Most slices and reshapes share memory; transpose then reshape copies." },
     { kind: "text", md: `**Memory is elements times bytes per element.** float64 takes 8 bytes, float32 4, float16 2. A table of ${n0(VOCAB)} token vectors, ${WIDTH} wide, is ${mbOf(8)} MB in float64, NumPy's default, but ${mbOf(4)} MB in float32 and ${mbOf(2)} MB in float16.\n\nPass dtype=np.float32 when you build arrays for model work, and check x.dtype when memory looks too high.` },
+    { kind: "mermaid", src: `flowchart TB
+  subgraph A["Wrong numbers, no error"]
+    A1["print x.shape after each step"] --> A2["use different sizes per axis"]
+    A2 --> A3["check keepdims and (n,) vs (n, 1)"]:::warn
+  end`, caption: "A shape-bug hunt, in order." },
+    { kind: "text", md: `**Where it breaks.** The usual failure is a silent one: ${shapeStr([3])} plus ${shapeStr([3, 1])} gives ${shapeStr(SILENT)}, not ${shapeStr([3])}, and nothing complains. Square shapes hide a wrong axis too.\n\nFix it by naming sizes, giving each axis a different size in tests, and asserting shapes after every step. Use keepdims=True on reductions. Also watch dtypes: assigning a float into an integer array drops the fraction.` },
+    { kind: "text", md: "**Interview angle.** Expect: \"what shape comes out of this line?\", \"why did this run but give wrong numbers?\", and \"view or copy?\". Say first: shapes are matched from the right, and each pair of sizes must be equal or contain a 1.\n\nThen show you check by writing the shape of every tensor beside the code. Mention that slices are views and a reshape after a transpose copies." },
   ],
   keyPoints: [
     "An array has one dtype and a shape; model data is usually (batch, tokens, features).",
