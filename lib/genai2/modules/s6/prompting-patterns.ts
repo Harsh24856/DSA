@@ -2,6 +2,7 @@
 import type { GModule } from "../../types.ts";
 
 const r3 = (x: number) => x.toFixed(3);
+const n0 = (x: number) => x.toLocaleString("en-US");
 const comb = (n: number, k: number) => { let c = 1; for (let i = 1; i <= k; i++) c = (c * (n - k + i)) / i; return c; };
 const majority = (p: number, n: number) => { let s = 0; for (let k = Math.floor(n / 2) + 1; k <= n; k++) s += comb(n, k) * p ** k * (1 - p) ** (n - k); return s; };
 
@@ -13,6 +14,15 @@ const STEPS = 3, FAILS = 1, calls = 1 + STEPS + (FAILS + 1) + FAILS;
 const EX = 2;
 // trap: below 50%, voting hurts
 const [PLOW, NLOW] = [0.4, 9], vlow = majority(PLOW, NLOW);
+// points: reasoning tokens as extra passes, routing cost, what each extra vote buys, a vote with shared errors, examples resent every call, a chain's end-to-end rate
+const [DIRECT, REASON] = [3, 120];
+const [HARD, EASY, ROUTER, HSHARE] = [6, 1, 0.1, 0.2];                       // cost units per request; the share of requests that need the hard path
+const routed = ROUTER + (1 - HSHARE) * EASY + HSHARE * HARD, breakEvenHard = 1 - ROUTER / (HARD - EASY);
+const [m1, m3, m5, m9] = [1, 3, 5, 9].map((n) => majority(P, n));
+const [CORR, N5] = [0.5, 5], vcorr = CORR * P + (1 - CORR) * majority(P, N5);
+const [EXN, EXTOK, CALLS_K] = [5, 120, 1000], exTokens = EXN * EXTOK, exTotal = exTokens * CALLS_K;
+const [STEP, NSTEP] = [0.95, 4], chainOk = STEP ** NSTEP;
+
 
 export const PROMPTING_PATTERNS: GModule = {
   id: "prompting-patterns",
@@ -103,6 +113,19 @@ assert abs(majority_right(0.7, 3) - 0.784) < 1e-9   # 0.7^3 + 3 * 0.7^2 * 0.3
 assert majority_right(0.4, 9) < 0.4                  # below 50%, a two-way vote makes it worse
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Reasoning text is extra computation.** Each token comes from one pass through the network (see [[decoding]]). A direct answer of ${DIRECT} tokens gets ${DIRECT} passes. Writing ${REASON} tokens of working first gets ${REASON}, ${REASON / DIRECT} times more, and each later token can read the earlier steps. That is why it helps on multi-step problems and costs output tokens.`,
+      `**Routing pays by the average, not the worst case.** Say the easy path costs ${EASY} unit, the hard path ${HARD} and the router ${ROUTER}. If ${HSHARE * 100}% of requests need the hard path, the mean is ${ROUTER} + ${1 - HSHARE} × ${EASY} + ${HSHARE} × ${HARD} = ${routed.toFixed(1)} units, against ${HARD} for sending everything down the hard path.`,
+      `**Each extra vote buys less.** With a ${P} right rate, a majority of 1, 3, 5 and 9 samples is right ${r3(m1)}, ${r3(m3)}, ${r3(m5)} and ${r3(m9)} of the time, if samples are independent. Going from 1 to 3 gains ${r3(m3 - m1)} for 2 more calls; from 5 to 9 gains ${r3(m9 - m5)} for 4 more.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Samples from one model share their mistakes.** Suppose that with chance ${CORR} all ${N5} samples fall into the same outcome, right with chance ${P}, and otherwise they are independent. The vote is right ${r3(vcorr)} of the time, not the ${r3(majority(P, N5))} that independence promises. Vary the prompt or the model to decorrelate them.`,
+      `**Few-shot examples are paid for on every call.** ${EXN} examples of ${EXTOK} tokens add ${n0(exTokens)} input tokens to each request: ${n0(exTotal)} over ${n0(CALLS_K)} calls. Keep the fewest examples that fix the failures, and put them in the stable start of the prompt so they can be cached (see [[context-caching]], next in this stage).`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**A 4 step chain has steps that are each ${STEP * 100}% right. How good is the whole?** Multiply: ${STEP}^${NSTEP} = ${r3(chainOk)}. Errors compound, so test every step on its own, check each output before it feeds the next, and fix the weakest step first.`,
+      `**When does a router stop paying?** When the router's cost and mistakes outweigh the savings. With the costs above it saves money while fewer than ${(breakEvenHard * 100).toFixed(0)}% of requests are hard. Then check the other side: how often a hard request is sent down the easy path, because that costs quality, not money.`,
+    ] },
   ],
   keyPoints: [
     "Hallucination comes from training on likely text, not truth: give the model a way out, ground it in sources, compare samples and check facts with code.",

@@ -14,6 +14,15 @@ const [TTFT, SPEED, LEN] = [0.5, 40, 400], wait = TTFT + LEN / SPEED;
 const CAP = 10, delays = Array.from({ length: 5 }, (_, i) => Math.min(2 ** i, CAP));
 // compare: blocking against streaming at the play's defaults
 const [CN, CS, CT] = [400, 50, 0.5];
+// points: one turn's cost, events in a stream, a retry policy's worst case, a dropped stream, a tokens-per-minute limit
+const [KT, OUTX] = [4, 4];                                                  // turn 4; output priced at 4x input (an example ratio)
+const inT = turnIn(KT), costT = inT + OUTX * A, outShareTok = A / (inT + A), outShareCost = (OUTX * A) / costT;
+const events = LEN + 2;                                                      // one token per event, plus start and stop
+const [TMO, TRY] = [30, 4], retryDelays = Array.from({ length: TRY - 1 }, (_, i) => 2 ** i), worstWait = TRY * TMO + retryDelays.reduce((a, b) => a + b, 0);
+const [DROP_AT, nDrop] = [300, LEN], wastedShare = DROP_AT / nDrop;
+const LIMIT = 100000, chatTokens = total + K * A, chatsPerMin = Math.floor(LIMIT / chatTokens);
+const wait2 = TTFT + LEN / 2 / SPEED;
+
 
 export const API_ROLES_STREAMING: GModule = {
   id: "api-roles-streaming",
@@ -99,6 +108,20 @@ assert "".join(text) == "A KV cache keeps past keys and values."
 assert stop == "end_turn"             # max_tokens here would mean the answer was cut off
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**A reply is a bundle, and the bill has two prices.** The reply also has a stop reason and usage. Cost is \`input × p_in + output × p_out\`, output usually costs more per token. At an example ${OUTX}x, turn ${KT} (${n0(inT)} in, ${A} out) is ${n0(costT)} units. Output is ${(outShareTok * 100).toFixed(0)}% of tokens but ${(outShareCost * 100).toFixed(0)}% of the cost.`,
+      `**A stream is one long response made of events.** Each event is a \`data:\` line and a blank line. At one token per event (some servers batch), a ${LEN} token answer is ${events} events with start and stop. A read can end mid-line, so buffer and parse only at the blank line.`,
+      `**Stateless is a design choice.** A call keeps nothing on the server, so any server can take any call, and a failed call can be sent again with no clean-up. The price is that you resend the history. The gain is that your app decides what the model sees: it can cut, summarise or edit old turns.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Retries multiply the wait.** With a ${TMO} s timeout and ${TRY} attempts, waits of ${retryDelays.join(", ")} s between them, the worst case is ${TRY} × ${TMO} + ${retryDelays.reduce((a, b) => a + b, 0)} = ${worstWait} s. Nobody waits that long. Set one overall deadline for the whole call, and a short limit on the gap between stream events.`,
+      `**A stream can drop halfway.** If it dies after ${DROP_AT} of ${nDrop} tokens, a plain retry pays for those ${DROP_AT} output tokens again (${(wastedShare * 100).toFixed(0)}% of the answer) and may write different text. Keep what arrived, and show it as partial or ask the model to continue from it.`,
+      `**Retrying the call is safe; retrying what you did with it is not.** The model call has no side effect. But if a timeout hits after your code sent an email from the output, a retry sends it twice. Give each real-world action its own idempotency key.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**What latency numbers do you track?** Time to first token and tokens per second, not only the total. At ${TTFT} s and ${SPEED}/s a ${LEN} token answer takes ${r1(wait)} s end to end. Streaming moves what the user sees to ${r1(TTFT)} s. Only a shorter answer cuts the total: ${LEN / 2} tokens would take ${r1(wait2)} s.`,
+      `**How many users can one key serve?** Limits are counted in tokens per minute as well as requests, so long chats set the number. A ${K} turn chat from this module uses ${n0(chatTokens)} tokens (${n0(total)} in, ${n0(K * A)} out). Against an example limit of ${n0(LIMIT)} a minute, that is ${chatsPerMin} chats a minute. Queue the rest.`,
+    ] },
   ],
   keyPoints: [
     "A request is a list of messages with roles: system for rules and format, user for the person, assistant for the model's earlier replies.",

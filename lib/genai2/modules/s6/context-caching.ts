@@ -11,6 +11,17 @@ const plain = CALLS * PRE, cached = WRITE * PRE + (CALLS - 1) * READ * PRE;
 const B = BUDGET, docs = fit(1).docs, budget = B.window - B.reserve, fixed = B.system + B.tools + B.question;
 // output: the 4 characters per token rule
 const PHRASE = "refund policy ", REPS = 300, est = Math.floor((PHRASE.length * REPS) / 4);
+// points: a hit on the window plan above, order and the prefix, two layers, calls too far apart, a trimmed prefix, a sliding window, what to quote
+const STABLE = B.system + B.tools + docs * B.doc, req1 = fit(1).used, TIME = 10;     // TIME: tokens of a "Current time" line (an example)
+const hitShare = STABLE / req1, freshShare = (req1 - STABLE) / req1;
+const missRead = READ * STABLE;
+const SHARED = B.system + B.tools, SESSION = docs * B.doc;
+const newSession = READ * SHARED + WRITE * SESSION, oneBreak = WRITE * STABLE;
+const GAP_N = 5, gapCost = WRITE * GAP_N, gapExtra = gapCost / GAP_N - 1;
+const [TRIM_FROM, TRIM_TO, REUSES] = [10000, 4000, 1000], trimSave = READ * (TRIM_FROM - TRIM_TO), trimTotal = trimSave * REUSES;
+const [T6, T10] = [6, 10], appendHit = STABLE + (T6 - 2) * B.exchange, slid = fit(T10);
+const saving = (n: number) => 1 - (WRITE + (n - 1) * READ) / n, pc = (x: number) => `${(x * 100).toFixed(1)}%`;
+
 
 export const CONTEXT_CACHING: GModule = {
   id: "context-caching",
@@ -73,6 +84,20 @@ assert plan["used"] <= plan["budget"]
 assert plan["docs"] == ${docs} and plan["turns"] == ${fit(20).kept}   # the same numbers as the walk-through above
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**A hit reuses the model's earlier work on the prefix.** The attention keys and values of those tokens (the KV cache from [[decoding]]) are kept between requests. In the window plan above, ${n0(STABLE)} of ${n0(req1)} tokens match, so ${n0(req1 - STABLE)} (${(freshShare * 100).toFixed(1)}%) need fresh work. The matched part is billed at the read rate: ${n0(missRead)} units against ${n0(STABLE)}.`,
+      `**The match stops at the first token that differs, so order is the design.** Put a ${TIME} token "Current time" line first and the matching prefix is 0 tokens, however long the rest. Put it after the documents, next to the question, and ${n0(STABLE)} tokens still match. The words are the same; ${n0(STABLE)} tokens of reuse differ.`,
+      `**Mark the end of each stable layer.** The docs below allow up to 4 breakpoints. The ${n0(SHARED)} tokens of tools and system prompt are shared by everyone; the ${n0(SESSION)} document tokens only within a session. A new session pays ${READ} × ${n0(SHARED)} + ${WRITE} × ${n0(SESSION)} = ${n0(newSession)} units, against ${n0(oneBreak)} if the whole prefix is rewritten.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Calls spaced beyond the lifetime pay the write every time.** The docs give a 5 minute default, refreshed by each hit at no cost. If every call lands after it expires, ${GAP_N} calls cost ${WRITE} × ${GAP_N} = ${gapCost} prefix-prices against ${GAP_N} with no caching: ${(gapExtra * 100).toFixed(0)}% more. Cache only prefixes that are reused soon.`,
+      `**Cheap is not free.** A read still costs ${READ} of the input price and the tokens still fill the window. Trimming a ${n0(TRIM_FROM)} token prefix to ${n0(TRIM_TO)} saves ${READ} × ${n0(TRIM_FROM - TRIM_TO)} = ${n0(trimSave)} units a call, ${n0(trimTotal)} over ${n0(REUSES)} calls. Caching and trimming add up.`,
+      `**A sliding history window rewrites the prefix every turn.** Append-only history keeps hits: turn ${T6} matches at least ${n0(STABLE)} + ${T6 - 2} × ${B.exchange} = ${n0(appendHit)} tokens of turn ${T6 - 1}. But once turns are dropped (at turn ${T10}, the oldest ${slid.dropped} exchange), the history shifts and only the ${n0(STABLE)} stable tokens match, leaving ${n0(slid.used - STABLE)} of ${n0(slid.used)} to rewrite.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How is prompt caching different from caching answers?** A prompt cache keeps the work on an exact prefix; the model still writes a fresh answer, so output cost is unchanged. An answer cache returns a stored reply to a similar question, which is cheaper but can be wrong or stale.`,
+      `**What saving do you quote?** It depends on reuses: with write ${WRITE}x and read ${READ}x, the input cost of the prefix falls by ${pc(saving(2))} with 2 calls, ${pc(saving(5))} with 5 and ${pc(saving(20))} with 20. It tends to ${pc(1 - READ)}, which is 1 minus the read multiplier, and never reaches it.`,
+    ] },
   ],
   keyPoints: [
     "Context is a budget: reserve room for the answer, cap retrieved text and keep only the best chunks.",
