@@ -15,6 +15,16 @@ const sci = (x: number) => x.toExponential(1);
 const grid = Array.from({ length: 1201 }, (_, i) => -6 + i / 100);
 const low = (n: string) => fmt(Math.min(...grid.map(act(n).f))), steep = (n: string) => fmt(Math.max(...grid.map(act(n).d)));
 
+// points: the neuron's boundary, the kink, slopes from outputs, sigmoid as a two-class softmax, saturation, a nearly dead unit
+const PWV = [2, -1], PBV = 0.5, pdist = Math.abs(PBV) / Math.hypot(...PWV);
+const [KW, KB] = [2, -1], kink = -KB / KW;
+const ZS = 2, ZSM = 1.5, sm0 = Math.exp(ZSM) / (Math.exp(ZSM) + 1);
+if (Math.abs(sm0 - sig.f(ZSM)) > 1e-12) throw new Error("sigmoid is not the two-class softmax");
+const ZB = 5;
+// Phi(3) from GELU(3) = 3 Phi(3): the share of a standard normal input above 3
+const tail3 = 1 - act("GELU").f(3) / 3;
+const NPARAM = NX.length + 1;
+
 export const NEURON_ACTIVATIONS: GModule = {
   id: "neuron-activations",
   stage: 2,
@@ -24,6 +34,12 @@ export const NEURON_ACTIVATIONS: GModule = {
     { kind: "figure", id: "s2-neuron", caption: "Thicker lines carry bigger weights. The weighted sum plus bias gives z, a straight-line function of the inputs; the activation then bends it." },
     { kind: "text", md: `**A neuron** multiplies each input by a weight, adds a bias and passes the total through an **activation**: y = f(w · x + b). Training only ever changes w and b.\n\nThe activation is the bend. Without it, layer after layer of weighted sums collapses into one weighted sum, so the network can only draw straight boundaries.` },
     { kind: "flow", id: "s2-neuron" },
+    { kind: "points", title: "How it works", items: [
+      `**One neuron cuts space in two.** The set where z = 0 is a straight line (a plane for more inputs). The weights w point across it; the bias b slides it. For w = [${PWV.join(", ")}] and b = ${PBV} the line sits ${fmt(pdist)} from the origin, |b| / ‖w‖.`,
+      `**The bias places the bend.** With one input, ReLU(w x + b) stays at 0 until w x + b = 0, so the kink is at x = -b / w. With w = ${KW} and b = ${KB} it is at x = ${kink}. Changing w tilts the slope; changing b slides the kink.`,
+      `**Backward needs only the output.** Sigmoid's slope is s(1 - s) and tanh's is 1 - t², where s and t are outputs the forward pass already holds. At z = ${ZS}, s = ${fmt(sig.f(ZS))}, so the slope is ${fmt(sig.d(ZS))} with no new exponential. [[backprop-graph]], later, shows why outputs are kept.`,
+      `**Sigmoid is a two-class softmax.** sigmoid(z) equals the first entry of softmax over the scores [z, 0]. At z = ${ZSM} both give ${fmt(sm0)}. So one sigmoid output and a two-way softmax are the same model written two ways.`,
+    ] },
     { kind: "lab", id: "activation" },
     {
       kind: "predict",
@@ -76,6 +92,15 @@ for name, f, d in [("sigmoid", sig, lambda z: sig(z) * (1 - sig(z))),
 `,
     },
     { kind: "text", md: `**Which one to pick.** Hidden layers of plain MLPs and CNNs: ReLU, the cheap default. Transformer feed-forward layers: smooth cousins such as GELU or SiLU, which behave like ReLU for large z but keep a small gradient for negative z.\n\nOutputs: sigmoid for one yes or no probability, softmax for one choice out of many. Inside recurrent cells, sigmoid and tanh act as gates.` },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Saturation stalls a unit.** At z = ${ZB}, sigmoid's slope is ${fmt(sig.d(ZB))}, about ${Math.round(SIG_MAX / sig.d(ZB))} times below its peak of ${fmt(SIG_MAX)}. A unit pushed there by large inputs or weights barely learns. Fixes: scale inputs to small numbers, start with small weights, or use ReLU-like hidden activations.`,
+      `**A unit can be almost dead.** Give a unit a bias of -3 and a standard normal input: it is active only when the input exceeds 3, which is ${fmt(100 * tail3)}% of examples. It still learns from those few, but slowly. Lower the learning rate, scale the inputs, or use a leaky or smooth activation.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Why not a step function?** Its slope is 0 everywhere except one jump, so the gradient carries no signal and gradient descent cannot move the weights. Sigmoid is the smooth step: its slope is never exactly 0, and it peaks at ${fmt(SIG_MAX)}.`,
+      `**What is ReLU's slope at exactly 0?** Undefined, because the two sides disagree (0 and 1). Frameworks pick a value, usually 0, and it does not matter: with real-valued data z is almost never exactly 0.`,
+      `**How many parameters in one neuron?** With n inputs, n + 1: n weights and one bias, so ${NPARAM} for ${NX.length} inputs. The activation adds none. A layer of m such neurons has m (n + 1).`,
+    ] },
   ],
   keyPoints: [
     "A neuron computes y = f(w · x + b): a weighted sum, a bias, then an activation f.",

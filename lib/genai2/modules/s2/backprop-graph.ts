@@ -13,6 +13,11 @@ const NP = 1_000_000;
 // numeric: softmax + cross-entropy gradient
 const LOGITS = [2, 1, 0], e = LOGITS.map(Math.exp), Z = e.reduce((a, b) => a + b, 0), P = e.map((v) => v / Z);
 
+// points: local rules, backward cost per layer, what is saved, numerical gradient cost
+const [MA, MB, MUP] = [3, -2, 1.5], mDa = MUP * MB, mDb = MUP * MA;
+const [BI, BH, BO] = [784, 256, 10], bw1 = BI * BH, bw2 = BH * BO, fwdMacs = bw1 + bw2, bwdMacs = 2 * fwdMacs - bw1;
+const SAVEB = 32, saved = BI + BH + BH + BO, nParams = bw1 + BH + bw2 + BO;
+
 export const BACKPROP_GRAPH: GModule = {
   id: "backprop-graph",
   stage: 2,
@@ -22,6 +27,12 @@ export const BACKPROP_GRAPH: GModule = {
     { kind: "figure", id: "s2-graph", caption: `Values flow down; gradients flow back up. Each gradient is the one above it times a local derivative: ∂L/∂w = ∂L/∂z × x = ${fmt(g.dz)} × ${BP.x}, and ∂L/∂b = ∂L/∂z × 1.` },
     { kind: "text", md: "**Backprop is the chain rule, run backwards.** The forward pass computes each node's value and keeps it. The backward pass starts at the loss with ∂L/∂L = 1 and visits nodes in reverse order. Each node multiplies the gradient arriving from above by its own local derivative and hands the result to its inputs. A negative gradient means increasing that weight lowers the loss." },
     { kind: "play", id: "s2-net-backward" },
+    { kind: "points", title: "How it works", items: [
+      `**Each node type has a tiny rule.** Add sends the incoming gradient to both inputs unchanged. Multiply sends each input the gradient times the other input: for a = ${MA}, b = ${MB} and ${MUP} arriving, a gets ${fmt(mDa)} and b gets ${fmt(mDb)}. ReLU passes it where z > 0 and blocks it elsewhere.`,
+      `**A linear layer needs two matrix products backward.** One gives the weight gradient Xᵀ dY, the other the gradient to pass on, dY Wᵀ. For a ${BI}-${BH}-${BO} MLP the forward pass is ${n0(fwdMacs)} multiply-adds and the backward pass ${n0(bwdMacs)}: the first layer skips dY Wᵀ because nothing needs the gradient on the pixels.`,
+      `**Every node keeps what its rule needs.** A multiply keeps both inputs, ReLU keeps which units were on, sigmoid keeps its output. For this MLP that is ${n0(saved)} numbers per example, so a batch of ${SAVEB} holds ${n0(SAVEB * saved)} floats until the backward pass uses them.`,
+      `**PyTorch records the graph as the code runs.** Each result tensor remembers the operation that made it, so loops and if statements just work and the graph can differ on every step. Calling backward walks that record in reverse.`,
+    ] },
     { kind: "flow", id: "g-backprop" },
     {
       kind: "predict",
@@ -134,6 +145,14 @@ print("loss after 200 steps:", round(final, 4))
 assert final < loss.item() < 0.1
 `,
     },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Some steps pass no gradient.** Argmax, rounding and sampling have slope 0 or are undefined, so nothing flows back through them. Use a smooth stand-in such as softmax, or another way to estimate the gradient. The path from the loss to the weights must be differentiable.`,
+      `**Overwriting a saved value breaks the backward rule.** The sigmoid rule needs its output and a multiply needs both inputs. If code changes such a tensor in place, PyTorch raises an error rather than return a wrong gradient. Make a new tensor instead.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Write the two-layer backward on the board.** With P the softmax output, Y the one-hot labels and a batch of B: dlogits = (P - Y) / B, dW2 = Hᵀ dlogits, dH = dlogits W2ᵀ, dZ1 = dH where Z1 > 0, dW1 = Xᵀ dZ1. The 1/B is there because the loss is a mean.`,
+      `**Why not nudge each weight and measure?** It needs two forward passes per weight: ${n0(2 * nParams)} for this ${n0(nParams)}-parameter MLP, against one backward pass worth about two forward passes. Numerical gradients are a test tool for a few weights, not a training method.`,
+    ] },
   ],
   keyPoints: [
     "Backprop is the chain rule applied in reverse over the computation graph: each node multiplies the incoming gradient by its local derivative.",

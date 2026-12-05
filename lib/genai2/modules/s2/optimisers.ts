@@ -19,6 +19,18 @@ let ema = 0; for (const g of [1, 1, 1]) ema = 0.9 * ema + 0.1 * g;
 // clipping
 const [NORM, MAXN] = [5, 1];
 
+// points: momentum's steady state, noisy weights, epsilon, slow decay, a spike, resuming, horizons, momentum's stability limit
+const BETA = 0.9, steadyV = Math.round(1 / (1 - BETA));
+const NSTEP = 20, alt = adamSteps(Array.from({ length: NSTEP }, (_, i) => (i % 2 ? -1 : 1))), steady = adamSteps(Array(NSTEP).fill(1));
+const altRatio = Math.abs(alt[NSTEP - 1].step) / ADAM.lr, steadyRatio = steady[NSTEP - 1].step / ADAM.lr;
+const tinyRatio = adamSteps([1e-9])[0].step / ADAM.lr;
+const [DLR, DLAM] = [3e-4, 0.1], kept = (1 - DLR * DLAM) ** SCHED.total;
+const spike = adamSteps([...Array(1000).fill(1), 10]), spikeRatio = spike[1000].step / ADAM.lr;
+const [HB1, HB2] = [Math.round(1 / (1 - ADAM.b1)), Math.round(1 / (1 - ADAM.b2))];
+const heavy = (lr: number, beta: number) => { let w = 1, v = 0; for (let i = 0; i < 400; i++) { v = beta * v + C * w; w -= lr * v; } return Math.abs(w); };
+const [limPlain, limMom] = [2 / C, 2 * (1 + BETA) / C];
+if (!(heavy(0.9 * limMom, BETA) < 1e-6 && heavy(1.1 * limMom, BETA) > 1e6 && heavy(0.9 * limMom, 0) > 1e6)) throw new Error("momentum stability limit is off");
+
 export const OPTIMISERS: GModule = {
   id: "optimisers",
   stage: 2,
@@ -29,6 +41,12 @@ export const OPTIMISERS: GModule = {
     { kind: "text", md: "**SGD** takes one step against the gradient: w = w - lr × g, using a mini-batch to estimate g. One learning rate serves every weight.\n\n**Momentum** keeps a running sum of past gradients and steps along that instead. Noise cancels out, and a steady slope builds up speed, like a ball rolling downhill. Try both in the lab above." },
     { kind: "play", id: "s2-ravine" },
     { kind: "flow", id: "s2-adam" },
+    { kind: "points", title: "How it works", items: [
+      `**Momentum multiplies a steady slope.** With velocity v = β v + g and a constant gradient g, v settles at g / (1 - β). For β = ${BETA} that is ${steadyV} g, so on a long even slope the effective step is ${steadyV} times the learning rate.`,
+      `**A noisy weight moves less.** Feed Adam a gradient that flips between +1 and -1 and m averages toward 0 while v stays near 1: after ${NSTEP} steps the step is ${fmt(altRatio)} of lr. A steady gradient of 1 gives ${fmt(steadyRatio)} of lr. Adam normalises size but still follows direction agreement.`,
+      `**Epsilon keeps the division safe, and it can matter.** The step is lr × m̂ / (√v̂ + ε). With ε = ${ADAM.eps} and a gradient of 1e-9, the step is ${fmt(tinyRatio)} of lr, not the full lr. Tiny gradients are damped; ε is a floor below which Adam stops normalising.`,
+      `**AdamW decay is slow and cumulative.** Each step multiplies the weight by 1 - lr λ. At lr ${DLR} and λ ${DLAM} that is 1 - ${fmt(DLR * DLAM)} per step, so a weight with no gradient keeps ${fmt(kept)} of its size after ${SCHED.total.toLocaleString("en-US")} steps at that rate.`,
+    ] },
     {
       kind: "predict",
       q: `Adam, lr ${ADAM.lr}. At step 1 one weight's gradient is ${GBIG} and another's is ${GSMALL}. How far does each move?`,
@@ -78,6 +96,14 @@ assert abs(out[0.001][0] - out[0.1][0]) < 0.01
 assert out[0.1][1] < out[0.001][1] - 0.03
 `,
     },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Adam reacts slowly to a sudden jump.** v averages about ${HB2} steps of history. After ${HB2} steady gradients of 1, one gradient of 10 gives a step of ${fmt(spikeRatio)} × lr, far above the usual 1 × lr. Clipping the gradient norm, or a lower β2, limits the damage of a bad batch.`,
+      `**Resuming without the optimiser state jolts the model.** m and v are part of the training state. Reload only the weights and both restart at 0, so with bias correction the first step moves every weight by about lr, whatever its gradient. Save and restore them with the checkpoint.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**What do the Adam defaults mean?** β1 = ${ADAM.b1} averages about the last ${HB1} gradients, β2 = ${ADAM.b2} about the last ${HB2} squared gradients, and ε = ${ADAM.eps} guards the division. These are the usual defaults. Say what each averages, not just the numbers.`,
+      `**Does momentum change the stable learning rate?** Yes. On a quadratic with curvature ${C}, plain SGD is stable below lr = 2 / ${C} = ${fmt(limPlain)}. With the velocity form v = β v + g it is stable below 2 (1 + β) / ${C} = ${fmt(limMom)}, checked by simulation above and below that limit.`,
+    ] },
   ],
   keyPoints: [
     "SGD steps against the gradient with one learning rate for every weight; momentum steps along a running sum of past gradients.",

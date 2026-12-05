@@ -29,6 +29,17 @@ const MEM = [["Weights used in the forward and backward pass", "bf16"], ["Gradie
 const perParam = MEM.reduce((t, [, f]) => t + bytesOf(FMT[f]), 0);
 const [NB7, NB3] = [7e9, 3e9], gb = (b: number) => `${Math.round(b / 1e9)} GB`;
 
+// points: Xavier against He, LayerNorm scale invariance, the residual path, dropout, BatchNorm at tiny batches, stream variance, BatchNorm state
+const [XN1, XN2] = [784, 256], xavierVar = 2 / (XN1 + XN2), heVar = 2 / XN1;
+const lnRow = (v: number[]) => { const mu = v.reduce((a, b) => a + b, 0) / v.length, va = v.reduce((a, b) => a + (b - mu) ** 2, 0) / v.length; return v.map((x) => (x - mu) / Math.sqrt(va + 1e-5)); };
+const lnA = lnRow(ROW), lnB = lnRow(ROW.map((x) => 10 * x));
+if (Math.max(...lnA.map((x, i) => Math.abs(x - lnB[i]))) > 1e-4) throw new Error("LayerNorm is not scale invariant");
+const plainBack = 0.5 ** VANISH.depth;
+const [DN, DPR] = [256, 0.2], dropped = DN * DPR;
+const bn2 = lnRow([3, 7]);
+const [BLOCKS, BRVAR] = [24, 1], streamVar = 1 + BLOCKS * BRVAR;
+const BNC = 64;
+
 export const DEEP_NETS_TRAIN: GModule = {
   id: "deep-nets-train",
   stage: 2,
@@ -67,6 +78,12 @@ export const DEEP_NETS_TRAIN: GModule = {
       caption: "A pre-norm residual block. The skip path carries x, and its gradient, straight through: the derivative of x + F(x) is 1 + F'(x), so the gradient keeps a direct path and rarely multiplies down to zero.",
     },
     { kind: "play", id: "s2-dropout" },
+    { kind: "points", title: "How it works", items: [
+      `**Xavier looks both ways.** The forward pass cares about fan-in n_in and the backward pass about fan-out n_out, so Xavier uses Var(w) = 2 / (n_in + n_out) as a compromise. For ${XN1} to ${XN2} that is ${xavierVar.toPrecision(3)}; He with fan-in only gives ${heVar.toPrecision(3)}. The two agree when the layer is square.`,
+      `**LayerNorm ignores the scale of its input.** Multiply a row by 10 and the output does not change (to within ε). For [${ROW.join(", ")}] the first output is ${fmt(lnA[0])} either way. So the weights of the layer before a norm can drift in size without changing the view of the next layer.`,
+      `**The skip path is a gradient highway.** Through ${VANISH.depth} plain layers with a local factor of 0.5, a gradient shrinks to ${sci(plainBack)}. Through the skip path of residual blocks it is multiplied by exactly 1 at every block, so the early layers always receive a direct copy of the loss gradient.`,
+      `**Dropout trains many thinned networks.** With ${DN} units and p = ${DPR}, about ${fmt(dropped)} units are off on each pass, and a different set each time. Each unit must be useful without relying on specific others. At inference all units run, with no rescaling needed because training already scaled up.`,
+    ] },
     {
       kind: "code",
       run: true,
@@ -111,6 +128,15 @@ assert abs(train.mean() - a.mean()) < 0.01
       ],
     },
     { kind: "text", md: "**Dropout** zeroes each unit with probability p on every training step, so no unit can rely on one particular partner. Inverted dropout divides the survivors by 1 - p, so the average is unchanged and inference simply uses every unit with no scaling.\n\nCall `model.eval()`, the PyTorch switch from [[backprop-graph]], before testing: dropout and BatchNorm both behave differently in training and inference." },
+    { kind: "points", title: "Where it breaks", items: [
+      `**BatchNorm gets noisy at small batches.** With two examples per feature, normalising gives ${fmt(bn2[0])} and ${fmt(bn2[1])} whatever the values were, and with one example the output is 0. The statistics are only as good as the batch, which is why LayerNorm is used when batches are small.`,
+      `**The residual stream grows.** If each block adds an independent branch with variance ${BRVAR}, the stream after ${BLOCKS} blocks has variance ${streamVar}, so its scale rises with depth. Pre-norm blocks only normalise what enters the branch, so a norm before the output keeps the final scale in check.`,
+      `**Init must match the activation.** He init assumes a ReLU that zeroes half its inputs. Used with tanh it doubles the signal every layer until tanh saturates, and Xavier with ReLU halves it. Pick the rule for the activation you actually use.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**What does BatchNorm store?** Per feature it learns a scale and a shift, and it keeps a running mean and variance for inference. For ${BNC} features that is ${2 * BNC} learned numbers plus ${2 * BNC} stored statistics that are not learned. LayerNorm has the learned pair only.`,
+      `**A network will not train. What do you try first?** Overfit one small batch: if the loss will not reach near 0, there is a bug, not a capacity problem. Check the first loss against ln K (see [[mlp-forward]]), then the gradient size per layer, then the learning rate.`,
+    ] },
   ],
   keyPoints: [
     "Gradients pass through one factor per layer; factors below 1 make them vanish, above 1 make them explode.",
