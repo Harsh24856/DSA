@@ -102,7 +102,7 @@ assert np.isclose(dU[0, 1], numeric, atol=1e-6)
     },
     { kind: "points", title: "How it works", items: [
       `**One line carries the gradient back.** With h_t = tanh(a_t), the gradient on h_t becomes one on h_{t-1} by \`δ_{t-1} = Uᵀ (δ_t ⊙ (1 - h_t²))\`. Each step back applies the tanh slope, then Uᵀ. This needs every h_t from the forward pass, which is why they are all stored.`,
-      `**The backward pass costs about twice the forward pass.** Per step at input ${D} and hidden ${H}, the forward pass does ${n0(fwdCost)} multiply-adds (W x and U h). The backward pass needs Uᵀδ, the gradient for U and for W, and one for the input: ${n0(bwdCost)}, ${(bwdCost / fwdCost).toFixed(1)} times as many.`,
+      `**The two-to-one cost rule holds here.** [[backprop-graph]] gives the rule: backward costs about twice forward. Check it per step at input ${D} and hidden ${H}. Forward does ${n0(fwdCost)} multiply-adds (W x and U h). Backward does Uᵀδ and the gradients for U, W and the input: ${n0(bwdCost)}, ${(bwdCost / fwdCost).toFixed(1)} times as many.`,
       `**Even u = 1 does not hold a memory.** Take a one-number RNN \`h = tanh(x + u h)\` with u = ${SU} and constant input ${SX}. From the second step the state is above 0.9, where the tanh slope is small, so the gradient back ${ST} steps is about ${gradBack(SU, SX, 0, ST).toFixed(5)}. The linear part would keep it at 1.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [

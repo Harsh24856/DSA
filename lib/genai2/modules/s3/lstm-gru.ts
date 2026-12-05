@@ -94,7 +94,7 @@ assert params == sum(m.size for m in (Wf, Wi, Wo, Wg, bf, bi, bo, bg))
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Long memories need extreme gates.** To keep half of a slot over ${LONG} steps, f must be at least ${FNEED.toFixed(4)}. A sigmoid gives that only at an input near ${logit(FNEED).toFixed(1)}, deep in its flat region, where learning is slow (see [[neuron-activations]]). Very long spans are hard to learn even with gates.`,
-      `**Stored is not shown.** The cell can hold a value the next layer never sees. With c = ${CV} and an output gate of ${OG}, h = ${(OG * Math.tanh(CV)).toFixed(2)} although tanh(c) is ${Math.tanh(CV).toFixed(2)}. If a task needs a stored fact later, the output gate must open at that step, and it must learn when.`,
+      `**A closed output gate starves the cell of learning signal.** At that step the loss reaches c only through \`o (1 - tanh²(c))\`. With c = ${CV} and o = ${OG} that factor is ${(OG * (1 - Math.tanh(CV) ** 2)).toFixed(4)}. So the cell is nearly unaffected by the loss while the gate is shut, and the gate must open before the cell learns from it.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How is an LSTM layer implemented efficiently?** Stack the four gate matrices into one of shape ${4 * SH} × ${SD + SH} (input ${SD}, hidden ${SH}) and do one matrix product per step, then split the result into f, i, o and g. One large product uses a GPU better than four small ones.`,

@@ -94,7 +94,7 @@ assert c1.shape == c2.shape == (h,)
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Greedy decoding can miss the best sentence.** If the first word has probability 0.6 or 0.4, and the second is 0.5 after the first choice but 0.9 after the other, greedy picks 0.6 then 0.5 for ${greedyP.toFixed(2)}. The other path scores ${bestP.toFixed(2)}. Beam search, covered in [[decoding]] in the next stage, keeps several paths.`,
-      `**A fixed vocabulary cuts both ways.** The output layer scores every word in a list of ${n0(GV)}. A word outside it becomes an unknown token, so names and new words cannot be written. A bigger list helps, but doubling it to ${n0(GV2)} doubles that layer to ${n0(projCost2)} multiply-adds per step.`,
+      `**A fixed vocabulary cannot write new words.** The output layer chooses among ${n0(GV)} listed words. A name or term outside the list becomes an unknown token and cannot be produced. Splitting words into smaller pieces fixes that, at the price of longer outputs and more decoder steps.`,
       `**The decoder may never stop or may loop.** Stopping depends on the model emitting the end token, so a cap on output length (the \`max_len\` in the code above) is needed. Without it, a poor context can give repeated phrases without end.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
