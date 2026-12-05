@@ -97,11 +97,11 @@ assert idf[col["the"]] < idf[col["red"]]    # common words weigh less than rare 
     { kind: "points", title: "Where it breaks", items: [
       `**Order is lost.** "dog bites man" and "man bites dog" have the same counts, so bag of words and TF-IDF cannot tell who bit whom. Word pairs recover a little; sequence models recover the rest.`,
       `**One vector per word.** "Bank" by a river and "bank" by a loan share one vector, a blend of both uses. Contextual embeddings, later in the course, give each occurrence its own vector.`,
-      `**Words it never saw.** A word outside the vocabulary has no slot or vector, so misspellings and new names vanish. Subword tokens, covered in a later stage, split them into known pieces.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**"TF-IDF or embeddings for search?"** TF-IDF matches exact words, needs no training and handles rare terms such as names and codes well. Embeddings match meaning, so "car" finds "automobile", but can miss exact terms. Real systems often combine both.`,
-      `**"Why a log in idf, and why cosine?"** The log stops a very rare word from dominating: a word in 1 of ${BN} documents weighs ${fmt(idf(BN, 1))}, not ${BN}. Cosine compares direction, so document length does not matter.`,
+      `**"Find similar documents among millions?"** Comparing the query with every row is n dot products. Normalise once, then use a sparse index for TF-IDF, which touches only documents sharing a query word, or an approximate nearest neighbour index for dense vectors, which trades a little recall for speed.`,
+      `**"Why a log in idf?"** The log stops a very rare word from dominating: a word in 1 of ${BN} documents weighs ${fmt(idf(BN, 1))}, not ${BN}. Without it, one rare typo would outweigh every other word in a query.`,
+      `**"Why do word2vec analogies only sometimes work?"** The vectors reflect co-occurrence patterns, so a relation such as king - man + woman shows up only when the corpus repeats it often and evenly. Treat the famous examples as best cases, not guarantees.`,
     ] },
   ],
   keyPoints: [

@@ -37,7 +37,7 @@ export const LEARNING_AS_FITTING: GModule = {
       `**One number scores a setting.** The loss is the mean squared error, L(w, b) = mean((w x + b - y)²). Every pair (w, b) gets one height: ${fmt(L0)} for w = 0, b = 0 (always predict 0), ${fmt(BEST.loss)} for the best line. Training is a search for the lowest height.`,
       `**The loss is a bowl.** The error is linear in w and b, so its square is quadratic: one valley and no other dips. Setting the slope along each parameter to 0 therefore gives the answer directly, with no search.`,
       `**Many features, one matrix product.** With X of shape (n, d) and weights of shape (d,), X @ w + b scores all n examples at once. A column of 1s folds b into the weights, and the best weights solve (Xᵀ X) w = Xᵀ y. Libraries call lstsq, not an explicit inverse, which is less accurate.`,
-      `**Only this model has a formula.** The one-step answer exists because the loss is quadratic in the parameters. A network's loss is not, so the next module replaces the formula with repeated small steps.`,
+      `**Not every model has a formula.** The one-step answer exists because the loss is quadratic in the parameters. A network's loss is not, so the next module replaces the formula with repeated small steps.`,
     ] },
     { kind: "flow", id: "s1-lsq" },
     { kind: "flow", id: "s1-loop" },
@@ -77,7 +77,7 @@ assert abs(np.mean(A @ params - y)) < 1e-9      # with an intercept, the errors 
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**"How do you train linear regression?"** First answer: take the squared error loss, set its derivative to 0 and solve. One feature gives slope = covariance over variance; many give the normal equations. Then add that gradient descent covers huge data.`,
-      `**"Why squared error?"** It is smooth, it has a one-valley bowl, and it is the maximum likelihood loss when the noise is Gaussian. The cost is outlier sensitivity, so say when you would pick absolute error instead.`,
+      `**"Why squared error?"** It is smooth, it has a one-valley bowl, and it is the maximum likelihood loss when the noise is Gaussian with constant variance. The cost is outlier sensitivity, so say when you would pick absolute error instead.`,
     ] },
   ],
   keyPoints: [

@@ -28,7 +28,6 @@ if (Math.abs(kl(QP, QQ) - (xent(QP, QQ) - ent(QP))) > 1e-12) throw new Error("KL
 const g0 = gradLine(0, 0), stepAt = (t: number) => Math.hypot(run[t].w - run[t - 1].w, run[t].b - run[t - 1].b);
 const [CURV, LRBIG] = [2, 1.1];
 const SOFT = [0.7, 0.2, 0.1], gSoft = SOFT.map((p, i) => p - (i === 0 ? 1 : 0));
-const [ZP, ZY] = [0.01, 1], gSq = 2 * (ZP - ZY) * ZP * (1 - ZP), gLog = ZP - ZY;
 const cond = (xs: number[]) => { const l = lrLimit(xs); return l.big / l.small; };
 const condRaw = cond(LINE.xs), condCentred = cond(LINE.xs.map((x) => x - mean(LINE.xs)));
 
@@ -94,12 +93,12 @@ assert abs(w - w_best) < 0.05 and abs(b - b_best) < 0.1
     },
     { kind: "points", title: "Where it breaks", items: [
       `**Not a bowl.** The practice loss has one valley. A network's loss has many valleys, flat patches and saddle points, so a run ends in some good valley that depends on the start, not necessarily the best. Several seeds often end near the same loss.`,
-      `**Badly scaled inputs.** The steepest direction caps the learning rate, and a flat direction then crawls. On the practice data the curvatures differ by ${fmt(condRaw)} times; after subtracting the mean of x they differ by ${fmt(condCentred)}. Standardise features.`,
-      `**log(0).** Cross-entropy is infinite when the right answer gets probability 0, and overflow can round a probability to exactly 0. Libraries compute log-softmax straight from the raw scores, which stays finite.`,
+      `**Off-centre or badly scaled inputs.** The steepest direction caps the learning rate, and a flat direction then crawls. On the practice data the curvatures differ by ${fmt(condRaw)} times; after subtracting the mean of x they differ by ${fmt(condCentred)}. Centre and standardise features.`,
+      `**log(0).** Cross-entropy is infinite when the right answer gets probability 0, and a very negative score can underflow a probability to exactly 0. Libraries compute log-softmax straight from the raw scores, which stays finite.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**"Why gradient descent, not the closed form?"** A closed form exists only for a quadratic loss such as a line's. A network has no formula, but its gradient is cheap at any point, so we walk downhill.`,
-      `**"Batch, stochastic or mini-batch?"** Batch uses every example per step: exact but slow. Stochastic uses one: cheap but very noisy. Mini-batch, tens to thousands, is the compromise and fits a GPU. The gradient is an average, so a bigger batch gives a less noisy estimate.`,
+      `**"Why gradient descent, not the closed form?"** Least squares, and ridge, have a closed form for the weights. A network has none, but its gradient is cheap at any point, so we walk downhill.`,
+      `**"The loss became NaN. What do you check?"** In order: a learning rate above the stable limit (the loss grows to inf first), a log of 0 or a division by 0, then input rows with missing or huge values. Print the loss every step to see when it breaks.`,
       `**"Why train on cross-entropy, not accuracy?"** Accuracy is flat almost everywhere: a small weight change rarely flips a prediction, so its gradient is 0 and points nowhere. Cross-entropy changes smoothly with every probability. Use accuracy to report, not to train.`,
     ] },
   ],

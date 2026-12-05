@@ -108,12 +108,12 @@ assert abs(t - (6 if f == 0 else 3)) < 1.5               # it finds one of the t
     { kind: "points", title: "Where it breaks", items: [
       `**Unstable.** A small change in the data can change the root cut, and every cut below it. The ${nTrees} bootstrap samples of the forest walk-through give ${rootCuts.size} different root cuts. That variance is why one deep tree is a poor model and an average of trees a good one.`,
       `**No extrapolation.** A tree predicts a stored average, so outside the training range it repeats the edge leaf's value. A trend that keeps rising looks flat to a tree.`,
-      `**Axis-parallel cuts.** A diagonal boundary needs a staircase of cuts, and on XOR no single first cut helps. Add a combined feature such as x1 - x2, or use a model with sloped boundaries.`,
-      `**Biased importance.** Counting the impurity each feature removes favours features with many distinct values, which offer more cuts to get lucky with. Check with permutation importance on held-out data.`,
+      `**Axis-parallel cuts.** A diagonal boundary needs a staircase of cuts, and on XOR no single first cut helps. Add a combined feature: x1 - x2 for a diagonal, the product of the centred x1 and x2 for XOR. Or use a model with sloped boundaries.`,
+      `**Correlated features share credit.** If two features carry the same signal, trees use them about equally often, so each looks half as important, and dropping one makes the other jump. Read importance by groups of related features.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**"Random forest or gradient boosting?"** Forest: deep trees in parallel, cuts variance, hard to overfit, few knobs. Boosting: shallow trees in sequence, cuts bias, often more accurate when tuned, but overfits with too many rounds. Start with a forest as the baseline.`,
-      `**"Why is tree building greedy?"** Finding the best whole tree is NP-hard, so each node takes the best single cut. Greedy cannot see that two cuts together would help, which is the XOR failure.`,
+      `**"What does the features-per-split setting do?"** Fewer features per split makes the trees less alike, a lower ρ in the variance formula, but each tree weaker. A common starting rule is the square root of d for classes and about a third of d for numbers; tune it on the out-of-bag score.`,
+      `**"How do trees treat missing values and categories?"** It depends on the library. Some send missing values down a learned side, others need them filled in. Categories are often one-hot or ordinal coded, and coding them by the target value risks leakage.`,
     ] },
   ],
   keyPoints: [

@@ -69,8 +69,8 @@ export const OVERFITTING_EVALUATION: GModule = {
       why: `It is right on all ${NALL - NPOS} good emails, so accuracy is ${NALL - NPOS} / ${NALL.toLocaleString("en-US")} = ${pct(accNo)}. It catches none of the ${NPOS} spam, so recall is 0 / ${NPOS} = 0%. On a rare class accuracy hides everything; precision and recall do not.`,
     },
     { kind: "points", title: "How it works", items: [
-      `**Two sources of error.** Error on new points is bias² + variance + noise. Bias is error from a family too stiff for the truth; variance is how much the fit moves when the training sample changes. The noise, variance ${fmt(NOISE2)} here, is a floor no model beats. The best validation error, at degree ${BEST_DEG}, is ${fmt(bestVal)}.`,
-      `**Flexibility moves the trade.** Each added degree lowers bias and raises variance, so validation error is U shaped. A degree ${topDeg.deg} fit has ${topDeg.deg + 1} coefficients for ${POLY.tx.length} points, one each, so its training error is ${topDeg.train.toExponential(0)}, which is 0 in practice.`,
+      `**Bias, variance and noise.** Expected squared error on new points is bias² + variance + noise. Bias is error from a family too stiff for the truth; variance is how much the fit moves when the training sample changes. The noise, variance ${fmt(NOISE2)} here, is a floor no model beats. The best validation error, at degree ${BEST_DEG}, is ${fmt(bestVal)}.`,
+      `**Flexibility moves the trade.** Each added degree lowers bias and raises variance, so validation error is U shaped. A degree ${topDeg.deg} fit has ${topDeg.deg + 1} coefficients for ${POLY.tx.length} points, one each, so its training error is about 0.`,
       `**L2 is weight decay.** The penalised loss is loss + λ Σ w². Its gradient adds 2 λ w, so each step first shrinks every weight by 1 - 2 lr λ (${fmt(decay)} for lr ${DLR}, λ ${DLAM}) and then applies the usual update. A big weight must keep earning its size.`,
       `**F1 punishes imbalance.** The harmonic mean sits near the smaller of the two numbers. Precision ${HP} with recall ${HR} averages ${fmt(hMean)} but has F1 ${fmt(hF1)}, so high precision cannot hide a poor recall.`,
     ] },
@@ -120,14 +120,14 @@ assert scores[1] > scores[best] and scores[9] > scores[best]
 `,
     },
     { kind: "points", title: "Where it breaks", items: [
-      `**Leakage.** Anything that moves validation or test information into training inflates the score: fitting a scaler or choosing features on all rows before splitting, duplicates across splits, or shuffling a time series so the model trains on the future. Split first, then fit every step on the training part only.`,
+      `**Leakage.** Anything that moves validation or test information into training inflates the score: the same example, or a near copy, on both sides of the split, or a shuffled time series that lets the model train on the future. Split by user or by date when rows are not independent.`,
       `**Too few positives.** With ${NPOS} spam in ${NALL.toLocaleString("en-US")} emails, one missed spam moves recall by ${pct(1 / NPOS)}. A score from so few positives is a wide guess: collect more, or report the spread across folds.`,
       `**Shift.** Validation tells you about data like the training data. If deployed inputs differ, such as new users or a new season, the score does not carry over, so keep measuring after launch.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**"Overfitting or underfitting?"** Compare training and validation error. Both high: underfit, so a bigger model or better features. Training low, validation much higher: overfit, so more data, a simpler model or regularisation. Name the gap, not just the word.`,
+      `**"How would you spot leakage?"** A score that is too good, one feature carrying almost all the weight, or a validation score far above the first live results. Then ask of that feature: would it exist at the moment of prediction?`,
       `**"ROC-AUC or precision and recall?"** With few positives, the false positive rate stays small because negatives are many, so ROC-AUC can look good while precision is poor. Precision and recall show the rare class directly.`,
-      `**"Why not tune on the test set?"** Every choice made with a set uses up some of its honesty. Try enough settings and one wins by luck. Validation is for choosing; test is scored once.`,
+      `**"What does a learning curve show?"** Plot training and validation error against the number of training examples. Curves that meet at a high error call for a richer model; a gap that stays open calls for more data or regularisation.`,
     ] },
   ],
   keyPoints: [
