@@ -95,7 +95,7 @@ assert np.allclose(w.sum(-1), 1)
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**Can a decoder-only model get bidirectional reading of the prompt?** Yes: a prefix mask lets the prompt tokens see each other and keeps the causal mask for the rest. For ${PN} tokens with a ${PP2}-token prefix it opens ${prefixLm} pairs, against ${prefixPairs} for the plain causal mask. It recovers some of the encoder's reading inside one stack.`,
-      `**Can a decoder-only model translate as well, and at what cost?** Yes: the source sits in the prompt. At the last of ${ET} output tokens it reads ${ES + ET} keys, the same ${ET + ES} as an encoder-decoder's ${ET} self keys plus ${ES} source keys. The difference is what each source token saw: left only, unless a prefix mask is used.`,
+      `**How do per-layer key counts compare with a decoder-only model?** At the last of ${ET} output tokens, a decoder-only layer attends over ${ES + ET} keys. An encoder-decoder decoder layer attends over the same ${ET + ES}, split into ${ET} in self-attention and ${ES} in cross-attention. So the per-step key cost matches; the difference lies elsewhere.`,
     ] },
   ],
   keyPoints: [

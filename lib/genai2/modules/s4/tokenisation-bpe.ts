@@ -103,7 +103,7 @@ assert encode("${NEW}") == ${py(newToks)}
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**The learned merges are tied to the training text.** "${LOWER}" costs ${lowToks.length} tokens, but "${UPPER}" costs ${upToks.length}: no merge starts with a capital N, so its pieces stay separate. Capitals, odd spacing and other scripts get long splits when the tokenizer saw little of them.`,
-      `**Digit splitting is a rule, not place value.** A splitter that cuts digit runs into groups of three from the left turns ${NUM} into ${chunkL(NUM).join(" ")}; from the right it is ${chunkR(NUM).join(" ")}. The same digit lands in a different group, so how numbers split depends on the rule set before merging, and it shapes arithmetic.`,
+      `**Splitting digits left to right breaks place value.** A splitter that cuts digit runs into groups of three from the left turns ${NUM} into ${chunkL(NUM).join(" ")}; from the right it is ${chunkR(NUM).join(" ")}. The same digit lands in a different group, so how numbers split depends on the rule set before merging, and it shapes arithmetic.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**Why can you not just swap the tokenizer on a trained model?** Every id is a row in the input table and a column in the output layer, so a new tokenizer remaps them all. Even resizing an untied input table and output layer of ${n0(VOCAB)} by ${n0(DM)} touches ${n0(newRows)} numbers. In practice you retrain, or add tokens and fine-tune.`,

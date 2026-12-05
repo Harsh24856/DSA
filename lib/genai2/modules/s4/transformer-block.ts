@@ -99,14 +99,14 @@ assert np.allclose(block(x, zero), x)           # zero sublayers: the residual p
     { kind: "points", title: "How it works", items: [
       `**The stream is the embedding plus ${writes} edits.** With ${CL} blocks, each token's final vector is its embedding plus ${writes} updates, two per block, because every sublayer only adds. A late layer can read what an early one wrote: the stream is a shared bus.`,
       `**The FFN is a sum of ${n0(dff)} rows.** The first matrix scores the token against ${n0(dff)} hidden units. The output is the sum of the down-projection rows, each weighted by its unit's activation: \`sum_j act_j × row_j\`. Each unit is a detector that adds its row when it fires, which is why FFNs are often read as a memory.`,
-      `**Depth is linear, width is squared.** Block weights are about 12d² per block. At d = ${CD} and ${CL} blocks that is ${n0(wBase)}. Doubling the blocks gives ${n0(wDeep)}, twice as many. Doubling the width gives ${n0(wWide)}, four times as many. So width is the expensive way to add capacity.`,
+      `**Depth is linear, width is squared.** Block weights are about 12d² per block. At d = ${CD} and ${CL} blocks that is ${n0(wBase)}. Doubling the blocks gives ${n0(wDeep)}, twice as many. Doubling the width gives ${n0(wWide)}, four times as many. So width is the steeper lever for weight count.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Late blocks are small edits.** Take the variance-adds picture of [[deep-nets-train]], with every update of unit size: the last update is about ${lastRel.toFixed(2)} of the stream's size, the first block's about 1. In a pre-norm model, depth then adds ever finer corrections, and each late block changes the stream by a smaller fraction.`,
       `**8d / 3 is rarely a whole number.** At d = ${n0(DR)} it is ${swiR.toFixed(2)}. Implementations round the hidden width up to a multiple of 256 for hardware, here ${n0(swiRound)}, so the weight match with a 4d FFN is close, not exact.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**What does a wider or narrower FFN trade?** Block weights are 4d² for attention plus 2m d² for an FFN of width m d. Going from 4d to ${WIDE}d lifts the block from ${ffnW(4)}d² to ${ffnW(WIDE)}d², ${(ffnW(WIDE) / ffnW(4)).toFixed(2)} times; ${NARROW}d gives ${ffnW(NARROW)}d², ${(ffnW(NARROW) / ffnW(4)).toFixed(2)} times. The original base transformer chose 4d (${ORIG_D} and ${n0(ORIG_FF)}); it is a convention, not a law.`,
+      `**What does a wider or narrower FFN trade?** Going from 4d to ${WIDE}d lifts the block from ${ffnW(4)}d² to ${ffnW(WIDE)}d², ${(ffnW(WIDE) / ffnW(4)).toFixed(2)} times; ${NARROW}d gives ${ffnW(NARROW)}d², ${(ffnW(NARROW) / ffnW(4)).toFixed(2)} times. The original base transformer chose 4d (${ORIG_D} and ${n0(ORIG_FF)}). It is a convention. Wider buys hidden units (capacity) and costs matching FLOPs per token, 2 per weight; narrower saves both.`,
       `**How would you estimate training compute?** Take about 6 FLOPs per weight per token: 2 forward and 4 backward, ignoring attention scores. For the ${n0(cTotal)}-weight model above on ${n0(TOKENS)} tokens that is ${trainFlops.toExponential(1)} FLOPs. Divide by the chip's sustained speed, not its peak, for time.`,
     ] },
   ],
