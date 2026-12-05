@@ -17,6 +17,7 @@ const [WORDS, VOCAB] = [100, 32768], needBits = WORDS * Math.log2(VOCAB), ctxBit
 const [GV, GH, GD] = [32000, 512, 512], projCost = GV * GH, lstmCost = 4 * GH * (GH + GD);
 const greedyP = 0.6 * 0.5, bestP = 0.4 * 0.9;
 const [OU, ON] = [0.95, 100], keepFirst = OU ** ON;
+const [GV2] = [64000], projCost2 = GV2 * GH;
 
 export const SEQ2SEQ_BOTTLENECK: GModule = {
   id: "seq2seq-bottleneck",
@@ -88,12 +89,12 @@ assert c1.shape == c2.shape == (h,)
     },
     { kind: "points", title: "How it works", items: [
       `**The decoder scores whole sentences as a product.** By the chain rule, \`P(y | x) = Π_t P(y_t | y_<t, c)\`. If four steps give ${TP.join(", ")}, the sentence has probability ${seqP.toFixed(3)}. Training minimises the sum of \`-log\` of each step, here ${nll.toFixed(3)}, so one bad word costs a lot.`,
-      `**Capacity is not the real limit.** A ${CTX} number context stored as 32-bit floats holds ${n0(ctxBits)} bits. Naming ${WORDS} words from a ${n0(VOCAB)} word vocabulary needs about ${n0(Math.round(needBits))} bits. The storage is large enough. The hard part is that the encoder must learn to pack it, and each step overwrites some.`,
+      `**Raw storage is not the limit.** A ${CTX} number context stored as 32-bit floats holds ${n0(ctxBits)} bits, and naming ${WORDS} words from ${n0(VOCAB)} needs about ${n0(Math.round(needBits))}. But floats are not usable bits for a learned, noisy code. What limits quality is what the encoder can learn to pack, and each step overwrites some.`,
       `**Training batches the output layer but not the recurrence.** With teacher forcing every decoder input is known, but each state still needs the one before it. Once the states exist, one product of the ${GV.toLocaleString("en-US")} × ${GH} output matrix with all of them yields every step's scores at once.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Greedy decoding can miss the best sentence.** If the first word has probability 0.6 or 0.4, and the second is 0.5 after the first choice but 0.9 after the other, greedy picks 0.6 then 0.5 for ${greedyP.toFixed(2)}. The other path scores ${bestP.toFixed(2)}. Beam search, covered in [[decoding]] in the next stage, keeps several paths.`,
-      `**Early words fade.** Model the encoder as a linear recurrence that keeps a fraction ${OU} of its state per step. The first word's share after ${ON} words is ${keepFirst.toFixed(4)}. Real encoders learn to do better, but the pull is the same: the newest words dominate the final state.`,
+      `**A fixed vocabulary cuts both ways.** The output layer scores every word in a list of ${n0(GV)}. A word outside it becomes an unknown token, so names and new words cannot be written. A bigger list helps, but doubling it to ${n0(GV2)} doubles that layer to ${n0(projCost2)} multiply-adds per step.`,
       `**The decoder may never stop or may loop.** Stopping depends on the model emitting the end token, so a cap on output length (the \`max_len\` in the code above) is needed. Without it, a poor context can give repeated phrases without end.`,
     ] },
     { kind: "points", title: "Interview angle", items: [

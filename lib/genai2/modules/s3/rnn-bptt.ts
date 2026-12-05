@@ -26,6 +26,7 @@ const [EU, ET] = [1.5, 20], expG = gradBack(EU, 0, 0, ET);
 const rot = (a: number, v: number[]) => [Math.cos(a) * v[0] - Math.sin(a) * v[1], Math.sin(a) * v[0] + Math.cos(a) * v[1]];
 let rv = [1, 0]; for (let i = 0; i < 50; i++) rv = rot(0.7, rv);
 const rotNorm = Math.hypot(rv[0], rv[1]);
+const fwdCost = H * (D + H), bwdCost = 2 * H * H + 2 * H * D;
 
 export const RNN_BPTT: GModule = {
   id: "rnn-bptt",
@@ -100,16 +101,16 @@ assert np.isclose(dU[0, 1], numeric, atol=1e-6)
 `,
     },
     { kind: "points", title: "How it works", items: [
-      `**The backward pass is another recurrence.** The gradient on h_t is turned into one on h_{t-1} by \`δ_{t-1} = Uᵀ (δ_t ⊙ (1 - h_t²))\`. So training runs a second RNN backwards, with U transposed and the tanh slope as a gate. It needs every h_t from the forward pass.`,
-      `**Memory grows with length.** Backprop needs each hidden state, so a sequence of ${n0(MT)} steps with ${MH} units keeps ${n0(MT * MH)} numbers per sequence for the states alone, and every extra step adds ${MH} more. Truncating the backward pass caps this.`,
-      `**Even u = 1 does not hold a memory.** Take a one-number RNN \`h = tanh(x + u h)\` with u = ${SU} and constant input ${SX}. The state saturates above 0.9, where the tanh slope is small, so the gradient back ${ST} steps is ${gradBack(SU, SX, 0, ST).toFixed(3)}. The linear part would keep it at 1.`,
+      `**One line carries the gradient back.** With h_t = tanh(a_t), the gradient on h_t becomes one on h_{t-1} by \`δ_{t-1} = Uᵀ (δ_t ⊙ (1 - h_t²))\`. Each step back applies the tanh slope, then Uᵀ. This needs every h_t from the forward pass, which is why they are all stored.`,
+      `**The backward pass costs about twice the forward pass.** Per step at input ${D} and hidden ${H}, the forward pass does ${n0(fwdCost)} multiply-adds (W x and U h). The backward pass needs Uᵀδ, the gradient for U and for W, and one for the input: ${n0(bwdCost)}, ${(bwdCost / fwdCost).toFixed(1)} times as many.`,
+      `**Even u = 1 does not hold a memory.** Take a one-number RNN \`h = tanh(x + u h)\` with u = ${SU} and constant input ${SX}. From the second step the state is above 0.9, where the tanh slope is small, so the gradient back ${ST} steps is about ${gradBack(SU, SX, 0, ST).toFixed(5)}. The linear part would keep it at 1.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Tanh bounds the state, not the gradient.** States stay in -1 to 1, yet the gradient can still explode. With u = ${EU}, zero input and a state starting at 0, the slope is 1 at each step and the gradient back ${ET} steps is ${n0(Math.round(expG))}. Saturation tames it later, so explosions come in bursts.`,
       `**Padding must be masked.** Batches hold sequences of different lengths, padded to a common length. If padded steps count in the loss, the model is trained on filler, and the state keeps changing after the real end. Mask the loss, and read the state at each sequence's true last step.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**What does BPTT cost in memory, and how do you reduce it?** It stores every state: ${n0(MT * MH)} numbers per sequence here, growing linearly with length. Truncated BPTT backpropagates over chunks, and recomputing states during the backward pass (checkpointing) trades extra compute for less memory.`,
+      `**What does BPTT cost in memory, and how do you reduce it?** It stores every state: ${n0(MT * MH)} numbers per sequence here, growing linearly with length. Truncated BPTT backpropagates over chunks. Checkpointing, from [[backprop-graph]], keeps only some states and recomputes the rest during the backward pass, trading compute for memory.`,
       `**Would an orthogonal U fix vanishing?** It helps only part of the way. An orthogonal matrix keeps lengths, for example a rotation applied 50 times leaves a unit vector at length ${rotNorm.toFixed(2)}. But the tanh slope is still below 1 away from 0, so the gradient still shrinks, more slowly.`,
     ] },
   ],

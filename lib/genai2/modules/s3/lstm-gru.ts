@@ -21,6 +21,8 @@ const fseq = [1, 1, 1, 1, 1, 1, 1, 1, 1, 0.1], fprod = fseq.reduce((a, b) => a *
 const CSTEPS = 50;
 const dsig = (x: number) => sig(x) * (1 - sig(x)), [SX] = [5];
 const [SH, SD] = [512, 256];
+const [LONG, FNEED] = [500, 0.5 ** (1 / 500)], logit = (p: number) => Math.log(p / (1 - p));
+const [OG, CV] = [0.05, 2];
 
 export const LSTM_GRU: GModule = {
   id: "lstm-gru",
@@ -88,15 +90,15 @@ assert params == sum(m.size for m in (Wf, Wi, Wo, Wg, bf, bi, bo, bg))
     { kind: "points", title: "How it works", items: [
       `**Each slot has its own memory time.** Along the cell a slot keeps a fraction f per step, so it halves after \`ln 0.5 / ln f\` steps. With f = ${FH} that is ${halfLife(FH).toFixed(0)} steps. With f = ${FL} it is ${halfLife(FL).toFixed(0)} step. The network can hold slow and fast memories side by side.`,
       `**The gates depend on the input, so forgetting is selective.** A fixed decay would fade everything alike. Here f_t is computed from h_{t-1} and x_t, so it can stay at 1 for steps that matter and drop at a boundary. Nine steps at 1 then one at 0.1 keep ${fprod.toFixed(1)} of the old cell.`,
-      `**The cell can grow, so the output is squashed.** Each step adds \`i ⊙ g\`, which is below 1 in size. With f = 1 the cell can reach ${CSTEPS} after ${CSTEPS} steps, but \`tanh(${CSTEPS})\` is ${Math.tanh(CSTEPS).toFixed(1)}. The output tanh keeps h_t bounded while c carries the unbounded sum.`,
+      `**The cell can grow, so the output is squashed.** Each step adds \`i ⊙ g\`, which is below 1 in size. With f = 1 the cell can approach ${CSTEPS} after ${CSTEPS} steps, but \`tanh(${CSTEPS})\` is ${Math.tanh(CSTEPS).toFixed(1)}. The output tanh keeps h_t bounded while c carries the unbounded sum.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**Gates can saturate.** The sigmoid slope is at most 0.25, and at input ${SX} it is ${dsig(SX).toFixed(4)}. A gate pushed far to 0 or 1 learns very slowly, so a gate that is wrong early may stay wrong. Moderate initial weights and the forget bias of 1 keep gates in the active range.`,
-      `**Memory is still a fixed size read in order.** The state holds ${2 * SH} numbers at hidden size ${SH}, whether the text has 10 words or 10,000. It also reads one token after another, so the steps cannot run in parallel. Long, detailed inputs overflow it, which attention later fixes.`,
+      `**Long memories need extreme gates.** To keep half of a slot over ${LONG} steps, f must be at least ${FNEED.toFixed(4)}. A sigmoid gives that only at an input near ${logit(FNEED).toFixed(1)}, deep in its flat region, where learning is slow (see [[neuron-activations]]). Very long spans are hard to learn even with gates.`,
+      `**Stored is not shown.** The cell can hold a value the next layer never sees. With c = ${CV} and an output gate of ${OG}, h = ${(OG * Math.tanh(CV)).toFixed(2)} although tanh(c) is ${Math.tanh(CV).toFixed(2)}. If a task needs a stored fact later, the output gate must open at that step, and it must learn when.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How is an LSTM layer implemented efficiently?** Stack the four gate matrices into one of shape ${4 * SH} × ${SD + SH} (input ${SD}, hidden ${SH}) and do one matrix product per step, then split the result into f, i, o and g. One large product uses a GPU better than four small ones.`,
-      `**Where do you apply dropout in a recurrent net?** Between layers, on the vectors passed up, not on the state carried across time. A fresh random mask at every step would keep wiping parts of the memory. Some methods reuse one mask across all steps of a sequence to avoid that.`,
+      `**Where do you apply dropout in a recurrent net?** Between layers (dropout itself is covered in [[deep-nets-train]]), on the vectors passed up, not on the state carried across time. A fresh random mask at every step would keep wiping parts of the memory. Some methods reuse one mask across all steps of a sequence to avoid that.`,
     ] },
   ],
   keyPoints: [

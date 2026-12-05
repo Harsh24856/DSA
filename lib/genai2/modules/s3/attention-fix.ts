@@ -19,6 +19,7 @@ const NW = 10, lead = (g: number) => Math.exp(g) / (Math.exp(g) + NW - 1);
 const [AA, AHD] = [512, 512], scorerParams = AA * (2 * AHD + 1);
 const [CN, CM] = [PN, PM], preCost = CN, naiveCost = CN * CM, attnMults = 2 * CN * CM * AHD, memAttn = CN * AHD;
 const [GN, GM] = [2 * PN, 2 * PM];
+const gradSoft = AW[0] * (1 - AW[0]);
 const mscore = [2, 1, 3], pad = 2, mw = softmax(mscore.map((s, j) => (j === pad ? -Infinity : s)));
 
 export const ATTENTION_FIX: GModule = {
@@ -77,12 +78,12 @@ assert np.all(c <= H.max(axis=0) + 1e-9) and np.all(c >= H.min(axis=0) - 1e-9)
     },
     { kind: "text", md: "**From here to the transformer.** Attention made the recurrence optional. If every word can look at every other word directly, the encoder can do the same inside the source (self-attention), and the decoder inside what it has written so far. Remove the RNNs, run all positions at once, and you have the transformer. [[self-attention]] in the next stage builds it and sets its cost against an RNN's." },
     { kind: "points", title: "How it works", items: [
-      `**Softmax makes a soft lookup, and the scores set how sharp it is.** With ${NW} source words, equal scores give each word weight ${(1 / NW).toFixed(2)}, a plain average. If one score leads by 5, that word gets ${lead(5).toFixed(2)}, and a lead of 10 gives ${lead(10).toFixed(4)}. Training learns scores sharp enough to pick words.`,
+      `**Softmax keeps the lookup differentiable.** Picking the best source word with argmax gives a gradient of 0 almost everywhere, so the scorer cannot learn. Softmax gives \`dα_j/ds_j = α_j (1 - α_j)\`. For weights ${AW.join(", ")} the first is ${gradSoft.toFixed(2)}, and it can never exceed 0.25.`,
       `**The scorer is small and does not depend on length.** Additive scoring has W and U of size ${AA} × ${AHD} and a vector v of ${AA}: ${n0(scorerParams)} weights, the same for 5 words or 500. Only the number of scores, n per output word, changes with length.`,
       `**Part of the scoring is done once.** In \`v · tanh(W s + U h_j)\` the term \`U h_j\` does not depend on the decoder, so it is computed once per source word: ${CN} products, not ${n0(naiveCost)} for ${CM} output words. Only \`W s\` is new at each output step.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**Doubling both lengths quadruples the work.** From ${CN} × ${CM} to ${GN} × ${GM}, the weights go from ${n0(CN * CM)} to ${n0(GN * GM)}. Dot scoring takes about ${n0(attnMults)} multiplications at ${CN} × ${CM} and hidden size ${AHD}, and the ${CN} stored states hold ${n0(memAttn)} numbers instead of ${AHD}.`,
+      `**Scoring and mixing both scale with n × m.** Scoring takes ${n0(CN * CM * AHD)} multiplications at ${CN} × ${CM} and hidden size ${AHD}, and forming the contexts takes as many again: ${n0(attnMults)} together. Doubling both lengths multiplies this by ${(GN * GM) / (CN * CM)}. Memory holds ${n0(memAttn)} numbers for the encoder states instead of ${AHD}.`,
       `**Weights can smear.** If scores are close, the weights spread over many words and the context is a blur again. Luong's local attention limits the choice to a window around a chosen position, which cuts the cost and forces a sharper focus, but needs that position to be right.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
