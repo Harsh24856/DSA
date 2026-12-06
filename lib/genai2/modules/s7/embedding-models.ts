@@ -80,17 +80,17 @@ print(f"aligned pairs {lo:.3f}, random pairs {hi:.3f}")
 assert lo < 0.1 < hi`,
     },
     { kind: "points", title: "How it works", items: [
-      `**The loss pushes hardest on the near miss.** The gradient on a similarity is (probability − target) ÷ temperature. For similarities ${SIMS.join(", ")} at temperature ${TAU} (the first is right), probabilities are ${sm[0].toFixed(3)} and ${sm[1].toFixed(3)}, then under 0.001. Pushes: ${push[0].toFixed(2)} and ${push[1].toFixed(2)}, then about 0. The near miss is pushed as hard as the right one is pulled.`,
-      `**Cut a vector, then renormalise.** Keeping the first ${CUT} of ${MA.length} numbers of a unit vector leaves length ${cutLen.toFixed(2)}, so the dot product of two cut vectors is ${rawDot.toFixed(2)}. Divide by the lengths and the cosine is ${cutCos.toFixed(3)}, close to the full ${fullCos.toFixed(3)}. Renormalise after cutting, or scores shrink and mix with uncut ones.`,
-      `**Questions and passages are different kinds of text.** A question is short and asks; a passage is long and states. Some models want a prefix or instruction on each side, or use two encoders. Follow the model's documented form for both, because leaving it out can cost recall.`,
+      `**The loss pushes hardest on the near miss.** The gradient on a similarity is (probability − target) ÷ temperature. For similarities ${SIMS.join(", ")} at temperature ${TAU} (the first is right), probabilities are ${sm[0].toFixed(3)} and ${sm[1].toFixed(3)}, then under 0.001. Gradients: ${push[0].toFixed(2)} (pull up) and ${push[1].toFixed(2)} (push down), then about 0: the near miss is pushed as hard.`,
+      `**Cut a vector, then renormalise.** For a Matryoshka-style model, keeping the first ${CUT} of ${MA.length} numbers of a unit vector leaves length ${cutLen.toFixed(2)}, so the dot product of two cut vectors is ${rawDot.toFixed(2)}. Divide by the lengths and the cosine is ${cutCos.toFixed(3)}, close to the full ${fullCos.toFixed(3)}. Renormalise after cutting, or scores shrink.`,
+      `**Questions and passages are different kinds of text.** A query is a few words stating a need; a passage is a stretch of facts. Some models want a prefix or instruction on each side, or use two encoders. Follow the model's documented form for both, because leaving it out can cost recall.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Vectors often keep the topic and lose the polarity.** A crude word-count vector scores "refunds are allowed" against "refunds are not allowed" at ${negCos.toFixed(2)}, and trained models can place such pairs near each other too. Do not trust similarity alone for yes or no questions; let the answering model read the passage.`,
-      `**In-batch negatives can be wrong.** If two chunks of one page both answer a question, one of them sits in the batch as a "negative" and is pushed away. With ${BATCH - 1} negatives, one false one is small, but duplicate-heavy data does it often. Deduplicate pairs before training.`,
+      `**In-batch negatives can be wrong.** If two chunks of one page both answer a question, one of them sits in the batch as a "negative" and is pushed away. With ${BATCH - 1} negatives, one false one is small, but duplicate-heavy data does it often. Deduplicate pairs and drop negatives from the same source page.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**You have no labelled pairs. How do you fine-tune?** Have a model write ${SQ} questions per chunk: ${n0(SCH)} chunks give ${n0(synth)} pairs. Mine hard negatives with the current model, and hold out ${SHOLD} real user questions to test on, since synthetic ones flatter the result.`,
-      `**Model B gives higher scores than model A. Is it better?** Not on that evidence. Two random directions in ${DIM} dimensions have a cosine near 0 with spread ${rand.toFixed(3)}, but trained models' unrelated pairs often sit well above that, and how far above differs by model. Compare recall@k on your questions.`,
+      `**Model B gives higher scores than model A. Is it better?** Not on that evidence. Two random directions in ${DIM} dimensions (see [[embeddings-positions]]) have a cosine near 0 with spread ${rand.toFixed(3)}, but trained models' unrelated pairs often sit well above that, and how far above differs by model. Compare recall@k on your questions.`,
     ] },
   ],
   keyPoints: [

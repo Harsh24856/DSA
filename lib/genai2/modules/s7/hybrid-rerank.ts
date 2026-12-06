@@ -112,8 +112,8 @@ assert (recall2(kw), recall2(vec), recall2(hy)) == (${rKw}, ${rVec}, ${rHy})
     },
     { kind: "text", md: `In this toy run, keyword search alone finds ${kw.join(", ")}, and vector search ranks ${vec.join(", ")}. Each gets recall@2 of ${r2(rKw)}. Fused, the top two are ${fused.slice(0, 2).join(" and ")}: recall@2 of ${r2(rHy)}. A reranker would then order those few by reading each one against the question.` },
     { kind: "points", title: "How it works", items: [
-      `**Repeats count, with a ceiling.** BM25's term part is f × (k1 + 1) ÷ (f + k1 × length factor). For a document of average length with k1 = ${K1}, a word seen once scores ${TF1.toFixed(2)}, twice ${TF2.toFixed(2)}, ten times ${TF10.toFixed(2)}. It can never pass k1 + 1 = ${TFMAX.toFixed(1)}, so stuffing a word in does not win.`,
-      `**Long documents are discounted.** The length factor is 1 − b + b × (length ÷ average). Two mentions score ${TFS.toFixed(2)} in a document half the average length, ${TF2.toFixed(2)} at the average and ${TFL.toFixed(2)} in one twice as long (b = ${B}). A short page that says it twice is more about it than a long one.`,
+      `**Repeats count, with a ceiling.** BM25's term part is f × (k1 + 1) ÷ (f + k1 × length factor). For a document of average length with k1 = ${K1}, a word seen once scores ${TF1.toFixed(2)}, twice ${TF2.toFixed(2)}, ten times ${TF10.toFixed(2)}. It can never pass k1 + 1 = ${TFMAX.toFixed(1)}, so repeats gain little after the first few.`,
+      `**Long documents are discounted.** The length factor is 1 − b + b × (length ÷ average). Two mentions give ${TFS.toFixed(2)} in a document half the average length, ${TF2.toFixed(2)} at the average and ${TFL.toFixed(2)} in one twice as long (b = ${B}). A short page saying it twice is more about it.`,
       `**A cross-encoder pays per pair.** Each candidate is a question (${RQ} tokens) plus a chunk (${RC}) read together. Reranking ${RD1} candidates pushes ${n0(rerankTok(RD1))} tokens through the model for one question; ${RD2} candidates push ${n0(rerankTok(RD2))}. Cost grows in a straight line with depth.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [

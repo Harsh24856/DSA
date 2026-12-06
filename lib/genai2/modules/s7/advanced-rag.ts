@@ -107,7 +107,7 @@ assert search(question)[0] != "D1" and search(fake)[0] == "D1"
     { kind: "points", title: "Where it breaks", items: [
       `**One drifting phrasing steals slots.** Add a third phrasing that wanders off topic and returns 5 unrelated chunks. The fused top 5 become ${driftTop.join(", ")}: ${driftIn} of the 5 prompt slots come from the drifted list, since rank 1 or 2 in one list beats rank 4 in another. Cap what each phrasing may add.`,
       `**A graph built once goes stale.** When a document changes, the entities it gave and the summaries of their communities may be out of date, and summaries can state old facts. Check that your tool can rebuild only the affected communities instead of the whole index.`,
-      `**An agent without a cap can run on.** At a limit of ${CAP} searches, the loop makes ${CAP + 1} calls and reads ${n0(loopTok(CAP))} tokens with the sizes above, ${(loopTok(CAP) / plainTok).toFixed(1)} times a plain pass. Set a step limit, and let the model answer with what it has when it hits it.`,
+      `**A loose step cap is expensive.** At a limit of ${CAP} searches, the loop makes ${CAP + 1} calls and reads ${n0(loopTok(CAP))} tokens with the sizes above, ${(loopTok(CAP) / plainTok).toFixed(1)} times a plain pass. Set a step limit, and let the model answer with what it has when it hits it.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**Which technique do you try first?** The one aimed at your biggest failure group. Say ${triTotal} wrong answers sort into ${TRI.map(([k, n]) => `${n} ${k}`).join(", ")}: follow-ups are ${Math.round((TRI[0][1] / triTotal) * 100)}%, so rewrite first, then re-measure.`,
