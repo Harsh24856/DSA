@@ -7,7 +7,8 @@ import { knobDefaults, PLAY_FLOWS, PlayError } from "@/lib/other/flows-play";
 import type { Flow } from "@/lib/other/flows";
 import FlowPlayer from "./FlowPlayer";
 
-export default function FlowLab({ id }: { id: string }) {
+// `still` lets a page draw the recomputed flow as a still picture instead of playing it (Gen AI does); null keeps the player.
+export default function FlowLab({ id, still }: { id: string; still?: (f: Flow) => React.ReactNode | null }) {
   const pf = PLAY_FLOWS[id];
   const [vals, setVals] = useState<Record<string, number>>(() => (pf ? knobDefaults(pf) : {}));
   const deferred = useDeferredValue(vals);          // dragging a slider stays smooth; the walk-through catches up
@@ -44,7 +45,7 @@ export default function FlowLab({ id }: { id: string }) {
         })}
       </div>
       {result.error && <p role="status" className="callout callout-warn text-sm">{result.error} Showing the last numbers that worked.</p>}
-      <FlowPlayer flow={last.current} />
+      {still?.(last.current) ?? <FlowPlayer flow={last.current} />}
     </section>
   );
 }
