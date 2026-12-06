@@ -11,6 +11,8 @@ const THEMES = [
   { name: "starfall", look: "starfall", mode: "dark" }, // dark picture theme
   { name: "tokyo", look: "tokyo", mode: "dark" }, // solid dark theme
   { name: "sepia", look: "sepia", mode: "light" }, // solid light theme
+  { name: "study-paper", look: "study-paper", mode: "light" }, // study look: warm paper, 17px base text
+  { name: "study-night", look: "study-night", mode: "dark" }, // study look: soft black
 ] as const;
 const WIDTHS = [1280, 375] as const;
 const VIEWS: { name: string; path: string; open?: (p: Page) => Promise<void>; prep?: (p: Page) => Promise<void> }[] = [

@@ -3,7 +3,7 @@
 export type Fx = "petals" | "stars" | "rain";
 export type Look = {
   id: string; name: string; blurb: string;
-  group: "Clear" | "Anime" | "Photo" | "Drawn" | "Classic";
+  group: "Study" | "Clear" | "Anime" | "Photo" | "Drawn" | "Classic";
   photo?: { full: string; small: string; pos?: string; credit?: { author: string; page: string } };
   light?: boolean;      // light glass + lightening overlay instead of dark
   fx?: Fx; fxColor?: string;
@@ -17,6 +17,12 @@ const local = (name: string, pos?: string) => ({ full: `/themes/${name}.jpg`, sm
 
 export const LOOKS: Look[] = [
   { id: "classic", group: "Classic", name: "Classic", blurb: "Your palette, light or dark" },
+
+  // Study: for hours of reading. Off-white or off-black (not pure), body text 12:1 to 17:1, one calm accent, 17px base text,
+  // no background picture or moving effects (readability research: polarity, weight and size matter more than hue).
+  { id: "study-day", group: "Study", name: "Study Day", blurb: "Soft white, dark text, larger type" },
+  { id: "study-paper", group: "Study", name: "Study Paper", blurb: "Warm paper for long reading" },
+  { id: "study-night", group: "Study", name: "Study Night", blurb: "Soft black, no glare, larger type" },
 
   { id: "contrast-dark", group: "Clear", name: "Contrast Dark", blurb: "Pure black, brightest text" },
   { id: "contrast-light", group: "Clear", name: "Contrast Light", blurb: "Pure white, darkest text" },
@@ -52,4 +58,4 @@ export const LOOKS: Look[] = [
   { id: "terminal", group: "Drawn", name: "Terminal", blurb: "Monospace, phosphor green" },
 ];
 export const lookById = (id: string) => LOOKS.find((l) => l.id === id) ?? LOOKS[0];
-export const GROUPS = ["Clear", "Classic", "Anime", "Photo", "Drawn"] as const;
+export const GROUPS = ["Study", "Clear", "Classic", "Anime", "Photo", "Drawn"] as const;
