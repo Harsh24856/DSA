@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowSquareOut, BookOpen, Briefcase, Buildings, CaretDown, Check, Code as CodeIcon, Flask, Play, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, ArrowSquareOut, BookOpen, Briefcase, Buildings, CaretDown, Check, Code as CodeIcon, Flask, ListBullets, Play, WarningCircle } from "@phosphor-icons/react";
 import type { Card, Chapter, Code, Step, Table } from "@/lib/other/types";
 import { cardKey, chapterKey, partsOf, type ChapterMeta, type SubjectMeta } from "@/lib/other";
 import { usePatterns } from "@/lib/patternStore";
@@ -17,6 +17,7 @@ import { ProblemRow } from "../ProblemRow";
 import { useMermaid } from "../useMermaid";
 import { Rich, inline } from "./Rich";
 import { OtherLab } from "./OtherLab";
+import { ChapterOutline } from "./ChapterOutline";
 import { joinFiles, type PlayMode } from "@/lib/other/playground/compile";
 import { STARTERS, type Starter } from "@/lib/other/playground/starters";
 
@@ -336,8 +337,21 @@ export function ChapterPage({ subject, chapter: ch }: { subject: SubjectMeta; ch
   const pageLangs = LANGS.filter(([k]) => (langsIn(ch.code).length > 1 && ch.code?.[k]) || ch.cards.some((x) => langsIn(x.code).length > 1 && x.code?.[k]));
 
   return (
-    <div className="gx flex flex-col gap-6">
-      <Link href={`/other/${subject.id}`} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted no-underline transition-colors hover:text-accent"><ArrowLeft size={14} aria-hidden />{subject.name}</Link>
+    <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+      <aside className="hidden lg:sticky lg:top-24 lg:grid lg:max-h-[calc(100dvh-8rem)] lg:gap-3 lg:overflow-y-auto">
+        <span className="px-2"><Link href={`/other/${subject.id}`} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted no-underline transition-colors hover:text-accent"><ArrowLeft size={14} aria-hidden />{subject.name}</Link></span>
+        <ChapterOutline subject={subject} current={ch.id} />
+      </aside>
+    <div className="gx flex min-w-0 flex-col gap-6">
+      <div className="flex items-center justify-between gap-3 lg:hidden">
+        <Link href={`/other/${subject.id}`} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted no-underline transition-colors hover:text-accent"><ArrowLeft size={14} aria-hidden />{subject.name}</Link>
+        <details className="relative">
+          <summary className="btn btn-sm list-none"><ListBullets size={16} aria-hidden />Outline</summary>
+          <div className="card absolute right-0 z-20 mt-2 max-h-[70dvh] w-[min(320px,calc(100vw-32px))] overflow-y-auto p-3">
+            <ChapterOutline subject={subject} current={ch.id} />
+          </div>
+        </details>
+      </div>
       <section className="card flex flex-col gap-3 p-6" aria-labelledby="ch-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="t-eyebrow">Chapter {i + 1} of {chs.length}</span>
@@ -390,6 +404,7 @@ export function ChapterPage({ subject, chapter: ch }: { subject: SubjectMeta; ch
           ? <Link href={href(subject.id, next.id)} onClick={() => { if (!on) toggle(key, true); }} className="btn btn-nav whitespace-normal text-ink no-underline justify-end gap-3 text-right"><span><span className="block text-xs font-normal text-muted">{on ? "Next" : "Done, next"}</span>{next.title}</span><ArrowRight size={16} aria-hidden /></Link>
           : <Link href={`/other/${subject.id}`} onClick={() => { if (!on) toggle(key, true); }} className="btn btn-nav whitespace-normal text-ink no-underline justify-end gap-3 text-right"><span><span className="block text-xs font-normal text-muted">{on ? "Back to" : "Done, back to"}</span>{subject.name}</span><ArrowRight size={16} aria-hidden /></Link>}
       </nav>
+    </div>
     </div>
   );
 }
