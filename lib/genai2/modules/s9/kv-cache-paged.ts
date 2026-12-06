@@ -1,6 +1,6 @@
 // Stage 9: the KV cache, and how paged attention stops it wasting memory. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
-import { blocksFor, GPU, KV_EX, kvGB, kvPerToken, MODEL, n0, pagedSlots, r1, reserved, used, weightsGB } from "../../stages/s9.calc.ts";
+import { BlockPool, blocksFor, prefillS, GPU, KV_EX, kvGB, kvPerToken, MODEL, n0, pagedSlots, r1, reserved, used, weightsGB } from "../../stages/s9.calc.ts";
 
 const { lens, max, block } = KV_EX, RES = reserved(lens, max), PG = pagedSlots(lens, block), USED = used(lens);
 const pctUsed = (u: number, r: number) => `${Math.round((u / r) * 100)}%`;
@@ -16,6 +16,15 @@ const [SYS, NREQ] = [3000, 20], sharedSave = (NREQ - 1) * SYS;
 const OUT_LENS = [5, 16, 17, 40], OUT_B = 16, outBlocks = OUT_LENS.reduce((a, l) => a + blocksFor(l, OUT_B), 0);
 // worst case waste per request
 const worst = block - 1;
+
+// points: block table, block bytes, full-block sharing, pressure, pool as a token budget, hit versus miss
+const BLK_B = block * perTok, TBL = (() => { const pool = new BlockPool(8, [7, 2, 9, 4, 0, 1, 3, 5]); return Array.from({ length: pBlocks }, () => pool.take()); })();
+const poolBlocks = Math.floor((room * 1e9) / BLK_B), poolTokens = poolBlocks * block;
+const fullShared = Math.floor(SYS / block), sharedTok = fullShared * block, sharedMem = ((NREQ - 1) * fullShared * BLK_B) / 1e9;
+const [DIST] = [20], needBlocks = DIST * blocksFor(SYS, block);
+const rec = prefillS(CTX) * 1000;
+const missMs = prefillS(SYS) * 1000, hitMs = prefillS(SYS - sharedTok) * 1000;
+const f1 = (x: number) => x.toFixed(1);
 
 export const KV_CACHE_PAGED: GModule = {
   id: "kv-cache-paged",
@@ -70,6 +79,19 @@ print(f"paged:   {used}/{paged} used ({used/paged:.0%})")
 assert paged - used < block * len(lens)              # under one block of waste per request
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**A block table is a list of physical block ids.** A request's logical block i lives in physical block table[i], anywhere in memory. The ${PL} token request needs ${pBlocks} blocks, for example ${TBL.join(", ")}. The attention kernel looks up each id, then reads that block's ${block} keys and values.`,
+      `**A block has a fixed byte size, so memory is a pool of them.** For the example model one block of ${block} tokens is ${BLK_B / 2 ** 20} MiB (${block} × ${n0(perTok / 1024)} KiB). With ${r1(room)} GB left after weights, the pool holds ${n0(poolBlocks)} blocks. A new block is taken only when a request's last block fills.`,
+      `**Only whole blocks can be shared.** A partly filled block is still being written, so it stays private. A ${n0(SYS)} token prompt gives ${fullShared} full blocks (${n0(sharedTok)} tokens); the last ${SYS - sharedTok} tokens are prefilled again. Across ${NREQ} requests the shared blocks save about ${r1(sharedMem)} GB.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Cached prefixes compete for the same pool.** Blocks no running request holds can stay cached, but a new request may need them back; a common policy evicts the least recently used. ${DIST} different ${n0(SYS)} token prompts need ${n0(needBlocks)} blocks, ${Math.round((needBlocks / poolBlocks) * 100)}% of the pool. About ${Math.round(poolBlocks / blocksFor(SYS, block))} such prompts would fill all of it, leaving nothing for running requests.`,
+      `**When blocks run out, something must pause.** Requests keep growing, so the pool can empty mid-flight. The scheduler can drop a request's blocks and recompute them later, or copy them to CPU memory. Recomputing ${n0(CTX)} tokens costs about ${Math.round(rec)} ms of prefill here, paid by that user.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How many concurrent users can this GPU hold?** Say the pool is a token budget shared by everyone, not a user count. Here ${r1(room)} GB at ${n0(perTok / 1024)} KiB a token is ${n0(poolTokens)} tokens in flight. Divide by the average live context, not the maximum.`,
+      `**What does a cache hit save in time to first token?** Only the shared part of prefill. Prefilling ${n0(SYS)} tokens takes about ${f1(missMs)} ms; with ${fullShared} blocks cached only ${SYS - sharedTok} tokens remain, and the pass falls to the ${f1(hitMs)} ms floor of one weight read.`,
+    ] },
   ],
   keyPoints: [
     "The KV cache stores each past token's key and value in every layer, so decode reads them instead of recomputing the prefix.",

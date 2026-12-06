@@ -1,6 +1,6 @@
 // Stage 9: quantisation, storing weights in fewer bits. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
-import { decodeCeiling, effBits, GPU, pct, qmax, quantGB, quantise, relErr, WEIGHTS } from "../../stages/s9.calc.ts";
+import { BF16, MODEL, decodeStep, decodeCeiling, kvPerToken, n0, effBits, GPU, pct, qmax, quantGB, quantise, relErr, WEIGHTS } from "../../stages/s9.calc.ts";
 
 // predict: per-tensor int8 with an outlier
 const PW = [0.02, -0.05, 0.03, 50], pS = 50 / qmax(8), pQ = Math.round(0.02 / pS);
@@ -15,6 +15,15 @@ const e4t = relErr(WEIGHTS, 4, WEIGHTS.length), e4g = relErr(WEIGHTS, 4, 128), e
 // output: quantise a small row
 const OW = [0.5, -1.1, 0.05, 2.4], oq = quantise(OW, 4).map((x) => x.q);
 const ff = (x: number) => x.toFixed(x < 10 ? 1 : 0);
+
+// points: packed storage, error bound per bit, asymmetric ranges, byte ratio vs real speedup, weights or cache first
+const packedGB = quantGB(MODEL.params, 4, 128), scalesGB = (MODEL.params * 1e9 / 128 * 2) / 1e9, bitsGB = quantGB(MODEL.params, 4);
+const [TOPV] = [0.5], step4 = TOPV / qmax(4), step8 = TOPV / qmax(8), stepRatio = step4 / step8;
+const [RLO, RHI] = [0, 6], symLevels = qmax(8) + 1, asymLevels = 2 ** 8, symStep = RHI / qmax(8), asymStep = (RHI - RLO) / (asymLevels - 1);
+const byteRatio = 16 / effBits(4, 128), bpw4 = effBits(4, 128) / 8;
+const sp = (batch: number) => decodeStep(batch, 2048, BF16).stepS / decodeStep(batch, 2048, bpw4).stepS;
+const kvBreakTok = (packedGB * 1e9) / kvPerToken(), kvBreakUsers = kvBreakTok / 4096;
+const nf = (x: number, d = 2) => x.toFixed(d);
 
 export const QUANTISATION: GModule = {
   id: "quantisation",
@@ -67,6 +76,19 @@ for group in (1024, 128, 32):
 assert np.allclose(quantise(w, 8, 1024), w, atol=0.5 / 127)
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Weights stay packed in memory and are unpacked inside the kernel.** Two 4-bit values share a byte; each group's scale sits beside them. The kernel multiplies by the scale as it loads, so the 16-bit copy never exists. An ${MODEL.params}B model takes ${nf(packedGB, 3)} GB: ${bitsGB} GB of 4-bit values plus ${nf(scalesGB, 3)} GB of scales.`,
+      `**Rounding to nearest bounds the error by half a step.** The error is at most s ÷ 2, with s = max|x| ÷ ${qmax(4)} at 4 bits, ÷ ${qmax(8)} at 8 bits. For a group whose largest weight is ${TOPV}: step ${nf(step4, 4)} at 4 bits, ${nf(step8, 4)} at 8 bits, ${nf(stepRatio, 1)} times coarser, since levels fall from ${2 * qmax(8) + 1} to ${2 * qmax(4) + 1}.`,
+      `**A zero point stops wasted levels.** Symmetric ranges centre on zero. If values run from ${RLO} to ${RHI}, such as activations after a ReLU, symmetric int8 uses only ${symLevels} of ${asymLevels} levels. An asymmetric scheme stores a scale and a zero point, and the step falls from ${nf(symStep, 4)} to ${nf(asymStep, 4)}.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Fewer bytes give less than the byte ratio.** Weights shrink ${nf(byteRatio, 2)} times from 16-bit to 4-bit with scales, not 4. And the cache stays 16-bit here: for the example model at ${n0(2048)} tokens the step is ${nf(sp(1), 2)} times faster at batch 1 but only ${nf(sp(32), 2)} times at batch 32, where cache reads dominate.`,
+      `**Calibration data can mismatch your traffic.** Methods that pick scales from samples tune them to those samples. Weights calibrated on English web text may lose more on code, other languages or long numbers. Build the calibration set from your own traffic, and compare per task, not on one average.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Quantise the weights or the KV cache first?** Whichever is bigger at your load. The ${nf(packedGB, 2)} GB 4-bit weights equal the cache of ${n0(kvBreakTok)} tokens, about ${nf(kvBreakUsers, 1)} users at ${n0(4096)} tokens. More users than that and the cache dominates, so quantise it next.`,
+      `**Post-training or training-aware?** Start with post-training quantisation: it needs a small calibration set and no training run. If low-bit evals fall short, quantisation-aware training simulates the rounding during training so weights adapt, at the cost of a training run. Say you would measure before paying for it.`,
+    ] },
   ],
   keyPoints: [
     "Quantisation stores each weight as a few-bit whole number times a scale: q = round(x / s), restored as q × s.",
