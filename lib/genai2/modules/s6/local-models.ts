@@ -13,7 +13,7 @@ const [WGB, BW] = [4, 100];
 const [P8, B4] = [8, 4];
 // compare: one 8B model
 const P = 8;
-// points: arithmetic intensity, the KV cache against the 20% assumed above, prefill, speed as the context grows, streaming from disk, a 70B model, two example machines
+// points: arithmetic intensity, the context that fits, a long system prompt, speed as the context grows, streaming from disk, a 70B model, two example machines
 const n0 = (x: number) => x.toLocaleString("en-US");
 const [FLOPS, BWX] = [10e12, 100e9], ridge = FLOPS / BWX, flopsPerByte = 2 / (4 / 8), utilB1 = flopsPerByte / ridge;   // an example chip: 10 TFLOPS, 100 GB/s
 const KVH = 8, perTokB = kvGB(KVH, 1) * 1e9, ctx20 = Math.floor((0.2 * gb(P, 4) * 1e9) / perTokB);

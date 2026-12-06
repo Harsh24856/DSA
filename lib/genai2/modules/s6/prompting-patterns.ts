@@ -17,7 +17,7 @@ const [PLOW, NLOW] = [0.4, 9], vlow = majority(PLOW, NLOW);
 // points: reasoning tokens as extra passes, routing cost, what each extra vote buys, a vote with shared errors, examples resent every call, a chain's end-to-end rate
 const [DIRECT, REASON] = [3, 120];
 const [ACC_D, ACC_C] = [0.62, 0.78], tokPerWin = (REASON - DIRECT) / (ACC_C - ACC_D);   // an example eval: accuracy without and with reasoning
-const gainPerCall = (a: number, b: number, n0_: number, n1_: number) => (n1_ - n0_) / ((majority(P, n1_) - majority(P, n0_)) * 100);   // extra calls per point of accuracy
+const callsPerWin = (from: number, to: number) => (to - from) / (majority(P, to) - majority(P, from));   // extra calls per extra correct answer
 
 const [HARD, EASY, ROUTER, HSHARE] = [6, 1, 0.1, 0.2];                       // cost units per request; the share of requests that need the hard path
 const routed = ROUTER + (1 - HSHARE) * EASY + HSHARE * HARD, breakEvenHard = 1 - ROUTER / (HARD - EASY);
@@ -119,7 +119,7 @@ assert majority_right(0.4, 9) < 0.4                  # below 50%, a two-way vote
     { kind: "points", title: "How it works", items: [
       `**Measure whether the reasoning pays.** Run the same eval both ways. In an example, ${ACC_D * 100}% right with ${DIRECT} output tokens and ${ACC_C * 100}% with ${REASON}. The extra ${REASON - DIRECT} tokens buy ${Math.round((ACC_C - ACC_D) * 100)} points, which is about ${n0(Math.round(tokPerWin))} extra output tokens per additional correct answer (see [[decoding]]: one pass per token). Worth it if a wrong answer costs more.`,
       `**Routing pays by the average, not the worst case.** Say the easy path costs ${EASY} unit, the hard path ${HARD} and the router ${ROUTER}. If ${HSHARE * 100}% of requests need the hard path, the mean is ${ROUTER} + ${1 - HSHARE} × ${EASY} + ${HSHARE} × ${HARD} = ${routed.toFixed(1)} units, against ${HARD} for sending everything down the hard path.`,
-      `**Stop adding votes when a point costs too much.** Count extra calls per point of accuracy, with a ${P} right rate and independent samples: ${gainPerCall(0,0,1,3).toFixed(2)} going from 1 to 3 samples, ${gainPerCall(0,0,3,5).toFixed(2)} from 3 to 5, ${gainPerCall(0,0,5,9).toFixed(2)} from 5 to 9. The price of a point keeps rising. Stop when it exceeds what a wrong answer costs you.`,
+      `**Stop adding votes when a win costs too much.** With a ${P} right rate and independent samples, each extra correct answer costs ${callsPerWin(1, 3).toFixed(0)} extra calls going from 1 to 3 samples, ${callsPerWin(3, 5).toFixed(0)} from 3 to 5 and ${callsPerWin(5, 9).toFixed(0)} from 5 to 9. The price keeps rising. Stop when it exceeds what a wrong answer costs you.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Samples from one model share their mistakes.** Suppose that with chance ${CORR} all ${N5} samples fall into the same outcome, right with chance ${P}, and otherwise they are independent. The vote is right ${r3(vcorr)} of the time, not the ${r3(majority(P, N5))} that independence promises. Vary the prompt or the model to decorrelate them.`,

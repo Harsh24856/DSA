@@ -86,7 +86,7 @@ assert plan["docs"] == ${docs} and plan["turns"] == ${fit(20).kept}   # the same
     },
     { kind: "points", title: "How it works", items: [
       `**A hit reuses the model's earlier work on the prefix.** The attention keys and values of those tokens (the KV cache from [[decoding]]) are kept between requests. In the window plan above, ${n0(STABLE)} of ${n0(req1)} tokens match, so ${n0(req1 - STABLE)} (${(freshShare * 100).toFixed(1)}%) need fresh work. The matched part is billed at the read rate: ${n0(missRead)} units against ${n0(STABLE)}.`,
-      `**Read the usage counts to see what happened.** Providers report per call the input tokens written, read and billed fresh. On the plan above, call 1 shows ${n0(STABLE)} written, 0 read, ${B.question} fresh; call 2 shows 0 written, ${n0(STABLE)} read, ${B.question} fresh: a ${pc(STABLE / req1)} hit rate. 0 read on call 2 means the prefix changed or expired.`,
+      `**Read the usage counts to see what happened.** Each call's usage data splits the input into cached reads and fresh tokens, and some providers also report a written count (automatic caching may report none). A healthy chat shows reads on every call after the first. Log the read share per call and alert when it drops after a prompt change.`,
       `**Mark each stable layer's end.** One provider's docs (linked below) allow 4 breakpoints. Tools and system (${n0(SHARED)} tokens) are shared by all, documents (${n0(SESSION)}) within a session. A new session pays ${READ} × ${n0(SHARED)} + ${WRITE} × ${n0(SESSION)} = ${n0(newSession)} units, against ${n0(oneBreak)} with one breakpoint.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [

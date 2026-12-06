@@ -121,7 +121,7 @@ assert stop == "end_turn"             # max_tokens here would mean the answer wa
       `**Retrying the call is safe; retrying what you did with it is not.** The model call has no side effect. But if a timeout hits after your code sent an email from the output, a retry sends it twice. Give each real-world action its own idempotency key.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**What makes time to first token drift?** The prompt is read before the first token and grows every turn; tokens per second does not. At an example prefill speed of ${n0(PREFILL)} tokens a second, turn 1's ${n0(turnIn(1))} input tokens add ${ttft1.toFixed(2)} s and turn ${K}'s ${n0(turnIn(K))} add ${ttft6.toFixed(2)} s. Chart p50 and p95 by turn, not one average.`,
+      `**What makes time to first token drift?** The prompt is read before the first token (prefill, see [[decoding]]) and grows every turn; tokens per second does not. At an example prefill speed of ${n0(PREFILL)} tokens a second, turn 1's ${n0(turnIn(1))} input tokens add ${ttft1.toFixed(2)} s and turn ${K}'s ${n0(turnIn(K))} add ${ttft6.toFixed(2)} s. Chart p50 and p95 by turn.`,
       `**How many chats can one key serve?** Limits are counted in tokens per minute as well as requests, so long chats set the number. A ${K} turn chat from this module uses ${n0(chatTokens)} tokens (${n0(total)} in, ${n0(K * A)} out). If each chat ran within one minute, an example limit of ${n0(LIMIT)} a minute fits ${chatsPerMin}. Queue the rest.`,
     ] },
   ],

@@ -111,7 +111,7 @@ assert p2 - p1 - half < 0 < kappa
     },
     { kind: "points", title: "How it works", items: [
       `**The paired test is a sign test on the changed items.** Of ${NPAIR} items, A is right on ${aRight}, B on ${bRight}. B fixes ${PB_ONLY} and breaks ${PA_ONLY}; only those ${disc} count. If equal, each wins half. A split of ${PB_ONLY} to ${PA_ONLY} or more lopsided has chance ${(pPaired).toFixed(3)} (exact). Unpaired, the interval is ${pts(loU)} to ${pts(hiU)} points, including 0.`,
-      `**A judge's score is biased; correct it on new data.** Label a batch for the judge's rates. In the kappa table it passes ${(sens * 100).toFixed(0)}% of good answers (sens) and catches ${(spec * 100).toFixed(0)}% of bad ones (spec). On a fresh batch where it calls ${NEWOBS * 100}% good (obs), \`(obs + spec - 1) / (sens + spec - 1)\` gives ${(fixed * 100).toFixed(0)}%.`,
+      `**Correct a biased judge on new data.** In the kappa table the judge passes ${(sens * 100).toFixed(0)}% of good answers (sens), catches ${(spec * 100).toFixed(0)}% of bad (spec). On a fresh batch it calls ${NEWOBS * 100}% good (obs), so \`(obs + spec - 1) / (sens + spec - 1)\` gives ${(fixed * 100).toFixed(0)}%. The rates must carry over to the new batch.`,
       `**Slices have wide intervals.** Report by tag, since a total hides weak groups. But ${SLICES} tags of ${PER} items at 80% each have 95% intervals of about ±${(sliceHalf * 100).toFixed(1)} points, wider than the ±${(1.96 * se(0.8, SLICES * PER) * 100).toFixed(1)} of all ${SLICES * PER} items. Use slices to find where to look, then add items there.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
