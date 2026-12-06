@@ -83,7 +83,7 @@ assert abs(tokens - formula) < 0.02
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**A draft that disagrees with the large model wastes passes.** Take a draft q = [${QBAD}] against the same p. The keep chance falls from ${AL.toFixed(1)} to ${AL2.toFixed(1)}. With a ${DRAFT_B}B draft for the ${TARGET_B}B model (cost ${CD} per step) and ${K} guesses, the speedup falls from ${f2(sHigh)} to ${f2(sLow)}. Test the draft on your own traffic.`,
-      `**Every miss throws away draft work.** At ${A} acceptance and ${K} guesses, a pass keeps ${f2(sE - 1)} guesses on average, so ${f2(wasted)} of the ${K} draft steps are wasted. That waste is paid every pass, and it grows with a longer draft or a weaker one. It is why the draft must be much cheaper than the large model.`,
+      `**Every miss throws away draft work.** At ${A} acceptance and ${K} guesses, a pass keeps ${f2(sE - 1)} guesses on average, so ${Math.round((wasted / K) * 100)}% of the draft steps are wasted. That waste is paid every pass, and it grows with more guesses or a weaker draft. It is why the draft must be much cheaper than the large model.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How do you tune it from production logs?** Log tokens per large pass and invert the formula. With ${K} guesses and a mean of ${MEANTOK.toFixed(1)} tokens a pass, the chance a guess is kept is about ${f3(aBack)}; at a draft cost of ${CD} that is a speedup of ${f2(specSpeedup(aBack, K, CD))}. Compare with offline acceptance; a gap means your traffic differs.`,

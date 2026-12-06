@@ -18,10 +18,9 @@ const OUT_LENS = [5, 16, 17, 40], OUT_B = 16, outBlocks = OUT_LENS.reduce((a, l)
 const worst = block - 1;
 
 // points: block table, block bytes, full-block sharing, pressure, pool as a token budget, hit versus miss
-const BLK_B = block * perTok, TBL = (() => { const pool = new BlockPool(8, [7, 2, 9, 4, 0, 1, 3, 5]); return Array.from({ length: pBlocks }, () => pool.take()); })();
+const BLK_B = block * perTok;
 const poolBlocks = Math.floor((room * 1e9) / BLK_B), poolTokens = poolBlocks * block;
-const fullShared = Math.floor(SYS / block), sharedTok = fullShared * block, sharedMem = ((NREQ - 1) * fullShared * BLK_B) / 1e9;
-const [DIST] = [20], needBlocks = DIST * blocksFor(SYS, block);
+const fullShared = Math.floor(SYS / block);
 const rec = prefillS(CTX) * 1000;
 const NEWT = 40;
 const missMs = prefillS(SYS) * 1000, hitMs = prefillS(NEWT) * 1000;
@@ -83,8 +82,8 @@ assert paged - used < block * len(lens)              # under one block of waste 
 `,
     },
     { kind: "points", title: "How it works", items: [
-      `**Each block carries a reference count.** A block is freed when its count reaches zero. ${NREQ} requests on one shared prompt put count ${refPool.peak} on its blocks. After ${NREQ - 1} finish the count is ${refPool.left} and the block stays; after the last one it is ${refPool.freed ? "free" : "held"}. Copy on write, from the question below, gives a writer its own block.`,
-      `**A block has a fixed byte size, so memory is a pool of them.** For the example model one block of ${block} tokens is ${BLK_B / 2 ** 20} MiB (${block} × ${n0(perTok / 1024)} KiB). With ${r1(room)} GB left after weights, the pool holds ${n0(poolBlocks)} blocks. Smaller blocks waste less but need more table entries per request.`,
+      `**Each block carries a reference count.** At count zero a block returns to the free pool, though prefix caching may keep its contents until reuse. ${NREQ} requests on one shared prompt put count ${refPool.peak} on its blocks. After ${NREQ - 1} finish the count is ${refPool.left} and the block stays; after the last one it is ${refPool.freed ? "free" : "held"}.`,
+      `**A block has a fixed byte size, so memory is a pool of them.** For the example model one block of ${block} tokens is ${BLK_B / 2 ** 20} MiB (${block} × ${n0(perTok / 1024)} KiB). With ${r1(room)} GB left after weights, the pool holds ${n0(poolBlocks)} blocks.`,
       `**Between requests, only full blocks are matched.** A full block has final contents, so only full blocks are cached and reused. A ${n0(SYS)} token prompt is ${fullShared} full blocks, so all of it is reused. A ${n0(ODD)} token prompt has ${oddFull} full blocks (${n0(oddFull * block)} tokens) and re-prefills ${ODD - oddFull * block}. Forked samples may share a partial block until one writes.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
