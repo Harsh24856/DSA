@@ -57,18 +57,19 @@ export function ThemeStudio() {
       {GROUPS.map((g) => (
       <div key={g} className="flex flex-col gap-2">
       <h4 className="t-eyebrow mt-1">{g}</h4>
+      {g === "Study" && <p className="text-xs text-muted">Made for hours of study: calm colours that are not pure black or white, larger text, nothing moving.</p>}
       {g === "Clear" && <p className="text-xs text-muted">Solid colours with strong contrast. The easiest to read.</p>}
-      <ul className={g === "Clear" ? "grid grid-cols-2 gap-2" : "flex flex-col gap-3"}>
+      <ul className={(g === "Clear" || g === "Study") ? "grid grid-cols-2 gap-2" : "flex flex-col gap-3"}>
         {LOOKS.filter((l) => l.group === g).map((l, i) => {
           const on = s.look === l.id;
           return (
             <motion.li key={l.id} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.03, duration: 0.3 }}>
               <motion.button type="button" aria-pressed={on} onClick={() => s.setLook(l.id)} whileTap={{ scale: 0.985 }}
                 className={`group w-full cursor-pointer overflow-hidden rounded-tile border text-left transition-colors ${on ? "border-accent ring-2 ring-accent-soft" : "border-line hover:border-line-strong"}`}>
-                {g === "Clear" ? <Sample id={l.id} /> : <Preview l={l} />}
-                <div className={`flex items-center gap-3 border-t border-line bg-surface ${g === "Clear" ? "px-3 py-2" : "px-4 py-3"}`}>
-                  <span className={`min-w-0 text-sm font-semibold ${g === "Clear" ? "flex-1 truncate" : ""}`} title={l.name}>{l.name}</span>
-                  {g !== "Clear" && <span className="min-w-0 flex-1 truncate text-xs text-muted">{l.blurb}</span>}
+                {(g === "Clear" || g === "Study") ? <Sample id={l.id} /> : <Preview l={l} />}
+                <div className={`flex items-center gap-3 border-t border-line bg-surface ${(g === "Clear" || g === "Study") ? "px-3 py-2" : "px-4 py-3"}`}>
+                  <span className={`min-w-0 text-sm font-semibold ${(g === "Clear" || g === "Study") ? "flex-1 truncate" : ""}`} title={l.name}>{l.name}</span>
+                  {g !== "Clear" && g !== "Study" && <span className="min-w-0 flex-1 truncate text-xs text-muted">{l.blurb}</span>}
                   <span className="tick pointer-events-none" data-on={on || undefined}>{on && <Check size={14} weight="bold" aria-hidden />}</span>
                 </div>
               </motion.button>
