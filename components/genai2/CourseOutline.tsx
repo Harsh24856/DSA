@@ -39,7 +39,7 @@ export function CourseOutline({ current }: { current: string }) {
                         <span className="tick pointer-events-none mt-0.5 size-4 shrink-0" data-on={ok || undefined} aria-hidden>{ok && <Check size={10} weight="bold" />}</span>
                         <span className="min-w-0">{m.title}<span className="sr-only">{ok ? " (done)" : ""}</span></span>
                       </Link>
-                      {cur && NEETCODE.some((p) => p.module === m.id) && (
+                      {NEETCODE.some((p) => p.module === m.id) && (
                         <ul className="m-0 my-1 ml-6 grid list-none gap-0.5 p-0" aria-label="NeetCode problems for this module">
                           {NEETCODE.filter((p) => p.module === m.id).map((p) => (
                             <li key={p.id}>
