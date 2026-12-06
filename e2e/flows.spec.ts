@@ -52,11 +52,15 @@ async function walkAll(page: Page, problems: string[], selector = ".gx-flow") {
   }
 }
 
+// CS core and System Design draw every walk-through still (none of theirs is a scene): a titled diagram, no player,
+// and nothing pushing the page sideways
 for (const s of SUBJECTS) test(`flows on /other/${s}`, async ({ page }) => {
   const problems: string[] = [];
   for (const c of (await loadSubject(s)).chapters.filter((c) => c.anim || c.play)) {   // play: the interactive walk-through
     await page.goto(`/other/${s}/${c.id}`);
-    await walkAll(page, problems);
+    await expect(page.locator("figure.gx-diagram > figcaption").first()).toBeVisible({ timeout: 30_000 });
+    if (await page.locator(".gx-flow").count()) problems.push(`${c.id}: still has a player`);
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push(`${c.id}: page scrolls sideways`);
   }
   expect([...new Set(problems)]).toEqual([]);
 });
@@ -150,7 +154,8 @@ for (const s of ["design", "os", "dbms", "cn", "sql", "oops"] as const) test(`${
     await expect(page.locator(`${lab} figcaption`)).toBeVisible({ timeout: 30_000 });
     const sliders = page.locator(`${lab} input[type="range"]`);
     for (let i = 0; i < await sliders.count(); i++) { await sliders.nth(i).focus(); await page.keyboard.press("End"); }
-    if (await page.locator(`${lab} [role="status"]`).count() === 0) await walkAll(page, problems, `${lab} .gx-flow`);
+    await expect(page.locator(`${lab} figcaption`)).toBeVisible();
+    if (await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)) problems.push(`${c.id}: page scrolls sideways at the largest settings`);
   }
   expect([...new Set(problems)]).toEqual([]);
 });
@@ -158,8 +163,8 @@ for (const s of ["design", "os", "dbms", "cn", "sql", "oops"] as const) test(`${
 test("play all runs through to the end, then offers replay", async ({ browser }) => {
   const ctx = await browser.newContext({ reducedMotion: "no-preference", viewport: { width: 1280, height: 900 }, baseURL: test.info().project.use.baseURL });
   const page = await ctx.newPage();
-  await page.goto("/other/os/process");
-  const f = page.locator(".gx-flow").filter({ hasText: "A context switch" });
+  await page.goto("/patterns/array");   // CS core draws its walk-throughs still; Patterns keeps the player
+  const f = page.locator(".gx-flow").filter({ hasText: "Inserting into the middle of an array" });
   await f.scrollIntoViewIfNeeded();
   await expect(f.locator(".flow-note b")).toHaveText("Step 1 of 6.", { timeout: 30_000 });
   await f.getByRole("button", { name: "Next step" }).click();

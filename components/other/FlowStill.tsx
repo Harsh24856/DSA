@@ -1,9 +1,11 @@
 "use client";
-// A `flow` block in a Gen AI module. A chain (one idea, step by step) reads best as a still flowchart, and lanes (messages
-// between parties) as a still sequence diagram, grids as numbered snapshots of their tables, and bars as numbered bar
-// charts: every step and note visible at once. Only scenes (shapes that move between steps) keep the Remotion player.
+// Walk-throughs drawn still, every step and note visible at once (Gen AI modules, CS core and System Design chapters).
+// A chain reads best as a flowchart, lanes (messages between parties) as a sequence diagram, grids as numbered snapshots
+// of their tables, and bars as bar charts: one chart with every note under it when the bars only grow from step to step
+// (the last step already shows the whole story), else one numbered chart per step. Only scenes, whose shapes move between
+// steps, keep the Remotion player: there the motion is the lesson.
 import { ArrowLeft, ArrowRight } from "@phosphor-icons/react";
-import FlowPlayer from "../other/FlowPlayer";
+import FlowPlayer from "./FlowPlayer";
 import { FLOWS, type BarFlow, type Flow, type ChainFlow, type FlowTone, type GridFlow, type GridTable, type LaneFlow } from "@/lib/other/flows";
 
 const TONE: Record<FlowTone, string> = { ok: "var(--easy)", bad: "var(--hard)", warn: "var(--medium)", hot: "var(--accent)" };
@@ -135,26 +137,49 @@ function Grids({ flow }: { flow: GridFlow }) {
   );
 }
 
-function Bars({ flow }: { flow: BarFlow }) {
+// Bars that never shrink and keep their labels from step to step: the last step is the whole picture.
+const grows = (f: BarFlow) => f.steps.every((s, i) => i === 0 || (s.bars.length === f.steps[i - 1].bars.length
+  && s.bars.every((b, j) => b.label === f.steps[i - 1].bars[j].label && b.value >= f.steps[i - 1].bars[j].value)));
+
+function BarChart({ flow, bars }: { flow: BarFlow; bars: BarFlow["steps"][number]["bars"] }) {
   const max = flow.max ?? Math.max(...flow.steps.flatMap((s) => s.bars.map((b) => b.value)), 1e-9);
   const fmt = flow.format ?? ((x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(2)));
+  return (
+    <dl className="m-0 grid gap-2">
+      {bars.map((b) => (
+        <div key={b.label} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
+          <dt className="truncate font-semibold" title={b.label}>{b.label}</dt>
+          <dd className="m-0 flex items-center gap-3">
+            <span className="min-w-0 flex-1"><span className="block h-3 rounded-full" style={{ width: `${Math.max(1, (b.value / max) * 100)}%`, background: b.tone ? TONE[b.tone] : "var(--line-strong)" }} aria-hidden /></span>
+            <span className="num shrink-0 text-right">{fmt(b.value)}</span>
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+function Bars({ flow }: { flow: BarFlow }) {
+  if (grows(flow)) return (
+    <figure className="gx-diagram gap-4">
+      <figcaption className="t-h3 text-ink">{flow.title}</figcaption>
+      <BarChart flow={flow} bars={flow.steps[flow.steps.length - 1].bars} />
+      <ol className="m-0 grid list-none gap-2 border-t border-line p-0 pt-4">
+        {flow.steps.map((s, i) => (
+          <li key={i} className="grid grid-cols-[24px_minmax(0,1fr)] gap-2 text-sm leading-relaxed">
+            <span className="num font-semibold" style={{ color: s.tone ? TONE[s.tone] : undefined }}>{i + 1}</span><span>{s.note}</span>
+          </li>
+        ))}
+      </ol>
+    </figure>
+  );
   return (
     <figure className="gx-diagram gap-4">
       <figcaption className="t-h3 text-ink">{flow.title}</figcaption>
       <ol className="m-0 grid list-none gap-4 p-0">
         {flow.steps.map((s, i) => (
           <Snap key={i} i={i} note={s.note} tone={s.tone}>
-            <dl className="m-0 grid gap-2">
-              {s.bars.map((b) => (
-                <div key={b.label} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)] items-center gap-3 text-sm">
-                  <dt className="truncate font-semibold" title={b.label}>{b.label}</dt>
-                  <dd className="m-0 flex items-center gap-3">
-                    <span className="min-w-0 flex-1"><span className="block h-3 rounded-full" style={{ width: `${Math.max(1, (b.value / max) * 100)}%`, background: b.tone ? TONE[b.tone] : "var(--line-strong)" }} aria-hidden /></span>
-                    <span className="num shrink-0 text-right">{fmt(b.value)}</span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
+            <BarChart flow={flow} bars={s.bars} />
           </Snap>
         ))}
       </ol>
@@ -171,7 +196,8 @@ export function stillFlow(flow: Flow): React.ReactNode | null {
   return null;
 }
 
-export default function FlowBlock({ id }: { id: string }) {
+/** A walk-through by id: still when it can be, else the player. */
+export default function FlowById({ id }: { id: string }) {
   const flow = FLOWS[id];
   if (!flow) return null;
   return stillFlow(flow) ?? <FlowPlayer id={id} />;

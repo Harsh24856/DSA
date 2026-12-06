@@ -22,8 +22,10 @@ import { joinFiles, type PlayMode } from "@/lib/other/playground/compile";
 import { STARTERS, type Starter } from "@/lib/other/playground/starters";
 
 const Playground = dynamic(() => import("./playground/Playground"), { ssr: false, loading: () => <div className="pg h-[300px]" aria-hidden /> });
-const FlowPlayer = dynamic(() => import("./FlowPlayer"), { ssr: false, loading: () => <div className="gx-diagram h-[420px]" aria-hidden /> });
-const FlowLab = dynamic(() => import("./FlowLab"), { ssr: false, loading: () => <div className="gx-diagram h-[560px]" aria-hidden /> });
+// walk-throughs are drawn still (FlowStill) unless they are scenes, whose moving shapes are the point
+const FlowById = dynamic(() => import("./FlowStill"), { ssr: false, loading: () => <div className="gx-diagram h-[420px]" aria-hidden /> });
+const FlowLab = dynamic(() => Promise.all([import("./FlowLab"), import("./FlowStill")]).then(([lab, fs]) =>
+  function StillFlowLab({ id }: { id: string }) { return <lab.default id={id} still={fs.stillFlow} />; }), { ssr: false, loading: () => <div className="gx-diagram h-[560px]" aria-hidden /> });
 
 type Lang = "cpp" | "java" | "python" | "js" | "ts";
 const SubjectCtx = createContext("");
@@ -378,7 +380,7 @@ export function ChapterPage({ subject, chapter: ch }: { subject: SubjectMeta; ch
           {ch.diagram && <Mermaid src={ch.diagram} caption={ch.caption} />}
           {ch.table && <TableView t={ch.table} />}
           {ch.code && <CodeBlock code={ch.code} lang={lang} setLang={setLang} />}
-          {ch.anim && <FlowPlayer id={ch.anim} />}
+          {ch.anim && <FlowById id={ch.anim} />}
           {ch.play && <FlowLab id={ch.play} />}
           {ch.lab && <OtherLab kind={ch.lab} />}
           <RealWorld ch={ch} />
