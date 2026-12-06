@@ -15,11 +15,10 @@ const retried = chainOk(stepWithRetries(P, 2), N);
 // output: the step limit fires
 const LIMIT = 6;
 
-// points: output against input tokens, repeat detection, plan-and-execute cost, noise in a success rate
+// points: output against input tokens, repeat detection, plan-and-execute cost, 
 const [XP, XO, XC, XT] = [1500, 400, 10, 80], xIn = loopInput(XP, XO, XC), xOut = XC * XT;
 const REP = 3;
 const [PLAN_N, BIG, SMALL, REPLANS] = [10, 5, 1, 1], allBig = PLAN_N * BIG, planExec = (1 + REPLANS) * BIG + PLAN_N * SMALL;
-const [SP, SN] = [0.7, 50], se = Math.sqrt((SP * (1 - SP)) / SN), ci95 = 1.96 * se;
 
 export const AGENT_LOOP_REACT: GModule = {
   id: "agent-loop-react",
@@ -97,9 +96,9 @@ assert agent(stuck_model, "q")[0].startswith("Stopped")
     { kind: "text", md: "**Planning.** For long tasks, ask the model for a short plan first, then run the loop one step at a time and let it revise the plan when an observation surprises it (plan and execute). The plan is shown and testable; a cheap model can run the steps while a stronger one plans. Keep plans short: a long plan goes stale after the first surprise." },
     { kind: "text", md: "**Guard rails for every loop.** Cap the steps and the spend. Stop when the model repeats the same call with the same arguments. Log every thought, call and result, so a bad run can be replayed. Trim old tool results once they are used, because each one is reread on every later call." },
     { kind: "points", title: "How it works", items: [
-      `**Output is small, input is large.** Say each step writes an ${XT} token thought and call, over ${XC} steps: ${n0(xOut)} tokens out. The same run reads ${n0(xIn)} tokens in (a ${n0(XP)} token prompt, and each result adds ${n0(XO)}). Output tokens usually cost more each, but the input side dominates the count, so trim old results first.`,
-      "**ReAct sits between two weaker designs.** Reasoning without actions cannot fetch a fact, so it guesses. Acting without reasoning picks each tool with no stated plan and gets stuck on a surprise. Interleaving lets an observation change the next thought. Some models reason before replying, and the thought may be hidden or built in, but the loop is the same.",
-      `**Stop checks run after every reply.** Did it answer? Is the budget gone? Is the step cap hit? Is this the same call as before? Treating ${REP} identical calls in a row as stuck ends the stuck run in the code block at call ${REP} instead of ${LIMIT}, saving ${LIMIT - REP} calls (${pct((LIMIT - REP) / LIMIT)}).`,
+      `**Input outweighs output about ${Math.round(xIn / xOut)} to 1.** Say each step writes an ${XT} token thought and call, over ${XC} steps: ${n0(xOut)} tokens out. The same run reads ${n0(xIn)} tokens in (a ${n0(XP)} token prompt, and each result adds ${n0(XO)}). Output usually costs more per token (check your price list), yet that count ratio still tends to dominate.`,
+      "**Reasoning models may not need written thoughts.** A model that reasons before it replies does that work inside each turn, so a separate \"Thought:\" line adds output tokens for little gain. Keep a short note field for the log: you want a reason on record for each action, not a second round of thinking.",
+      `**A repeat guard ends a stuck run early.** Treating ${REP} identical calls in a row as stuck ends the stuck run in the code block at call ${REP} instead of ${LIMIT}, saving ${LIMIT - REP} calls (${pct((LIMIT - REP) / LIMIT)}). Compare the tool name and arguments, not the model's wording, which can change while the call stays the same.`,
       `**Plan-and-execute spends the strong model on the plan.** Suppose a strong model costs ${BIG} units per step, a small one ${SMALL}. A ${PLAN_N} step task on the strong model costs ${allBig}. A plan and ${REPLANS} replan on it, plus ${PLAN_N} small steps, cost ${1 + REPLANS} × ${BIG} + ${PLAN_N} × ${SMALL} = ${planExec}.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
@@ -109,7 +108,7 @@ assert agent(stuck_model, "q")[0].startswith("Stopped")
     ] },
     { kind: "points", title: "Interview angle", items: [
       "**ReAct or function calling?** They are not alternatives. Function calling ([[tool-calling]]) is the mechanism: how a call is written and returned. ReAct is the pattern: reason, act, observe, repeat. A ReAct agent is usually built on function calling.",
-      `**How many runs before you trust a comparison?** A success rate is a proportion, so its noise is about sqrt(p(1 - p) / n). At ${pct(SP)} success over ${SN} runs that is ${pct(se, 1)}, and a 95% range of about ±${(ci95 * 100).toFixed(1)} points. A 5 point gain over ${SN} runs is inside the noise.`,
+      "**Repeat each task before you compare versions.** The same agent on the same task can succeed once and fail the next time, so one run per task says little. Run each task several times and compare success rates. [[evals-judge]] shows how to tell a real gain from noise.",
     ] },
   ],
   keyPoints: [

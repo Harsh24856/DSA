@@ -87,8 +87,8 @@ assert run_tool('{"name": "get_order", "input": {"order_id": 1042}}')["is_error"
     },
     { kind: "text", md: "**Several calls in one turn.** When lookups do not depend on each other, a model can ask for several tools at once. Run them, in parallel if you like, and send every result back together before the next model call. That saves round trips. Calls that depend on an earlier result must still wait for it." },
     { kind: "points", title: "How it works", items: [
-      "**Each call has an id, and each result must carry it.** The model's reply holds a call id with the tool name and arguments. Your result message repeats that id, so with several calls in one turn the model can tell which answer belongs to which, even if they finish out of order.",
-      "**Choosing a tool is reading, not lookup.** The definitions sit in the prompt, so the model picks by matching the request to names and descriptions. Two tools with near-identical descriptions split that choice. Most APIs also let you set a mode: the model decides, some tool is required, one named tool is required, or none is allowed.",
+      "**Results may arrive in any order, so each carries the call id.** Each call in the reply has an id, and your result messages repeat it. With several calls in one turn, one may finish first, and the id is how the model matches each answer to its call.",
+      "**Tool choice has four modes.** Most APIs let you pick: auto (the model decides), required (some tool must be called), a named tool (that one must be called) or none. Required and named suit data extraction. None forces a plain answer, for example once the tool budget is spent.",
       `**A result is paid for on every later call.** A result of ${n0(RES)} tokens that arrives after call 1 of ${RCALLS} is read again by the ${reread} calls after it: ${reread} × ${n0(RES)} = ${n0(reread * RES)} tokens. Trimmed to ${n0(RES_SMALL)}, it costs ${n0(reread * RES_SMALL)}. Return the fields the task needs, and keep the rest behind an id the model can ask for.`,
       `**Feedback gives a second chance.** Say the first call is valid ${pct(V1)} of the time, and after an error message the model fixes ${pct(FIX)} of the invalid ones. A valid call then comes in ${pct(V1)} + ${pct(1 - V1)} × ${pct(FIX)} = ${pct(v2)} of runs. The extra round trip is paid only in the ${pct(1 - V1)} that need it.`,
     ] },
@@ -98,8 +98,8 @@ assert run_tool('{"name": "get_order", "input": {"order_id": 1042}}')["is_error"
       "**Tool results are untrusted text.** An order note or web page returned by a tool can carry instructions. The next module, [[security-guardrails]], covers why and what to limit. Meanwhile, never let one tool's result choose another tool's arguments without a check in code.",
     ] },
     { kind: "points", title: "Interview angle", items: [
-      "**How is tool calling different from structured output?** Structured output ([[structured-output]]) shapes the final reply. Tool calling lets the model ask for an action, get a result and carry on. Forcing one tool call is a way to get structured output, but the loop is the point.",
-      `**How do you cut latency with several tools?** Run independent calls together. With ${MC} s per model call and ${TL} s per lookup (assumed), ${LOOK} lookups one at a time take ${seqCalls} × ${MC} + ${LOOK} × ${TL} = ${seqSec.toFixed(1)} s. Together they take ${parCalls} × ${MC} + ${TL} = ${parSec.toFixed(1)} s. Dependent calls still wait.`,
+      "**When would you force a tool call?** When you want data, not prose, such as extraction or routing: the arguments arrive in your schema, which you validate ([[structured-output]]). Do not force one on every turn of a loop: the model can then never finish or ask a question. Force the first call, then go back to auto.",
+      `**Parallel calls cut ${seqSec.toFixed(1)} s to ${parSec.toFixed(1)} s.** With ${MC} s per model call and ${TL} s per lookup (assumed), ${LOOK} lookups one at a time take ${seqCalls} × ${MC} + ${LOOK} × ${TL} = ${seqSec.toFixed(1)} s. Together they take ${parCalls} × ${MC} + ${TL} = ${parSec.toFixed(1)} s. Dependent calls still wait.`,
     ] },
   ],
   keyPoints: [

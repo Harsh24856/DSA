@@ -99,14 +99,13 @@ assert saved["t1"]["state"]["done"] is True and log.count("approve started") == 
     },
     { kind: "points", title: "How it works", items: [
       "**A super-step has three phases.** The LangGraph docs name them plan (pick the nodes to run), execution (run them in parallel, updates hidden from each other) and update (write the values into the state). Nodes in one step never see each other's writes. That is why parallel nodes need reducers.",
-      "**Choose a reducer by asking what happens when two updates arrive.** Replace keeps the last, so it fits a status. Append keeps all, so it fits notes. Add fits counters. Max or set union fit values where order must not matter. If order changes the result, redesign the key.",
-      `**A router is a function you can test.** It reads the state and returns a node name. With a limit of ${LIM}, amounts ${AMOUNTS.join(", ")} route to ${routed.join(", ")}, since only an amount above the limit needs approval. A table of cases tests every branch with no model call. Keep the rule here, not in a prompt.`,
+      `**Pick the reducer by how updates combine.** Across steps, replace keeps the latest value. Two writes to a key with no reducer in the same step raise INVALID_CONCURRENT_GRAPH_UPDATE, so parallel branches need an order-free reducer or their own keys. Add is order-free: branches adding ${PA} and ${PB} give ${PA + PB} either way.`,
+      `**A router is a function you can test.** It reads the state and returns a node name. With a limit of ${LIM}, amounts ${AMOUNTS.join(", ")} route to ${routed.join(", ")}, A table of cases tests every branch, the boundary included (${LIM} is not over ${LIM}). Keep the rule here, not in a prompt.`,
       "**Keep the state small and typed.** Each checkpoint stores the state, so a large value is copied again at every step. Store a document once and keep its id in the state. Messages, a plan, a status flag and a few ids are typical.",
     ] },
     { kind: "points", title: "Where it breaks", items: [
       "**Changing the state shape strands saved runs.** A paused thread saved last week has the old keys. Rename or remove one and the resume can fail or read nothing. Add keys with defaults, keep old ones for a while, and finish or migrate old threads before you remove anything.",
       `**A saved history only grows.** An append reducer on messages never trims. After ${GM} messages of ${GT} tokens, every model call reads ${n0(grown)} tokens. Trim or summarise in a node before the model call; [[agent-memory]] later in this stage covers how.`,
-      `**Parallel writes must not depend on order.** Two branches that add ${PA} and ${PB} to a counter give ${PA + PB} in either order. Two branches that set a status to "ok" and "retry" under replace leave whichever came last, and you cannot rely on which. Use a reducer that is order-free, or give each branch its own key.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       "**How do you test a graph?** Unit-test each node and the router as plain functions. Then run the whole graph with a fake model that returns scripted replies and an in-memory checkpointer, and assert the path taken and the final state. Add a resume test: pause, reload from the saved checkpoint, and check the side effect ran once.",

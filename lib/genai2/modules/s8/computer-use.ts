@@ -17,7 +17,7 @@ const fx = SCREEN.w / SHOT.w;
 const pxRatio = (SCREEN.w * SCREEN.h) / (SHOT.w * SHOT.h);
 const [FONT, BTN] = [12, 24], fontShot = FONT / fx, btnShot = BTN / fx;
 const [CP, CN] = [0.9, 30], cChain = chainOk(CP, CN);
-const CSEC = 3;
+const [CMODEL, CWAIT] = [2, 1];
 
 export const COMPUTER_USE: GModule = {
   id: "computer-use",
@@ -76,19 +76,19 @@ assert input_tokens(${ST}, ${PER}, ${KEEP}) < input_tokens(${ST}, ${PER}, ${ST})
 `,
     },
     { kind: "points", title: "How it works", items: [
-      "**The actions are ordinary tools.** The set is small: click, double click, type, press a key, scroll, wait, take a screenshot. Each has a schema like any tool in [[tool-calling]], and your code performs it. The model's only output is the next action.",
+      "**Your code maps each action to the machine.** The model's reply names an action; a small driver turns it into an input event, through the operating system or a browser automation interface. Reject any action outside your list, and log each one with the screenshot it came from.",
       `**Resolution trades cost against legibility.** Image tokens grow with pixel count (check your provider's rule). Halving both sides, ${SCREEN.w} × ${SCREEN.h} to ${SHOT.w} × ${SHOT.h}, leaves ${pxRatio} times fewer pixels. But a ${FONT} px font on the real screen is ${fontShot} px in the picture, which may be unreadable.`,
       `**The model clicks on a coarser grid than the screen.** One screenshot pixel is ${fx} real pixels along each axis, so a ${BTN} px button is ${btnShot} pixels wide in the picture. Small targets leave little room for error. Zoom in, or use the page structure for them.`,
       "**Wait until the screen stops changing.** A click may start a page load, and a screenshot taken at once shows the old page, so the agent clicks again. Take the next screenshot after a short wait, or repeat until two in a row match, with a time limit.",
     ] },
     { kind: "points", title: "Where it breaks", items: [
       "**The screen moves between the look and the click.** A banner loads or a list re-sorts, and the point the model chose now lands on something else. Take a fresh screenshot just before an irreversible action, and prefer clicking an element by reference where the page has structure.",
-      "**A click that changes nothing gets repeated.** If the screenshot is identical after an action, the same action will do the same again. Compare screenshots, and after a few unchanged ones change course or stop: the repeat guard from [[agent-loop-react]].",
+      "**Compare screenshots with a tolerance.** To spot a click that changed nothing, compare the screenshot before and after. An exact match fails when a clock or blinking cursor changes pixels, so mask those areas or compare the page text. After a few unchanged results, stop: the repeat guard from [[agent-loop-react]].",
       `**Errors compound over long tasks.** The chain arithmetic of [[agent-loop-react]] applies: if each action works ${pct(CP)} of the time, a ${CN} action task works ${pct(cChain, 1)} of the time. Split long tasks into short ones with a check after each, and save progress so a failure does not mean starting over.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**How long will a task take?** Each action is a model call with an image, plus page load time. If a step takes ${CSEC} s (an assumption; measure yours), ${CN} actions take ${CN * CSEC} s. A direct API call for the same job is one request. Quote the step time and the step count, not one figure.`,
-      "**How do you score a computer-use agent?** Check the end state with a script: the file exists, the record holds the right value. Do not trust the agent's own report. Run each task several times, since runs differ, and track steps and cost beside success.",
+      `**Time is steps times step time.** Suppose a step is ${CMODEL} s of model call plus ${CWAIT} s waiting for the page: ${CMODEL + CWAIT} s, so ${CN} actions take ${CN * (CMODEL + CWAIT)} s, of which ${CN * CWAIT} s is waiting. Measure both parts. Fewer steps cut both; a faster model cuts only the first.`,
+      "**How do you score a computer-use agent?** Check the end state with a script: the file exists, the record holds the right value. Do not trust the agent's own report. Run each task several times, since runs differ, and compare steps and time with a person doing the same task.",
     ] },
   ],
   keyPoints: [

@@ -84,13 +84,13 @@ assert "Nut allergy" in top_k(${MEM_HALF_LIFE})
     },
     { kind: "points", title: "How it works", items: [
       `**The half-life sets how fast things fade.** The ${MEMORIES[0].text.toLowerCase()} is ${n0(oldAge)} hours old. With a ${HL_FAST} hour half-life its recency is about ${recFast < 0.001 ? "0" : recFast.toFixed(3)}; with a ${HL_SLOW} hour (30 day) half-life it is ${recSlow.toFixed(3)}. Pick the half-life from how fast facts go stale, and let importance carry facts that must never fade.`,
-      `**Summaries of summaries lose more each time.** If each pass keeps ${pct(KEEPF)} of the details that matter, ${ROUNDS} passes keep ${KEEPF}^${ROUNDS} = ${kept.toFixed(2)}. The rate is assumed, but the shape holds. Keep exact values in structured fields so they skip the summary.`,
-      "**A write is a comparison, not an append.** Extract a candidate fact, search the store for similar items, then decide: add, update, delete or ignore. Similarity only finds the candidates. \"Lives in Pune\" and \"lives in Delhi\" are close in meaning and still contradict, so a model call or a rule must decide which wins.",
+      `**Summaries of summaries lose more each time.** If each pass keeps ${pct(KEEPF)} of the details that matter, ${ROUNDS} passes keep ${KEEPF}^${ROUNDS} = ${kept.toFixed(2)}. The rate is assumed, but the shape holds.`,
+      "**Similarity finds candidates, not contradictions.** When a candidate fact arrives, search the store for similar items, then decide: add, update, delete or ignore. \"Lives in Pune\" and \"lives in Delhi\" are close in meaning and still contradict, so a model call or a rule must decide which wins.",
       `**Retrieval keeps the prompt small.** ${MK} memories of ${MTOK} tokens add ${MK * MTOK} tokens per call, ${n0(MK * MTOK * RUN)} over an ${RUN} call run (see [[agent-loop-react]]). Loading a whole store of ${STORE} memories would add ${n0(STORE * MTOK)} per call. Place memories after the fixed prefix, so caching ([[context-caching]]) still works.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       "**Facts go stale and still sound sure.** \"Lives in Pune\" stored a year ago comes back as if it were true today. Store the date and source with each fact, show them to the model, and ask the user to confirm facts that are old and matter.",
-      "**Similarity can miss the one fact that matters.** A request to \"book dinner\" has little in common with \"nut allergy\" in meaning, so a pure search can leave it out. Keep a short always-loaded profile for safety-critical facts instead of relying on relevance alone.",
+      "**Search can rank a critical fact low.** A plain embedding search for \"book dinner\" may score \"nut allergy\" low, since the words share little. The walk-through above hands it a relevance of 0.8, but a real search may not. Keep a short always-loaded profile for safety-critical facts.",
       "**A wrong key leaks one user's memory to another.** Retrieval not filtered by user id can put someone else's facts in the prompt. Filter in the query by the signed-in user, never by asking the model. [[security-guardrails]] explains why the check belongs in code.",
     ] },
     { kind: "points", title: "Interview angle", items: [

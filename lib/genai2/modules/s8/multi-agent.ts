@@ -21,7 +21,6 @@ const critical = finish.write, total = Object.values(DEPS).reduce((s, [m]) => s 
 
 // points: the serial part of the time, a detail passed by reference, a token budget, cost per solved task
 const WORK = PM * PW, serialMin = FAN.plan + FAN.merge, t30 = FAN.plan + WORK / 30 + FAN.merge, sp3 = pSeq / pPar, sp30 = pSeq / t30;
-const [HP2, HN2] = [0.95, 5], chain5 = chainOk(HP2, HN2);
 const [BUD, LEAD, WK] = [100000, 0.2, 4], perWorker = (BUD * (1 - LEAD)) / WK;
 const [S1, T1, S2, T2] = [0.6, 50000, 0.8, 150000];
 
@@ -82,7 +81,7 @@ assert finish["write"] == ${critical}
     },
     { kind: "points", title: "How it works", items: [
       `**Planning and merging stay serial.** With a ${FAN.plan} min plan and a ${FAN.merge} min merge, ${WORK} min of work split in ${PW} takes ${FAN.plan} + ${PM} + ${FAN.merge} = ${pPar} min, ${sp3.toFixed(1)} times faster than ${pSeq}. Split in 30 parts it takes ${t30} min, ${sp30.toFixed(1)} times faster. No number of workers gets below plan + merge = ${serialMin} min.`,
-      `**Pass key facts by reference, not through every summary.** In a chain of ${HN2} agents, a detail that survives each handoff ${pct(HP2)} of the time survives all of them ${pct(chain5)} of the time. If it sits in one note that every agent reads, it passes one step: ${pct(HP2)}. Keep the user's constraints in one note all can read.`,
+      "**Check the merge against the original request.** After merging, the lead or a separate checker re-reads the user's request and lists each constraint with the claim that satisfies it and its source. A constraint with no match goes back to a worker. This catches what a summary dropped without re-reading every worker's material.",
       "**Give each worker only its own tools.** A worker that needs search should not hold the email tool. Fewer tools mean better tool choice ([[tool-calling]]) and less harm if a page the worker reads is hostile ([[security-guardrails]]).",
       `**Split the token budget before starting.** Of ${n0(BUD)} tokens, reserve ${pct(LEAD)} for the lead's planning and merging and divide the rest among ${WK} workers: ${n0(BUD)} × ${1 - LEAD} / ${WK} = ${n0(perWorker)} each. Put each worker's share in its brief and make it stop there.`,
     ] },
@@ -93,7 +92,7 @@ assert finish["write"] == ${critical}
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How do you show a team of agents beats one?** Compare on the same tasks and report cost per solved task. Suppose one agent solves ${pct(S1)} for ${n0(T1)} tokens per task and a team solves ${pct(S2)} for ${n0(T2)}: ${n0(T1 / S1)} against ${n0(T2 / S2)} tokens per solved task. The team wins only if the extra success or speed is worth that difference.`,
-      "**How do agents in different systems talk?** Inside one app, by messages or shared state. Across teams or vendors, through a protocol. [[mcp-a2a]] covered A2A, which hands work over as a task and keeps each agent's internals private.",
+      "**Shared state or message passing?** Messages keep agents independent and the lead's context small, but each handoff compresses. Shared state keeps detail and lets agents see each other's work, but needs write rules. Start with messages for independent parts and shared state for tightly linked ones.",
     ] },
   ],
   keyPoints: [

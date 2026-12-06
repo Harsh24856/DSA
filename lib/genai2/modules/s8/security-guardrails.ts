@@ -82,15 +82,15 @@ assert lethal(True, True, True) and not lethal(True, True, False)
 `,
     },
     { kind: "points", title: "How it works", items: [
-      "**Trust follows the source of the text.** Tag each piece of context with where it came from: system prompt, user, retrieved document, tool result. Once a run has read an untrusted source, code can restrict what comes next, such as no send tool or approval for every outward call. The rule lives in code, so injected text cannot change it.",
-      "**Scope credentials, not just prompts.** Give each run a token for one user and the few actions the task needs. If the model is fooled, the attacker holds only that token's rights. A prompt that says \"do not delete\" limits nothing, while a token with no delete right cannot delete.",
+      "**Trust follows the source of the text.** Tag each piece of context with its origin: system, user, retrieved document, tool result. Once a run has read an untrusted source, code can restrict what comes next, such as no send tool or approval for outward calls. Injected text cannot change that rule. It is the run-time form of splitting runs.",
+      "**A prompt limits nothing; a token does.** A prompt that says \"do not delete\" can be talked around, while a token with no delete right cannot delete. Give each run a token for one user and the few actions the task needs, so a fooled model hands the attacker only that.",
       "**An approval screen must be built by code.** Show the exact recipient, amount or file taken from the tool arguments, not the model's description of them. A fooled model can describe a harmless action while the arguments do something else.",
-      `**Fence with a value the attacker cannot guess.** Instead of a fixed tag, wrap retrieved text in a tag with a fresh random token per request, so text that tries to close it early cannot name it. A ${NONCE_HEX} digit hex token has 16^${NONCE_HEX} = 2^64 values. It helps the model; it does not make the text safe.`,
+      `**Fence with a value the attacker cannot guess.** Instead of a fixed tag, wrap retrieved text in a tag with a fresh random token per request, so text that tries to close it early cannot name it. A ${NONCE_HEX} digit hex token has 16^${NONCE_HEX} = 2^64 values.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Layers that share a blind spot fail together.** Three filters that each miss ${pct(LMISS)} of attacks, failing independently, miss ${LMISS}^${LAY} = ${pct(indep, 1)}. If all three learned from the same examples and miss the same phrasing, the miss rate stays near ${pct(LMISS)}. Mix different kinds of layer: a classifier, a check in code, a person.`,
       `**People stop reading approval prompts.** A person shown ${PD} prompts a day who clicks yes on all of them stops nothing. If ${pct(PBAD)} of prompts are bad, ${PD} × ${PDAYS} × ${PBAD} = ${passedBad} bad ones go through in ${PDAYS} days. Ask only for sends, payments and deletes, and make the unusual ones stand out.`,
-      "**Keyword filters miss paraphrases.** A rule that blocks \"ignore previous instructions\" misses \"disregard earlier guidance\", other languages, and text hidden in encodings or images. Phrase lists only slow an attacker down; limits on what the agent can do still hold.",
+      "**Keyword filters miss paraphrases.** A rule that blocks \"ignore previous instructions\" misses \"disregard earlier guidance\", other languages, and text hidden in base64 or inside an image. Phrase lists only slow an attacker down; limits on what the agent can do still hold.",
     ] },
     { kind: "points", title: "Interview angle", items: [
       "**What separates a jailbreak from prompt injection?** In a jailbreak the user attacks the model's own rules. In injection a third party plants text in data, and the victim is the user. A jailbreak is about what the model will say. Injection is about what an agent with tools will do for the wrong person.",

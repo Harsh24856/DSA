@@ -101,14 +101,14 @@ assert "error" not in reply and reply["result"]["isError"]
       ],
     },
     { kind: "points", title: "How it works", items: [
-      "**MCP adds a source of tool definitions, not a new ability.** The client asks a server what it offers, then passes those definitions to the model as ordinary tools ([[tool-calling]]). The model sees a name, a description and a schema, as before. Your code routes each call to the right server and returns its result.",
+      "**The client routes calls by name.** It merges every server's tool list into one list for the model, remembering which server owns each name. When the model calls a name, the client sends the call to that server and returns the result. If a server's tools change, the client must refresh its list.",
       `**Every connected server adds to each prompt.** Assume ${SV} servers with ${TPS} tools each at ${TDEF} tokens per definition: ${SV} × ${TPS} × ${TDEF} = ${n0(listTok)} tokens before the user says anything. Keep that prefix identical between calls so it can be cached ([[context-caching]]), and connect only the servers a task needs.`,
       `**A long A2A task is followed, not waited on.** The A2A documentation describes two ways to get updates: a streaming connection the server pushes events down, and a push notification to a webhook the client registers. The alternative is asking for the task's state on a timer: a ${TASK_S} s task checked every ${POLL_S} s is ${polls} requests.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      "**Tool descriptions are an attack surface.** A server writes the text the model reads, so a malicious or compromised one can hide instructions there. It can also change its tool list after you approved it. Re-ask the user when definitions change and pin versions where you can. [[security-guardrails]] explains why model-read text cannot be trusted.",
+      "**An approval can go stale.** A server can change its tool list or descriptions after you approved it, so an approval covers what you saw, not what it serves later. Re-ask when definitions change, and pin versions where you can. The model reads those descriptions, so [[security-guardrails]] applies.",
       "**Two servers can offer the same tool name.** A search tool from two servers leaves the model, and your router, unsure which is meant. Prefix names with the server name, or expose only one. Many near-identical tools also hurt selection, as in [[tool-calling]].",
-      "**A server with one broad token acts for everyone.** If every request runs with the server's own admin credentials, any user, or any injected text, can reach all the server can. Pass each user's own limited credentials through, and check permissions in the server, not in the prompt.",
+      "**Pass the user's own credentials through.** If a server runs every request with its own admin credentials, any user, or any injected text, reaches all it can. Forward each user's limited credentials and check permissions in the server, not in the prompt.",
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**When is MCP worth it?** The saving is the N × M count. With one app and ${ONE_TOOLS} tools, pairwise glue is ${one.pairs} connectors and a protocol needs ${one.protocol}: no gain. It pays when several apps or teams share tools. One app with its own code can keep plain functions.`,
