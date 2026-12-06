@@ -100,7 +100,7 @@ assert saved["t1"]["state"]["done"] is True and log.count("approve started") == 
     { kind: "points", title: "How it works", items: [
       "**A super-step has three phases.** The LangGraph docs name them plan (pick the nodes to run), execution (run them in parallel, updates hidden from each other) and update (write the values into the state). Nodes in one step never see each other's writes. That is why parallel nodes need reducers.",
       `**Pick the reducer by how updates combine.** Across steps, replace keeps the latest value. Two writes to a key with no reducer in the same step raise INVALID_CONCURRENT_GRAPH_UPDATE, so parallel branches need an order-free reducer or their own keys. Add is order-free: branches adding ${PA} and ${PB} give ${PA + PB} either way.`,
-      `**A router is a function you can test.** It reads the state and returns a node name. With a limit of ${LIM}, amounts ${AMOUNTS.join(", ")} route to ${routed.join(", ")}, A table of cases tests every branch, the boundary included (${LIM} is not over ${LIM}). Keep the rule here, not in a prompt.`,
+      `**A router is a function you can test.** It reads the state and returns a node name. With a limit of ${LIM}, amounts ${AMOUNTS.join(", ")} route to ${routed.join(", ")}. A table of cases tests every branch, the boundary included (${LIM} is not over ${LIM}). Keep the rule here, not in a prompt.`,
       "**Keep the state small and typed.** Each checkpoint stores the state, so a large value is copied again at every step. Store a document once and keep its id in the state. Messages, a plan, a status flag and a few ids are typical.",
     ] },
     { kind: "points", title: "Where it breaks", items: [

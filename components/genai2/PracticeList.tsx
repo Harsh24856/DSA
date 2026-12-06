@@ -1,7 +1,7 @@
 "use client";
 // NeetCode ML practice: one row per problem (tick, title, level, link), used on module pages and on /genai/practice.
 import Link from "next/link";
-import { ArrowSquareOut, Check } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowSquareOut, Check } from "@phosphor-icons/react";
 import { entry } from "@/lib/genai2/core";
 import { NC_GROUPS, NEETCODE, ncKey } from "@/lib/genai2/practice";
 import type { NcProblem } from "@/lib/genai2/practice";
@@ -47,6 +47,7 @@ export function PracticePage() {
   const { done } = usePatterns();
   return (
     <div className="flex flex-col gap-6">
+      <Link href="/genai" className="inline-flex items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-accent"><ArrowLeft size={14} aria-hidden />Course home</Link>
       <section className="card flex flex-col gap-2 p-6" aria-labelledby="gp-title">
         <h2 id="gp-title" className="t-title">Practice on NeetCode</h2>
         <p className="max-w-[60ch] text-base leading-relaxed text-muted">{NEETCODE.length} machine learning problems, grouped as on NeetCode, each linked to the module that teaches it. {ncDoneCount(done)} done.</p>

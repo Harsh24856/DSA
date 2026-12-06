@@ -90,7 +90,7 @@ assert "Nut allergy" in top_k(${MEM_HALF_LIFE})
     ] },
     { kind: "points", title: "Where it breaks", items: [
       "**Facts go stale and still sound sure.** \"Lives in Pune\" stored a year ago comes back as if it were true today. Store the date and source with each fact, show them to the model, and ask the user to confirm facts that are old and matter.",
-      "**Search can rank a critical fact low.** A plain embedding search for \"book dinner\" may score \"nut allergy\" low, since the words share little. The walk-through above hands it a relevance of 0.8, but a real search may not. Keep a short always-loaded profile for safety-critical facts.",
+      `**Search can rank a critical fact low.** A plain embedding search for "book dinner" may score "nut allergy" low, since the words share little. The walk-through above hands it a relevance of ${MEMORIES[0].rel}, but a real search may not. Keep a short always-loaded profile for safety-critical facts.`,
       "**A wrong key leaks one user's memory to another.** Retrieval not filtered by user id can put someone else's facts in the prompt. Filter in the query by the signed-in user, never by asking the model. [[security-guardrails]] explains why the check belongs in code.",
     ] },
     { kind: "points", title: "Interview angle", items: [
