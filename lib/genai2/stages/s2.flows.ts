@@ -177,7 +177,7 @@ function gradReach(net: Net) {
   }
   return sum.map((x) => x / batch);   // [k] = gradient size k layers below the top, relative to the top
 }
-export const NETS: Net[] = [
+const NETS: Net[] = [
   { label: "sigmoid", act: "sigmoid", varW: 1 },
   { label: "ReLU, 1/n", act: "relu", varW: 1 },
   { label: "ReLU, He", act: "relu", varW: 2 },

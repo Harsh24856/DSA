@@ -16,9 +16,11 @@ for (const [, spec] of readFileSync(new URL("./harness.ts", import.meta.url), "u
   assert.equal(spec, "./types.ts", `harness.ts imports ${spec}`);
 
 const FWS: Fw[] = ["numpy", "torch"];
+assert.deepEqual(Object.keys(LABS).sort(), ["agent", "evals", "lora", "rag", "serving", "transformer"], "the transformer lab and the five Part 2 projects");
 // userLineOffset maps a program line back to the learner's editor line
 for (const lab of Object.values(LABS)) for (const fw of FWS) {
   const i = lab.steps.findLastIndex(s => s.reference[fw]);
+  if (i < 0) continue;
   const lines = buildProgram(lab.steps, i, fw, "first_line\nsecond_line", "t0").split("\n"), off = userLineOffset(lab.steps, i, fw);
   assert.deepEqual([lines[off], lines[off + 1]], ["first_line", "second_line"], `${lab.id}/${fw}: userLineOffset`);
 }
@@ -54,7 +56,7 @@ try {
     assert.equal(new Set(ids).size, ids.length, `${lab.id}: step ids are unique`);
     assert.ok(!JSON.stringify(lab).includes("\u2014"), `${lab.id}: no em dash`);
     lab.steps.forEach((s, i) => {
-      assert.ok(s.reference.torch && s.starter.torch, `${lab.id}/${s.id}: has PyTorch`);
+      assert.ok(lab.id === "transformer" ? s.reference.torch && s.starter.torch : s.reference.numpy && !s.reference.torch, `${lab.id}/${s.id}: ${lab.id === "transformer" ? "has PyTorch" : "a project is NumPy only, so it runs in the browser"}`);
       assert.ok(s.hints.length >= 2 && s.hints.length <= 3, `${lab.id}/${s.id}: 2 to 3 hints`);
       for (const fw of FWS) {
         const ref = s.reference[fw], start = s.starter[fw];
@@ -102,7 +104,7 @@ try {
 
   // Wrong answers a learner is likely to write: each must fail the named test. `code` is either the whole
   // learner code or a [from, to] edit of the step's reference.
-  const MUTANTS: { step: string; fw: Fw; why: string; code: string | [string, string]; fails: string }[] = [
+  const MUTANTS: { lab?: string; step: string; fw: Fw; why: string; code: string | [string, string]; fails: string }[] = [
     { step: "softmax", fw: "numpy", why: "no max shift", fails: "test_large_scores_stay_finite",
       code: "def softmax(x):\n    e = np.exp(x)\n    return e / e.sum(axis=-1, keepdims=True)\n" },
     { step: "softmax", fw: "torch", why: "axis 0", fails: "test_rows_sum_to_one",
@@ -131,12 +133,25 @@ try {
     { step: "train-step", fw: "torch", why: "fresh AdamW every call", fails: "test_two_steps_match_adamw",
       code: ['if "opt" not in model_params:', "if True:"] },
     { step: "train-step", fw: "torch", why: "returns a tensor", fails: "test_first_loss_is_cross_entropy_and_weights_move", code: ["return loss.item()", "return loss"] },
+    // the Part 2 projects
+    { lab: "rag", step: "chunk", fw: "numpy", why: "no break at the end", fails: "test_ten_words_size_four_overlap_one", code: ["        if start + size >= len(words):\n            break\n", ""] },
+    { lab: "rag", step: "top-k", fw: "numpy", why: "worst first", fails: "test_picks_highest_dot_products", code: ["np.argsort(-scores", "np.argsort(scores"] },
+    { lab: "agent", step: "loop", fw: "numpy", why: "tool result never shown to the model", fails: "test_one_tool_then_answer", code: ['        messages.append({"role": "tool", "content": dispatch(call, tools)})\n', "        dispatch(call, tools)\n"] },
+    { lab: "agent", step: "trim", fw: "numpy", why: "skips a message that does not fit", fails: "test_stops_at_first_that_does_not_fit", code: ["            break\n", "            continue\n"] },
+    { lab: "lora", step: "grads", fw: "numpy", why: "forgets the alpha / r scale", fails: "test_dB_matches_finite_differences", code: ["    s = alpha / r\n", "    s = 1.0\n"] },
+    { lab: "lora", step: "train-step", fw: "numpy", why: "sum in place of mean", fails: "test_loss_value", code: ["np.mean((pred - y) ** 2)", "np.sum((pred - y) ** 2)"] },
+    { lab: "evals", step: "f1", fw: "numpy", why: "sets in place of counts", fails: "test_repeated_words_count_once_each", code: ["sum((Counter(p) & Counter(g)).values())", "len(set(p) & set(g))"] },
+    { lab: "evals", step: "kappa", fw: "numpy", why: "raw agreement", fails: "test_textbook_value", code: ["return 1.0 if pe == 1 else (po - pe) / (1 - pe)", "return po"] },
+    { lab: "serving", step: "allocator", fw: "numpy", why: "partial alloc before the check", fails: "test_out_of_memory_changes_nothing",
+      code: ["        if n > len(self.free_ids):\n            raise MemoryError(f\"need {n} blocks, {len(self.free_ids)} free\")\n        got = sorted(self.free_ids)[:n]\n        self.free_ids -= set(got)\n",
+        "        got = sorted(self.free_ids)[:n]\n        self.free_ids -= set(got)\n        if len(got) < n:\n            raise MemoryError(\"out of blocks\")\n"] },
+    { lab: "serving", step: "batching", fw: "numpy", why: "continuous batching treated as static", fails: "test_continuous_refills", code: ["    if not continuous:\n", "    if True:\n"] },
   ];
   for (const m of MUTANTS) {
-    const i = at(m.step), ref = steps[i].reference[m.fw]!;
+    const ls = LABS[m.lab ?? "transformer"].steps, i = ls.findIndex(s => s.id === m.step), ref = ls[i].reference[m.fw]!;
     const code = typeof m.code === "string" ? m.code : ref.replace(m.code[0], m.code[1]);
     assert.notEqual(code, ref, `mutant ${m.step}/${m.fw} (${m.why}) changes the reference`);
-    jobs.push(run(steps, i, m.fw, code).then(({ results: r }) =>
+    jobs.push(run(ls, i, m.fw, code).then(({ results: r }) =>
       assert.ok(r?.some(x => x.name === m.fails && !x.pass), `mutant ${m.step}/${m.fw} (${m.why}) fails ${m.fails}\n${show(r)}`)));
   }
   await Promise.all(jobs);

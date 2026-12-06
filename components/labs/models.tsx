@@ -97,49 +97,6 @@ export function DescentLab() {
   );
 }
 
-/* ---------- shared grid ---------- */
-const r1 = (v: number) => (Number.isInteger(v) ? String(v) : v.toFixed(1));
-
-function Grid({ rows, cell, label }: { rows: { v: number | null; bg: string; fg?: string; hl?: boolean }[][]; cell: number; label: string }) {
-  return (
-    <div className="grid w-fit gap-px rounded-md bg-line p-px" style={{ gridTemplateColumns: `repeat(${rows[0].length}, ${cell}px)` }} role="img" aria-label={label}>
-      {rows.flat().map((c, i) => (
-        <div key={i} className="num grid place-items-center text-xs font-semibold transition-colors" style={{ height: cell, background: c.bg, color: c.fg ?? "var(--ink)", outline: c.hl ? "2px solid var(--accent)" : undefined, outlineOffset: -2 }}>{c.v === null ? "" : r1(c.v)}</div>
-      ))}
-    </div>
-  );
-}
-
-/* ---------- diffusion forward noise ---------- */
-const STEPS = 1000;
-const ALPHA_BAR = (() => { const a: number[] = []; let p = 1; for (let t = 0; t < STEPS; t++) { p *= 1 - (1e-4 + ((0.02 - 1e-4) * t) / (STEPS - 1)); a.push(p); } return a; })();
-const FACE = Array.from({ length: 16 }, (_, y) => Array.from({ length: 16 }, (_, x) => {
-  const d = Math.hypot(x - 7.5, y - 7.5), eye = (y === 5 || y === 6) && (x === 5 || x === 6 || x === 9 || x === 10);
-  const mouth = (y === 10 && x >= 5 && x <= 10) || (y === 9 && (x === 4 || x === 11));
-  return d < 7.2 && !eye && !mouth ? 1 : -1;
-}));
-const NOISE = (() => { let s = 7; const r = () => ((s = (s * 16807) % 2147483647) / 2147483647); return FACE.map((row) => row.map(() => Math.sqrt(-2 * Math.log(r() + 1e-9)) * Math.cos(2 * Math.PI * r()))); })();
-
-export function NoiseLab() {
-  const [t, setT] = useState(250);
-  const ab = ALPHA_BAR[t], sig = Math.sqrt(ab), nz = Math.sqrt(1 - ab);
-  const px = (v: number) => ({ v: null, bg: tint(clamp((v + 1.6) / 3.2, 0, 1) * 100, "var(--ink)") });
-  return (
-    <Lab title="Forward diffusion: adding noise" hint="x_t = √ᾱ_t · x₀ + √(1 − ᾱ_t) · ε. Training picks a random t, makes x_t in one jump like this, and teaches the network to predict ε. Generation runs it backwards, one small step at a time.">
-      <div className="flex flex-wrap gap-4">
-        {[["Clean image x₀", FACE.map((r) => r.map((v) => px(v)))], [`Noisy x_t at t = ${t}`, FACE.map((r, y) => r.map((v, x) => px(sig * v + nz * NOISE[y][x])))], ["Noise ε", NOISE.map((r) => r.map((v) => px(v)))]].map(([label, rows]) => (
-          <div key={label as string} className="grid gap-1"><span className="t-eyebrow text-xs">{label as string}</span><Grid cell={9} label={label as string} rows={rows as { v: null; bg: string }[][]} /></div>
-        ))}
-      </div>
-      <Slider label="timestep t" value={t} min={0} max={STEPS - 1} onChange={setT} />
-      <div className="grid grid-cols-2 gap-2 text-sm">
-        <div className="tile"><div className="text-muted">signal kept √ᾱ</div><div className="num text-base font-semibold">{sig.toFixed(3)}</div></div>
-        <div className="tile"><div className="text-muted">noise weight √(1−ᾱ)</div><div className="num text-base font-semibold">{nz.toFixed(3)}</div></div>
-      </div>
-    </Lab>
-  );
-}
-
 /* ---------- self-attention ---------- */
 const TOKENS = ["The", "cat", "sat", "on", "the", "mat"];
 const EMB = [[1, 0, 0, 0.2], [0, 1, 0.3, 0], [0.1, 0.8, 1, 0], [0.2, 0, 0.6, 0.9], [1, 0, 0, 0.3], [0, 0.7, 0.2, 0.9]];

@@ -27,6 +27,7 @@ const lastFull = 4 * 12 * PD ** 2, extraShare = (2 * PD * RR) / PD ** 2;
 export const LORA_QLORA: GModule = {
   id: "lora-qlora",
   stage: 5,
+  lab: "lora",
   title: "LoRA and QLoRA",
   hook: "Fine-tuning every weight of a big model needs a rack of GPUs. Freeze it, train two thin matrices beside each layer, and the same job fits on one card.",
   blocks: [

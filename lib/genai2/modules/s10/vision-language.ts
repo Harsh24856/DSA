@@ -85,7 +85,7 @@ assert (sim.argmax(axis=1) == np.arange(3)).all()
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Tiles are paid for in full.** The ${SW} × ${SH} screenshot above fills ${TN} tiles of 448 pixels, but ${pct(PADW)} of that tile area is padding, and every padded patch is still a token. Pick tile and image sizes that divide evenly, or crop first.`,
-      `**Images eat context.** The ${SW} × ${SH} screenshot above costs ${n0(TT)} tokens. Ten of them cost ${n0(TEN)}, ${TEN > WINDOW ? "more" : "less"} than a ${n0(WINDOW)} token window holds. Budget images like text, and see [[long-context]] for what happens to quality as the window fills.`,
+      `**Images eat context.** The ${SW} × ${SH} screenshot above costs ${n0(TT)} tokens. Ten of them cost ${n0(TEN)}, ${TEN > WINDOW ? "more" : "less"} than a ${n0(WINDOW)} token window holds. Budget images like text; quality also drops as the window fills, so leave headroom.`,
       `**Text inside an image is untrusted input.** A photo or screenshot can carry words such as "ignore your instructions", and the model reads them like any other token. Treat extracted content as data, not commands, and enforce limits outside the model, as in [[security-guardrails]].`,
     ] },
     { kind: "points", title: "Interview angle", items: [

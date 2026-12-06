@@ -37,7 +37,7 @@ export function LabView({ lab }: { lab: Lab }) {
   const started = useRef(false);
 
   const step = lab.steps[i], n = lab.steps.length;
-  const fw: Fw = step.starter.numpy ? fwPick : "torch";
+  const both = !!(step.starter.numpy && step.starter.torch), fw: Fw = both ? fwPick : step.starter.numpy ? "numpy" : "torch";
   const key = `${lab.id}:${step.id}:${fw}`, draftKey = `dsa-genailab:${key}`;
   const starter = step.starter[fw] ?? "";
   const code = edits[key] ?? load(draftKey) ?? starter;
@@ -126,7 +126,7 @@ export function LabView({ lab }: { lab: Lab }) {
         <section className="card flex min-w-0 flex-col gap-4 p-4 sm:p-6" aria-labelledby="step-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="t-eyebrow">Step {i + 1} of {n}</span>
-            {step.starter.numpy ? <Seg value={fw} options={FWS} onChange={pickFw} label="Framework" /> : <span className="pill pill-muted text-xs">PyTorch only</span>}
+            {both ? <Seg value={fw} options={FWS} onChange={pickFw} label="Framework" /> : <span className="pill pill-muted text-xs">{fw === "numpy" ? "NumPy, runs in your browser" : "PyTorch only"}</span>}
           </div>
           <h2 id="step-title" className="t-h2">{step.title}</h2>
           <Rich text={step.goal} className="max-w-[72ch] text-sm leading-relaxed" />

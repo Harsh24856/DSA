@@ -171,10 +171,10 @@ function genaiSheet(): Sheet {
   const page = (id: string) => EXTRA[id].sections.flatMap((s) => explain(s.questions ?? []));
   const stages = STAGES.flatMap((st) => {
     const items = st.modules.flatMap((m) => (MODULES[m.id] ? explain(MODULES[m.id].questions) : []));
-    return items.length ? [{ id: `stage-${st.n}`, title: `Stage ${st.n}: ${st.title}`, items }] : [];
+    return items.length ? [{ id: `stage-${st.n}`, title: `${st.n + 1}. ${st.title}`, items }] : [];
   });
   const sections = [{ id: "interview", title: EXTRA.interview.title, items: page("interview") }, ...stages, { id: "design", title: EXTRA.design.title, items: page("design") }];
-  return { id: "genai", title: "Gen AI", blurb: "The top Gen AI engineer interview questions first, then every explain question from each stage and the system design sheet, with short answers.", sections };
+  return { id: "genai", title: "Gen AI", blurb: "The top Gen AI engineer interview questions first, then every explain question from each section and the system design sheet, with short answers.", sections };
 }
 
 export async function buildSheet(id: SheetId): Promise<Sheet> {

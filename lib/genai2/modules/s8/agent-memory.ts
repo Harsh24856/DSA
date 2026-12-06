@@ -94,7 +94,7 @@ assert "Nut allergy" in top_k(${MEM_HALF_LIFE})
       "**A wrong key leaks one user's memory to another.** Retrieval not filtered by user id can put someone else's facts in the prompt. Filter in the query by the signed-in user, never by asking the model. [[security-guardrails]] explains why the check belongs in code.",
     ] },
     { kind: "points", title: "Interview angle", items: [
-      "**Memory, RAG or long context?** RAG ([[advanced-rag]]) searches a shared body of documents that you load. Memory is per user, written by the agent as it works, and changes over time. A long context is capacity for one call. A product often uses all three.",
+      "**Memory, RAG or long context?** RAG ([[rag-ingest]]) searches a shared body of documents that you load. Memory is per user, written by the agent as it works, and changes over time. A long context is capacity for one call. A product often uses all three.",
       "**How do you test memory?** Seed known facts, run later conversations and score what comes back. Report three rates separately: facts recalled, updated facts where the new one wins, and deleted facts that stay gone. One average hides the update and delete failures.",
     ] },
   ],

@@ -10,7 +10,7 @@ import { Bar } from "@/components/ui";
 
 export const ncDoneCount = (done: Record<string, unknown>) => NEETCODE.filter((p) => done[ncKey(p.id)]).length;
 
-export function NcRow({ p, showModule = false }: { p: NcProblem; showModule?: boolean }) {
+export function NcRow({ p, showModule = false, plain = false }: { p: NcProblem; showModule?: boolean; plain?: boolean }) {
   const { done, toggle } = usePatterns();
   const on = !!done[ncKey(p.id)];
   const mod = showModule ? entry(p.module) : undefined;
@@ -20,7 +20,7 @@ export function NcRow({ p, showModule = false }: { p: NcProblem; showModule?: bo
         {on && <Check size={12} weight="bold" aria-hidden />}
       </button>
       <a href={p.url} target="_blank" rel="noreferrer" className="inline-flex min-w-0 flex-1 basis-40 items-center gap-1 text-sm font-medium hover:text-accent">
-        <span className="min-w-0">{showModule ? p.title : "Open in NeetCode: " + p.title}</span><ArrowSquareOut size={12} className="shrink-0" aria-hidden /><span className="sr-only"> (opens in a new tab)</span>
+        <span className="min-w-0">{showModule || plain ? p.title : "Open in NeetCode: " + p.title}</span><ArrowSquareOut size={12} className="shrink-0" aria-hidden /><span className="sr-only"> (opens in a new tab)</span>
       </a>
       <span className={`pill lv-${p.level} text-xs capitalize`}>{p.level}</span>
       {mod && <Link href={`/genai/${mod.id}`} className="text-xs text-muted hover:text-accent">{mod.title}</Link>}
@@ -33,7 +33,8 @@ export function ModulePractice({ id }: { id: string }) {
   if (!main.length && !also.length) return null;
   return (
     <section className="card flex flex-col gap-3 p-6" aria-labelledby="gn-title">
-      <h2 id="gn-title" className="t-h2 scroll-mt-24">Practice on NeetCode</h2>
+      <h2 id="gn-title" className="t-h2 scroll-mt-24">Now solve it on NeetCode</h2>
+      {main.length > 0 && <p className="m-0 text-sm text-muted">Tick a problem once you solve it; your ticks show on the course home.</p>}
       {main.length > 0 && <ul className="m-0 grid list-none gap-2 p-0">{main.map((p) => <NcRow key={p.id} p={p} />)}</ul>}
       {also.length > 0 && <>
         <h3 className="t-h3">Also useful</h3>

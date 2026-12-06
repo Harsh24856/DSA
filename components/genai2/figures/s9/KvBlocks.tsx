@@ -2,7 +2,6 @@
 import { useId } from "react";
 import { blocksFor, KV_EX, pagedSlots, reserved, used } from "@/lib/genai2/stages/s9.calc";
 
-
 const { lens, max, block } = KV_EX;
 const PER = max / block, W = 340, L = 32, CW = (W - L) / PER, CH = 18;
 const RES = reserved(lens, max), PAGED = pagedSlots(lens, block), USED = used(lens);

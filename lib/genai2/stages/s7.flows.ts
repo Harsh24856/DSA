@@ -1,12 +1,12 @@
 // Stage 7 (RAG) animated walk-throughs. Every number is computed here or in s7.calc.ts.
-import type { Flow, FlowTone, GridTable, LaneStep } from "../../other/flows.ts";
+import type { Flow, FlowTone, GridTable } from "../../other/flows.ts";
 import { PAIRS, trainPairs } from "./s7.calc.ts";
 import { B, bm25, chunkStarts, cosine, dcg, DOC_TOKENS, DOCS, dot, idf, K1, ndcg, norm, storedTokens, tok } from "./s7.calc.ts";
 
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 
 // rag-ingest: one corpus from files to stored vectors
-export const INGEST = { docs: 2000, docLen: 6000, size: 500, overlap: 50, dims: 1024 };
+const INGEST = { docs: 2000, docLen: 6000, size: 500, overlap: 50, dims: 1024 };
 function ingest(): Flow {
   const I = INGEST, per = chunkStarts(I.docLen, I.size, I.overlap).length, stored = storedTokens(I.docLen, I.size, I.overlap);
   const total = I.docs * per, mb = (total * I.dims * 4) / 1e6;
@@ -40,7 +40,7 @@ function cosineFlow(): Flow {
 }
 
 // hybrid-rerank: BM25 by hand on the toy corpus
-export const BM25_Q = "card declined e-4021";
+const BM25_Q = "card declined e-4021";
 function bm25Flow(): Flow {
   const q = tok(BM25_Q), N = DOCS.length, r2 = (x: number) => x.toFixed(2);
   const df = q.map((t) => DOC_TOKENS.filter((d) => d.includes(t)).length);
@@ -55,25 +55,6 @@ function bm25Flow(): Flow {
     { note: `Then, for each document, which query terms it holds and how long it is. The average is ${r2(avg)} words; longer documents are scaled down a little (b = ${B}), and repeats of a word add less and less (k1 = ${K1}).`, tables: [docs(false)] },
     { note: `Sum idf times the damped term count over the query terms: ${order.filter((o) => o.s > 0).map((o) => `${o.id} ${r2(o.s)}`).join(", ")}. ${order[0].id} holds the rare code and wins clearly.`, tone: "ok", tables: [docs(true, { "0": "ok" })] },
     { note: `The weakness: search for "refund" and every score is 0, because the documents say "refunds" and "money back". BM25 matches spellings, not meaning, so pair it with vector search.`, tone: "warn", tables: [{ head: ["doc", "BM25 for \"refund\""], rows: DOCS.map(([id], i) => [id, r2(none[i])]), tones: { ":1": "warn" } }] },
-  ] };
-}
-
-// advanced-rag: retrieval as a tool the model calls until it has enough (lanes: model, your code, search)
-export const AGENT_SEARCHES = ["Payments team suppliers", "2025 audit failures"];
-function agentic(): Flow {
-  const [s1, s2] = AGENT_SEARCHES;
-  const steps: LaneStep[] = [
-    { from: 1, to: 0, label: "question + search tool", note: "Your code sends the question and describes one tool: search(query) over the document index. The model decides whether and how to use it." },
-    { from: 0, to: 1, label: `search("${s1.split(" ")[0]} ...")`, note: `The model splits the question. First it asks for "${s1}".`, tone: "hot" },
-    { from: 1, to: 2, label: "hybrid search", note: "Your code runs the normal retrieval: keyword plus vector, fused and reranked." },
-    { from: 2, to: 0, label: "contracts: A, B", note: "Two contract chunks come back: Supplier A and Supplier B serve the Payments team. Nothing about audits yet." },
-    { from: 0, to: 1, label: `search("${s2.split(" ")[0]} ...")`, note: `The model sees a gap and searches again with a new query, "${s2}", built from what it just learned.`, tone: "hot" },
-    { from: 1, to: 2, label: "hybrid search", note: "Your code runs the same retrieval again with the new query." },
-    { from: 2, to: 0, label: "audit report: A, C", note: "The audit report says Supplier A and Supplier C failed. Joining the two results gives the answer." },
-  ];
-  const calls = steps.filter((s) => s.from === 0).length + 1;
-  return { kind: "lanes", title: "Agentic RAG: search, read, search again", lanes: ["Model", "Your code", "Search"], steps: [...steps,
-    { from: 0, to: 1, label: "answer: Supplier A", note: `It answers with both sources cited. That took ${calls} model calls and ${AGENT_SEARCHES.length} searches, against 1 and 1 for plain RAG: more cost and latency, bought for a question one search could not answer.`, tone: "ok" },
   ] };
 }
 
@@ -118,7 +99,6 @@ function infoNceSteps(): Flow {
 export const FLOWS_7: Record<string, Flow> = {
   "s7-infonce": infoNceSteps(),
   "s7-ndcg": ndcgFlow(),
-  "s7-agentic": agentic(),
   "s7-bm25": bm25Flow(),
   "s7-ingest": ingest(),
   "s7-cosine": cosineFlow(),

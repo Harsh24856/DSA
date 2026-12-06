@@ -197,13 +197,6 @@ function quant(): Flow {
 
 export const GENAI_FLOWS: Record<string, Flow> = {
   "g-backprop": backprop(),
-  "g-rnn": { title: "Why attention replaced RNNs", steps: [
-    { node: "read word 1, update hidden state", note: "An RNN reads one word at a time and keeps a fixed-size memory." },
-    { node: "read word 2, overwrite part of it", note: "Each new word gets squeezed into the same small vector." },
-    { node: "...word 50", note: "Early words have been overwritten many times over, and their gradients shrink at each step back.", tone: "warn" },
-    { node: "translation needs word 1 again", note: "The information may be gone. And words must be processed in order, so GPUs cannot run them in parallel.", tone: "bad" },
-    { node: "attention: look at any word directly", note: "Each word can reach every other word in one hop, and all of them compute at once. That is the transformer's real advantage.", tone: "ok" },
-  ] },
   "g-text": { title: "From text to the next token", steps: [
     { node: "text: \"The cat\"", note: "Models never see letters. The text must become numbers first." },
     { node: "tokenizer: [464, 3797]", note: "Pieces of words become IDs, which is why counting letters is hard for an LLM.", tone: "hot" },
@@ -268,14 +261,6 @@ export const GENAI_FLOWS: Record<string, Flow> = {
     { node: "project to text embedding size", note: "A small projection makes image tokens the same shape as text tokens." },
     { node: "insert into the prompt", note: "They sit among the text tokens, so an image costs tokens, and bigger images cost more.", tone: "warn" },
     { node: "LLM reads both together", note: "From here it is ordinary attention. It can read charts, but small text can get lost to low resolution.", tone: "ok" },
-  ] },
-  "g-diffusion": { title: "Generating an image from noise", steps: [
-    { node: "prompt becomes text embeddings", note: "A text encoder turns your prompt into vectors that guide every later step." },
-    { node: "start with pure noise", note: "Usually in a small latent space, not pixels, which is what makes this affordable.", tone: "hot" },
-    { node: "model predicts the direction to clean", note: "Diffusion predicts the noise. Flow matching predicts a velocity along a straight path from noise to image." },
-    { node: "take a small step, repeat", note: "Dozens of steps gradually remove noise. Straighter paths need fewer steps, hence flow matching.", tone: "warn" },
-    { node: "guidance: favour the prompt", note: "Compare predictions with and without the prompt, then push further that way." },
-    { node: "decode latents to pixels", note: "A VAE decoder turns the final latent into the image.", tone: "ok" },
   ] },
   "g-evalloop": { title: "The eval loop", steps: [
     { node: "versioned dataset", note: "Real inputs with expected outputs, including past failures. This is your product's spec." },

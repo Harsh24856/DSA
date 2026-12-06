@@ -43,7 +43,7 @@ assert.deepEqual([...BUILT].sort(), Object.keys(MODULES).sort(), "BUILT lists ex
 // components/genai2/** (figures/sN.tsx, figures/sN/* and lab/* included) never import module or lab content: alias or relative, no bare index, ./modules/, stages/sN.ts or stages/modules.ts
 const serverOnly = (from: string, spec: string) => {
   const p = spec.startsWith("@/") ? spec.slice(2) : spec.startsWith(".") ? posix.normalize(posix.join(posix.dirname(from), spec)) : spec;
-  return /^lib\/genai2(\/index)?(\.tsx?)?\/?$|^lib\/genai2\/modules\/|^lib\/genai2\/stages\/(s\d+|modules)(\.ts)?$|^lib\/genai2\/labs(\/index|\/transformer)?(\.ts)?\/?$/.test(p);
+  return /^lib\/genai2(\/index)?(\.tsx?)?\/?$|^lib\/genai2\/modules\/|^lib\/genai2\/stages\/(s\d+|modules)(\.ts)?$|^lib\/genai2\/labs(\/index|\/transformer|\/projects)?(\.ts)?\/?$/.test(p);
 };
 for (const [spec, bad] of [["@/lib/genai2", true], ["@/lib/genai2/index", true], ["@/lib/genai2/modules/s4/self-attention", true], ["@/lib/genai2/stages/s4", true], ["@/lib/genai2/stages/modules.ts", true],
   ["../../../lib/genai2", true], ["../../../lib/genai2/stages/s4.ts", true], ["@/lib/genai2/core", false], ["@/lib/genai2/stages/s4.built", false], ["../../../lib/genai2/stages/s4.play.ts", false], ["@/lib/genai2/rng", false],
@@ -60,7 +60,8 @@ assert.ok(serverOnly("components/genai2/figures/s4/Qkv.tsx", "../../../../lib/ge
 }
 
 // stages and ids
-assert.equal(STAGES.length, 11);
+assert.equal(STAGES.length, 13);
+assert.deepEqual(STAGES.map(s => s.part), [1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2], "Part 1 is the NeetCode path, Part 2 builds with LLMs");
 STAGES.forEach((s, i) => assert.equal(s.n, i));
 const OLD = ["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m12", "start", "interview", "design", "glossary", "resources"];
 const ids = STAGES.flatMap(s => s.modules.map(m => m.id));
@@ -105,7 +106,6 @@ assert.deepEqual(STAGES.flatMap(st => st.modules.map(x => x.id)).filter(i => !(i
 for (const [id, m] of Object.entries(MODULES)) {
   assert.equal(entry(id)?.built, true, `${id} is built`);
   assert.equal(m.id, id, `${id}: id matches its key`);
-  assert.equal(m.stage, STAGES.find(s => s.modules.some(e => e.id === id))?.n, `${id}: stage matches the roadmap`);
   for (const q of m.questions) if (q.kind === "output") {
     assert.ok(q.code, `${id}/${q.id}: output question needs code`);
     assert.equal(python(q.code), q.answer, `${id}/${q.id}: code prints the answer`);

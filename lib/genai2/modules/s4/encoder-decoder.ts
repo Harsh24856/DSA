@@ -26,7 +26,7 @@ export const ENCODER_DECODER: GModule = {
   id: "encoder-decoder",
   stage: 4,
   title: "Encoder, decoder, encoder-decoder",
-  hook: "The same block, wired three ways. Whether a token may look ahead, and whether a second sequence is read through cross-attention, decides what the model is good at. Builds on [[transformer-block]], the masks from [[multi-head-masks]] and the cross-attention idea from [[attention-fix]].",
+  hook: "The same block, wired three ways. Whether a token may look ahead, and whether a second sequence is read through cross-attention, decides what the model is good at. Builds on [[transformer-block]], the masks from [[multi-head-masks]] and [[self-attention]].",
   blocks: [
     { kind: "figure", id: "s4-attn-kinds", caption: "The three attention patterns. An encoder lets every token see every other. A decoder lets a token see only itself and the past. Cross-attention lets each target token read the whole source." },
     { kind: "text", md: "**Encoder-only** models read a whole text with no mask and output a vector per token: good for classifying, tagging and search embeddings.\n\n**Decoder-only** models use the causal mask and predict the next token: they generate, and they power chat assistants.\n\n**Encoder-decoder** models encode a source once, then a decoder writes the output while reading the source through cross-attention: translation, speech to text, summaries." },

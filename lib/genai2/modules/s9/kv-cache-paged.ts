@@ -31,6 +31,7 @@ const refPool = (() => { const pl = new BlockPool(4, [3, 1, 2, 0]), b = pl.take(
 export const KV_CACHE_PAGED: GModule = {
   id: "kv-cache-paged",
   stage: 9,
+  lab: "serving",
   title: "KV cache and paged attention",
   hook: "The KV cache saves recomputing the past, but it fills GPU memory fast. How you store it decides how many users one GPU can serve.",
   blocks: [

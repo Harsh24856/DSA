@@ -9,8 +9,8 @@ export const softmax = (s: number[]) => { const m = Math.max(...s), e = s.map((x
 /* ---------- BPE ---------- */
 // A tiny word-count corpus; "_" marks the end of a word, so "low_" (a whole word) differs from "low" inside "lower".
 export const CORPUS: [string, number][] = [["low", 5], ["lower", 2], ["lowest", 3], ["slow", 2], ["new", 4], ["newer", 2], ["newest", 4]];
-export type BpeWord = { w: string; n: number; toks: string[] };
-export type BpeFrame = { words: BpeWord[]; merge?: { a: string; b: string; count: number } };
+type BpeWord = { w: string; n: number; toks: string[] };
+type BpeFrame = { words: BpeWord[]; merge?: { a: string; b: string; count: number } };
 
 /** Classic BPE training: count adjacent pairs weighted by word count, merge the most frequent (ties: first seen), repeat. */
 export function bpeTrain(corpus: [string, number][], merges: number): BpeFrame[] {
@@ -28,7 +28,7 @@ export function bpeTrain(corpus: [string, number][], merges: number): BpeFrame[]
   }
   return frames;
 }
-export const mergePair = (toks: string[], a: string, b: string) => {
+const mergePair = (toks: string[], a: string, b: string) => {
   const out: string[] = [];
   for (let i = 0; i < toks.length; i++) if (i + 1 < toks.length && toks[i] === a && toks[i + 1] === b) { out.push(a + b); i++; } else out.push(toks[i]);
   return out;

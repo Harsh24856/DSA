@@ -1,5 +1,5 @@
 /** The interactive labs in components/labs, placed in a module by a `lab` block. */
-export type LabKind = "activation" | "descent" | "noise" | "attention" | "sampling" | "bpe" | "cost" | "chunk" | "vector" | "agent" | "lora" | "memory"
+export type LabKind = "activation" | "descent" | "attention" | "sampling" | "bpe" | "cost" | "chunk" | "vector" | "agent" | "lora" | "memory"
   | "significance" | "voting" | "paging" | "speculative";
 
 export type Level = "easy" | "medium" | "hard";
@@ -34,4 +34,4 @@ export type GModule = {
 };
 
 export type RoadEntry = { id: string; title: string; old?: string; needs: string[]; built: boolean };
-export type Stage = { n: number; title: string; blurb: string; builds: number[]; modules: RoadEntry[] };
+export type Stage = { n: number; title: string; blurb: string; part?: 1 | 2; builds: number[]; modules: RoadEntry[] };

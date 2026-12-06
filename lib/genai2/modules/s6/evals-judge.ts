@@ -48,6 +48,7 @@ const [FULL, SMOKE, JTOK] = [500, 30, 1200], fullTok = FULL * JTOK, smokeTok = S
 export const EVALS_JUDGE: GModule = {
   id: "evals-judge",
   stage: 6,
+  lab: "evals",
   title: "Evals and LLM as judge",
   hook: "You changed the prompt and the answers look better. Are they? An eval set tells you, if it is real, big enough and graded by something you have checked. An LLM judge scales the grading, but it must earn your trust first.",
   blocks: [
