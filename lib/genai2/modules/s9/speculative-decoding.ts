@@ -1,6 +1,6 @@
 // Stage 9: speculative decoding, several tokens per expensive step with the same output. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
-import { bestK, intensity, kvPerToken, n0, ridge, weightsGB, specCost, specSpeedup, specTokens } from "../../stages/s9.calc.ts";
+import { bestK, intensity, ridge, specCost, specSpeedup, specTokens } from "../../stages/s9.calc.ts";
 import { SPEC_ROUNDS } from "../../stages/s9.flows.ts";
 
 const f2 = (x: number) => x.toFixed(2);
@@ -24,7 +24,7 @@ const outDist = PT.map((_, i) => QD[i] * Math.min(1, PT[i] / QD[i]) + (1 - AL) *
 const keepP = PT.map((x, i) => Math.min(1, x / QD[i]));
 const [DRAFT_B, TARGET_B] = [1, 8], CD = DRAFT_B / TARGET_B, sE = specTokens(A, K), sSp = specSpeedup(A, K, CD), sFlops = (K + 1 + K * CD) / sE;
 const minBatch = Math.ceil(ridge() / ((K + 1) * intensity(1)));
-const sLow = specSpeedup(AL2, K, CD), draftTok = (weightsGB(DRAFT_B, 2) * 1e9) / kvPerToken();
+const sLow = specSpeedup(AL2, K, CD), sHigh = specSpeedup(AL, K, CD), wasted = K - (sE - 1);
 const MEANTOK = 3.0; const aBack = (() => { let lo = 0.01, hi = 0.99; for (let i = 0; i < 60; i++) { const m = (lo + hi) / 2; if (specTokens(m, K) < MEANTOK) lo = m; else hi = m; } return lo; })();
 const f3 = (x: number) => x.toFixed(3);
 
@@ -79,15 +79,15 @@ assert abs(tokens - formula) < 0.02
     { kind: "points", title: "How it works", items: [
       `**Keep a guess with chance min(1, p ÷ q).** Here p is the large model's probability of the guessed token and q is the draft's (the rule from the speculative decoding paper). Take p = [${PT}], q = [${QD}]. The keep chances are [${keepP.map((x) => +x.toFixed(2))}], so a guess is kept with chance ${AL.toFixed(1)} overall, the sum of min(p, q).`,
       `**A rejection resamples from what the draft under-covered.** The replacement comes from max(0, p - q), scaled to sum to 1: here [${resid}]. Add the kept guesses and the replacements and token probabilities come to [${outDist.map((x) => +x.toFixed(2))}], exactly p. That is why the output matches the large model.`,
-      `**Checking k + 1 positions multiplies the maths, not the bytes.** The weights are read once, but each user's step now does ${K + 1} times the FLOPs. At batch 1 that is ${K + 1} FLOPs per byte, far below the bend of ${Math.round(ridge())} from [[time-memory]]. It is free until batch ${minBatch}, where ${K + 1} × ${minBatch} reaches the bend.`,
+      `**Speculation stops being free at batch ${minBatch}.** Checking ${K + 1} positions does ${K + 1} times the FLOPs per user. At batch 1 that is ${K + 1} FLOPs per byte, far under the bend of ${Math.round(ridge())} from [[time-memory]]. At batch ${minBatch}, ${K + 1} × ${minBatch} reaches the bend, and the extra positions start to cost real time.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**A draft that disagrees with the large model wastes passes.** Take a draft q = [${QBAD}] against the same p. The keep chance falls from ${AL.toFixed(1)} to ${AL2.toFixed(1)}. With a ${DRAFT_B}B draft for the ${TARGET_B}B model (cost ${CD} per step) and ${K} guesses, the speedup falls from ${f2(sSp)} to ${f2(sLow)}. Test the draft on your own traffic.`,
-      `**The draft takes memory from the cache.** A ${DRAFT_B}B draft in 16-bit holds ${weightsGB(DRAFT_B, 2)} GB of weights, which could instead hold the cache of ${n0(draftTok)} tokens of the example model. Its own cache also needs room. On a GPU already short of cache, that cost can outweigh the speedup.`,
+      `**A draft that disagrees with the large model wastes passes.** Take a draft q = [${QBAD}] against the same p. The keep chance falls from ${AL.toFixed(1)} to ${AL2.toFixed(1)}. With a ${DRAFT_B}B draft for the ${TARGET_B}B model (cost ${CD} per step) and ${K} guesses, the speedup falls from ${f2(sHigh)} to ${f2(sLow)}. Test the draft on your own traffic.`,
+      `**Every miss throws away draft work.** At ${A} acceptance and ${K} guesses, a pass keeps ${f2(sE - 1)} guesses on average, so ${f2(wasted)} of the ${K} draft steps are wasted. That waste is paid every pass, and it grows with a longer draft or a weaker one. It is why the draft must be much cheaper than the large model.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**How do you tune it from production logs?** Log tokens produced per large pass and invert the formula for acceptance. With ${K} guesses and a mean of ${MEANTOK.toFixed(1)} tokens a pass, the chance a guess is kept is about ${f3(aBack)}; at a draft cost of ${CD} that is a speedup of ${f2(specSpeedup(aBack, K, CD))}. Compare with the benchmark.`,
-      `**Does it save compute?** No, it spends more to cut latency. For ${A} acceptance, ${K} guesses and draft cost ${CD}, each output token needs ${f2(sFlops)} times the FLOPs of plain decoding, while finishing about ${f2(sSp)} times sooner. It suits latency targets, not tight GPU budgets.`,
+      `**How do you tune it from production logs?** Log tokens per large pass and invert the formula. With ${K} guesses and a mean of ${MEANTOK.toFixed(1)} tokens a pass, the chance a guess is kept is about ${f3(aBack)}; at a draft cost of ${CD} that is a speedup of ${f2(specSpeedup(aBack, K, CD))}. Compare with offline acceptance; a gap means your traffic differs.`,
+      `**Quote the compute bill: ${f2(sFlops)} times the FLOPs per output token.** That is for ${A} acceptance, ${K} guesses and draft cost ${CD}, while finishing about ${f2(sSp)} times sooner. The spare FLOPs are free only while the GPU is memory bound, so check it against your load before promising a lower bill.`,
     ] },
   ],
   keyPoints: [

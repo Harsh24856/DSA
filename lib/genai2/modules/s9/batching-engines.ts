@@ -22,8 +22,9 @@ const BCTX = 2048, roomB = GPU.mem * 0.9 - weightsGB(MODEL.params, 2), kvCeil = 
 const capB = Math.floor(roomB / kvGB(BCTX, 1)), atCap = decodeStep(capB, BCTX);
 const [BUD, RUN, BPROMPT] = [2048, 64, 8000], chunkAvail = BUD - RUN, chunkSteps = Math.ceil(BPROMPT / chunkAvail);
 const [ADM_P, ADM_G] = [1500, 256], admBlocks = Math.ceil(ADM_P / 16), admHead = Math.ceil(ADM_G / 16);
+const poolB = Math.floor((roomB * 1e9) / (16 * kvPerToken())), admNo = Math.floor(poolB / admBlocks), admWith = Math.floor(poolB / (admBlocks + admHead));
 const chunkStep = (c: number) => Math.max(decodeStep(RUN, BCTX).memS, (2 * MODEL.params * 1e9 * (c + RUN)) / (GPU.tflops * 1e12)) * 1000;
-const [CS_A, CS_B] = [512, 2048], stepsA = Math.ceil(BPROMPT / CS_A), stepsB = Math.ceil(BPROMPT / CS_B);
+const [CS_A, CS_B] = [512, chunkAvail], stepsA = Math.ceil(BPROMPT / CS_A), stepsB = Math.ceil(BPROMPT / CS_B);
 const qwait = (rho: number) => rho / (1 - rho);
 const TARGET_S = 0.02; let capTpot = 1; while (decodeStep(capTpot + 1, BCTX).stepS <= TARGET_S) capTpot++;
 const [GN, GOK, GOUT] = [100, 80, 250], rawTok = GN * GOUT, goodTok = GOK * GOUT;
@@ -100,14 +101,14 @@ assert continuous(lens, slots)[1] < static(lens, slots)[1]
     { kind: "points", title: "How it works", items: [
       `**Total throughput has two ceilings, and memory comes first.** At ${n0(BCTX)} token contexts every user adds a cache read, so even a huge batch tops out near ${n0(kvCeil)} tokens a second, far under the maths limit of ${n0(flopCeil)}. In practice cache space stops the batch first: ${capB} users here, giving ${n0(atCap.total)} tokens a second.`,
       `**Each step has a token budget.** Every running request spends one token of it on decode; what is left goes to prompt chunks. With a budget of ${n0(BUD)} tokens and ${RUN} requests running, ${n0(chunkAvail)} remain, so a prompt of ${n0(BPROMPT)} tokens is prefilled in ${chunkSteps} steps while the ${RUN} streams keep moving.`,
-      `**Admission asks for blocks.** A waiting request enters only if free KV blocks cover its prompt, plus some room to grow so it is not paused at once. A ${n0(ADM_P)} token prompt needs ${admBlocks} blocks of 16; room for ${ADM_G} more tokens is ${admHead} blocks, so ${admBlocks + admHead} in all.`,
+      `**Admission headroom is a dial.** Admit a request only if blocks remain for it to grow. For ${n0(ADM_P)} token prompts and ${n0(poolB)} blocks, no headroom admits ${admNo} requests; reserving ${ADM_G} tokens of growth each admits ${admWith}. Fewer requests run, but fewer get paused when the pool fills.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**Chunk size trades one user's wait for everyone's speed.** A prompt of ${n0(BPROMPT)} tokens takes ${stepsA} steps with ${CS_A} token chunks and ${stepsB} with ${CS_B}. But each step then takes about ${r1(chunkStep(CS_A))} ms against ${r1(chunkStep(CS_B))} ms, and that is the gap every running user sees between tokens.`,
+      `**Chunk size trades one user's wait for everyone's speed.** A prompt of ${n0(BPROMPT)} tokens takes ${stepsA} steps with ${CS_A} token chunks and ${stepsB} with ${n0(CS_B)}. But each step then takes about ${r1(chunkStep(CS_A))} ms against ${r1(chunkStep(CS_B))} ms, and that is the gap every running user sees between tokens.`,
       `**Latency explodes near full load.** In a rough one-queue model, the average wait is ρ ÷ (1 - ρ) service times. At 50% busy that is ${qwait(0.5)}, at 90% it is ${qwait(0.9).toFixed(0)} and at 95% it is ${qwait(0.95).toFixed(0)} service times. Running GPUs flat out to save money buys long queues. Keep headroom, or add replicas before the knee.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**How do you choose the maximum batch size?** Set a target for time per output token, then find the largest batch that meets it under real contexts. For ${TARGET_S * 1000} ms at ${n0(BCTX)} tokens the example allows ${capTpot} requests, well below the memory limit of ${capB}, so the latency target is the cap.`,
+      `**The latency target caps the batch before memory does.** Set a target for time per output token, then find the largest batch that meets it at real contexts. For ${TARGET_S * 1000} ms at ${n0(BCTX)} tokens the example allows ${capTpot} requests, below the memory limit of ${capB}.`,
       `**Which throughput number do you quote?** Goodput: tokens from requests that met the latency target. If ${GOK} of ${GN} requests of ${GOUT} tokens met it, raw throughput counts ${n0(rawTok)} tokens but goodput only ${n0(goodTok)}. A change that adds raw tokens and misses targets has not helped.`,
     ] },
   ],

@@ -19,7 +19,8 @@ const OUT = [100, 120, 110, 900, 130, 105, 115, 125, 98, 1500], o95 = percentile
 // points: merging percentiles, trace sampling, judge sample size, judge change, sticky canary, error budget
 const [LA_, LB_] = [LAT_MS.slice(0, 10), LAT_MS.slice(10)], pA = percentile(LA_, 95), pB = percentile(LB_, 95), pAll = percentile(LAT_MS, 95), pAvg = (pA + pB) / 2;
 const [ERR, SLOWS, KEEP, TRACE_KB] = [0.02, 0.05, 0.05, 20], keptShare = ERR + SLOWS + (1 - ERR - SLOWS) * KEEP, keptGB = (REQS * keptShare * TRACE_KB) / 1e6, allGB = (REQS * TRACE_KB) / 1e6;
-const [JN, JP] = [400, 0.1], jMargin = 1.96 * Math.sqrt((JP * (1 - JP)) / JN);
+const [JN, JP] = [400, 0.1], jMargin = 1.96 * Math.sqrt((JP * (1 - JP)) / JN), gapMargin = jMargin * Math.SQRT2;
+const [JFLAG, JESC] = [Math.round(JN * JP), 30], jPrec = JESC / JFLAG;
 const [SLO, DAYS] = [0.999, 30], budgetMin = DAYS * 24 * 60 * (1 - SLO);
 
 export const OBSERVABILITY_ROLLOUTS: GModule = {
@@ -81,7 +82,7 @@ assert percentile(lat, 95) > 3 * percentile(lat, 50)
     { kind: "points", title: "How it works", items: [
       `**Percentiles cannot be averaged.** Say one server's ten requests have a p95 of ${n0(pA)} ms and another's ten have ${n0(pB)} ms. Their average is ${n0(pAvg)} ms, but the p95 of all ${LAT_MS.length} is ${n0(pAll)} ms. Ship histograms or raw durations to one place and compute percentiles there.`,
       `**Keep every bad trace and a sample of the rest.** Say ${ERR * 100}% of requests error and ${SLOWS * 100}% are slow. Keep all of those plus ${KEEP * 100}% of the others, and you store ${(keptShare * 100).toFixed(1)}% of traces. At ${TRACE_KB} KB each (an example size), ${n0(REQS)} requests a day is ${keptGB.toFixed(1)} GB, not ${allGB.toFixed(0)} GB.`,
-      `**A judged sample has a margin of error.** With ${JN} judged requests and a true flag rate of ${JP * 100}%, the 95% margin is 1.96 × √(p(1 - p) ÷ n) = ${(jMargin * 100).toFixed(1)} points. A week-on-week move smaller than that may be noise. Quadruple the sample to halve the margin.`,
+      `**A judged sample is clustered, so its margin is wider.** The simple margin from [[evals-judge]] is ${(jMargin * 100).toFixed(1)} points for ${JN} requests at ${JP * 100}%. But one user's requests resemble each other, so sample across users and days. Comparing two weeks adds both margins: about ${(gapMargin * 100).toFixed(1)} points before clustering.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**A judge that changes looks like a quality change.** If you update the judge model or its rubric, scores move with no change in your app. Version the judge like the prompt, rescore a fixed set when you change it, and keep the old scores beside the new ones for a while. [[evals-judge]] covers judges.`,
@@ -89,7 +90,7 @@ assert percentile(lat, 95) > 3 * percentile(lat, 50)
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How do you decide when to roll back?** Set a service level objective first, then alert on how fast you burn its error budget. At ${SLO * 100}% over ${DAYS} days the budget is ${budgetMin.toFixed(1)} minutes of failure. A canary burning it many times too fast gets rolled back; one inside budget can widen.`,
-      `**Online metrics disagree with your offline evals. Which do you trust?** Neither alone. Online traffic shows what users really send, so find the slice that fails, add those cases to the offline set, and rerun. If offline stays green, your set misses that kind of request.`,
+      `**Check the judge against what users do.** Say the judge flags ${JFLAG} of ${JN} requests and ${JESC} of those were also escalated by users: ${Math.round(jPrec * 100)}% agreement. Track that agreement weekly. If it drops with no app change, suspect the judge, not the app.`,
     ] },
   ],
   keyPoints: [

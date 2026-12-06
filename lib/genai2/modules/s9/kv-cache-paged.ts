@@ -11,7 +11,7 @@ const perTok = kvPerToken(), room = GPU.mem * 0.9 - weightsGB(MODEL.params, 2), 
 const perUser = kvGB(CTX, 1), fitUsers = Math.floor(room / perUser);
 const MAXR = 8192, avgLen = 1000, fitReserve = Math.floor(room / kvGB(MAXR, 1)), fitPaged = Math.floor(room / kvGB(Math.ceil(avgLen / 16) * 16, 1));
 // numeric: prefix sharing saves
-const [SYS, NREQ] = [3000, 20], sharedSave = (NREQ - 1) * SYS;
+const [SYS, NREQ] = [3008, 20], sharedSave = (NREQ - 1) * SYS;
 // output: block count
 const OUT_LENS = [5, 16, 17, 40], OUT_B = 16, outBlocks = OUT_LENS.reduce((a, l) => a + blocksFor(l, OUT_B), 0);
 // worst case waste per request
@@ -23,8 +23,11 @@ const poolBlocks = Math.floor((room * 1e9) / BLK_B), poolTokens = poolBlocks * b
 const fullShared = Math.floor(SYS / block), sharedTok = fullShared * block, sharedMem = ((NREQ - 1) * fullShared * BLK_B) / 1e9;
 const [DIST] = [20], needBlocks = DIST * blocksFor(SYS, block);
 const rec = prefillS(CTX) * 1000;
-const missMs = prefillS(SYS) * 1000, hitMs = prefillS(SYS - sharedTok) * 1000;
+const NEWT = 40;
+const missMs = prefillS(SYS) * 1000, hitMs = prefillS(NEWT) * 1000;
 const f1 = (x: number) => x.toFixed(1);
+const ODD = 3000, oddFull = Math.floor(ODD / block), fitPrompts = Math.floor(poolBlocks / blocksFor(SYS, block));
+const refPool = (() => { const pl = new BlockPool(4, [3, 1, 2, 0]), b = pl.take(); for (let i = 1; i < NREQ; i++) pl.share(b); const peak = pl.ref.get(b); for (let i = 1; i < NREQ; i++) pl.drop(b); const left = pl.ref.get(b); pl.drop(b); return { peak, left, freed: pl.free.includes(b) }; })();
 
 export const KV_CACHE_PAGED: GModule = {
   id: "kv-cache-paged",
@@ -80,17 +83,17 @@ assert paged - used < block * len(lens)              # under one block of waste 
 `,
     },
     { kind: "points", title: "How it works", items: [
-      `**A block table is a list of physical block ids.** A request's logical block i lives in physical block table[i], anywhere in memory. The ${PL} token request needs ${pBlocks} blocks, for example ${TBL.join(", ")}. The attention kernel looks up each id, then reads that block's ${block} keys and values.`,
-      `**A block has a fixed byte size, so memory is a pool of them.** For the example model one block of ${block} tokens is ${BLK_B / 2 ** 20} MiB (${block} × ${n0(perTok / 1024)} KiB). With ${r1(room)} GB left after weights, the pool holds ${n0(poolBlocks)} blocks. A new block is taken only when a request's last block fills.`,
-      `**Only whole blocks can be shared.** A partly filled block is still being written, so it stays private. A ${n0(SYS)} token prompt gives ${fullShared} full blocks (${n0(sharedTok)} tokens); the last ${SYS - sharedTok} tokens are prefilled again. Across ${NREQ} requests the shared blocks save about ${r1(sharedMem)} GB.`,
+      `**Each block carries a reference count.** A block is freed when its count reaches zero. ${NREQ} requests on one shared prompt put count ${refPool.peak} on its blocks. After ${NREQ - 1} finish the count is ${refPool.left} and the block stays; after the last one it is ${refPool.freed ? "free" : "held"}. Copy on write, from the question below, gives a writer its own block.`,
+      `**A block has a fixed byte size, so memory is a pool of them.** For the example model one block of ${block} tokens is ${BLK_B / 2 ** 20} MiB (${block} × ${n0(perTok / 1024)} KiB). With ${r1(room)} GB left after weights, the pool holds ${n0(poolBlocks)} blocks. Smaller blocks waste less but need more table entries per request.`,
+      `**Between requests, only full blocks are matched.** A full block has final contents, so only full blocks are cached and reused. A ${n0(SYS)} token prompt is ${fullShared} full blocks, so all of it is reused. A ${n0(ODD)} token prompt has ${oddFull} full blocks (${n0(oddFull * block)} tokens) and re-prefills ${ODD - oddFull * block}. Forked samples may share a partial block until one writes.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**Cached prefixes compete for the same pool.** Blocks no running request holds can stay cached, but a new request may need them back; a common policy evicts the least recently used. ${DIST} different ${n0(SYS)} token prompts need ${n0(needBlocks)} blocks, ${Math.round((needBlocks / poolBlocks) * 100)}% of the pool. About ${Math.round(poolBlocks / blocksFor(SYS, block))} such prompts would fill all of it, leaving nothing for running requests.`,
+      `**Eviction can thrash.** Idle cached blocks are evicted when the pool is needed; a common policy drops the least recently used. That protects running requests but loses hits. If prompts cycle through more prefixes than fit (at most ${fitPrompts} of ${n0(SYS)} tokens), each is evicted just before it returns, and hits fall toward zero.`,
       `**When blocks run out, something must pause.** Requests keep growing, so the pool can empty mid-flight. The scheduler can drop a request's blocks and recompute them later, or copy them to CPU memory. Recomputing ${n0(CTX)} tokens costs about ${Math.round(rec)} ms of prefill here, paid by that user.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**How many concurrent users can this GPU hold?** Say the pool is a token budget shared by everyone, not a user count. Here ${r1(room)} GB at ${n0(perTok / 1024)} KiB a token is ${n0(poolTokens)} tokens in flight. Divide by the average live context, not the maximum.`,
-      `**What does a cache hit save in time to first token?** Only the shared part of prefill. Prefilling ${n0(SYS)} tokens takes about ${f1(missMs)} ms; with ${fullShared} blocks cached only ${SYS - sharedTok} tokens remain, and the pass falls to the ${f1(hitMs)} ms floor of one weight read.`,
+      `**How many concurrent users can this GPU hold? Quote tokens.** Here ${r1(room)} GB at ${n0(perTok / 1024)} KiB a token is ${n0(poolTokens)} tokens in flight. Users follow from the live lengths of your traffic. Say that, then ask for the length distribution before giving a number.`,
+      `**A hit cannot take prefill below one weight read.** Prefilling ${n0(SYS)} tokens takes about ${f1(missMs)} ms. With all ${fullShared} blocks cached, only the ${NEWT} new tokens remain, and the pass falls to the ${f1(hitMs)} ms it takes to read the weights once. Quote the floor, not zero.`,
     ] },
   ],
   keyPoints: [

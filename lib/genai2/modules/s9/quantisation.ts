@@ -77,13 +77,13 @@ assert np.allclose(quantise(w, 8, 1024), w, atol=0.5 / 127)
 `,
     },
     { kind: "points", title: "How it works", items: [
-      `**Weights stay packed in memory and are unpacked inside the kernel.** Two 4-bit values share a byte; each group's scale sits beside them. The kernel multiplies by the scale as it loads, so the 16-bit copy never exists. An ${MODEL.params}B model takes ${nf(packedGB, 3)} GB: ${bitsGB} GB of 4-bit values plus ${nf(scalesGB, 3)} GB of scales.`,
-      `**Rounding to nearest bounds the error by half a step.** The error is at most s ÷ 2, with s = max|x| ÷ ${qmax(4)} at 4 bits, ÷ ${qmax(8)} at 8 bits. For a group whose largest weight is ${TOPV}: step ${nf(step4, 4)} at 4 bits, ${nf(step8, 4)} at 8 bits, ${nf(stepRatio, 1)} times coarser, since levels fall from ${2 * qmax(8) + 1} to ${2 * qmax(4) + 1}.`,
+      `**Weights stay packed in memory and are unpacked inside the kernel.** Two 4-bit values share a byte, with each group's scale beside them. A fused kernel multiplies by the scale as it loads, so a 16-bit copy need not exist. An ${MODEL.params}B model takes ${nf(packedGB, 3)} GB: ${bitsGB} of values, ${nf(scalesGB, 3)} of scales.`,
+      `**Rounding to nearest bounds the error by half a step.** It is at most s ÷ 2, with s = max|x| ÷ ${qmax(4)} at 4 bits, ÷ ${qmax(8)} at 8 bits. For a group whose largest weight is ${TOPV}: step ${nf(step4, 4)} at 4 bits, ${nf(step8, 4)} at 8 bits, ${nf(stepRatio, 1)} times coarser, since the top level falls from ${qmax(8)} to ${qmax(4)}.`,
       `**A zero point stops wasted levels.** Symmetric ranges centre on zero. If values run from ${RLO} to ${RHI}, such as activations after a ReLU, symmetric int8 uses only ${symLevels} of ${asymLevels} levels. An asymmetric scheme stores a scale and a zero point, and the step falls from ${nf(symStep, 4)} to ${nf(asymStep, 4)}.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
       `**Fewer bytes give less than the byte ratio.** Weights shrink ${nf(byteRatio, 2)} times from 16-bit to 4-bit with scales, not 4. And the cache stays 16-bit here: for the example model at ${n0(2048)} tokens the step is ${nf(sp(1), 2)} times faster at batch 1 but only ${nf(sp(32), 2)} times at batch 32, where cache reads dominate.`,
-      `**Calibration data can mismatch your traffic.** Methods that pick scales from samples tune them to those samples. Weights calibrated on English web text may lose more on code, other languages or long numbers. Build the calibration set from your own traffic, and compare per task, not on one average.`,
+      `**Calibration data can mismatch your traffic.** Methods that pick scales from samples tune them to those samples. Weights calibrated on English web text may lose more on code, other languages or long numbers. Build the calibration set from your own traffic.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**Quantise the weights or the KV cache first?** Whichever is bigger at your load. The ${nf(packedGB, 2)} GB 4-bit weights equal the cache of ${n0(kvBreakTok)} tokens, about ${nf(kvBreakUsers, 1)} users at ${n0(4096)} tokens. More users than that and the cache dominates, so quantise it next.`,
