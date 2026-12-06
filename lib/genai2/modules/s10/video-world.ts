@@ -71,7 +71,7 @@ assert gaps[-1] > gaps[9]                  # error compounds with rollout length
       `**Interactive play leaves little time per step.** At ${fps} frames a second, a latent frame covering ${VID.time} frames must appear every ${budgetMs.toFixed(0)} ms. With ${STEPS_RT} denoising passes, each gets about ${(budgetMs / STEPS_RT).toFixed(0)} ms, and the decoder shares that time. Fitting means few steps and a small context.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**What is the cheapest lever on video cost?** Cut tokens, since attention follows their square. Halving both sides gives ${n0(HR.tokens)} tokens (45 latent rows halve to 22, rounded down) instead of ${n0(V.tokens)}, ${(V.tokens / HR.tokens).toFixed(1)} times fewer and about ${n0((V.tokens / HR.tokens) ** 2)} times fewer attention pairs. Halving the frame rate gives ${n0(HF.tokens)} tokens, a quarter of the pairs. Check quality at each cut.`,
+      `**What is the cheapest lever on video cost?** Cut tokens, since attention follows their square. Halving both sides gives ${n0(HR.tokens)} tokens instead of ${n0(V.tokens)}, ${(V.tokens / HR.tokens).toFixed(1)} times fewer and about ${n0((V.tokens / HR.tokens) ** 2)} times fewer attention pairs. Halving the frame rate gives ${n0(HF.tokens)} tokens, a quarter of the pairs. Check quality at each cut.`,
       `**How far ahead can an agent plan inside it?** Convert steps to seconds. With ${Q} per step, the chance of a clean rollout falls below half after ${n0(HALFLIFE)} steps (the chain arithmetic of [[agent-loop-react]]). Each step is one latent frame, ${VID.time} ÷ ${fps} s, so that is about ${((HALFLIFE * VID.time) / fps).toFixed(1)} s of video.`,
     ] },
   ],
