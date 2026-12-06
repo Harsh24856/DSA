@@ -1,13 +1,13 @@
 // Stage 8 (Agents) slider walk-throughs, placed in modules by a `play` block. Every number is computed here or in s8.calc.ts.
 import type { Flow } from "../../other/flows.ts";
 import { PlayError, type PlayFlow } from "../../other/flows-play-types.ts";
-import { atLeastOnce, callInput, chainOk, fanTime, glue, loopInput, MEM_QUERY, MEMORIES, rankMemories, shotInput, pct, stepWithRetries } from "./s8.calc.ts";
+import { atLeastOnce, callInput, chainOk, glue, loopInput, MEM_QUERY, MEMORIES, rankMemories, pct, stepWithRetries } from "./s8.calc.ts";
 
-export const kfmt = (x: number) => (x >= 1e6 ? `${(x / 1e6).toFixed(1)}M` : x >= 1e4 ? `${Math.round(x / 1e3)}k` : x >= 1e3 ? `${(x / 1e3).toFixed(1)}k` : String(Math.round(x)));
+const kfmt = (x: number) => (x >= 1e6 ? `${(x / 1e6).toFixed(1)}M` : x >= 1e4 ? `${Math.round(x / 1e3)}k` : x >= 1e3 ? `${(x / 1e3).toFixed(1)}k` : String(Math.round(x)));
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 
 // tool-calling: tool schemas ride along on every call
-export const PICKED = 5;
+const PICKED = 5;
 function toolBudget(v: Record<string, number>): Flow {
   const { tools, per, calls } = v, all = tools * per, few = Math.min(tools, PICKED) * per;
   const bars = (a: number, b: number) => [{ label: "all tools", value: a, tone: "warn" as const }, { label: `${Math.min(tools, PICKED)} picked`, value: b, tone: "ok" as const }];
@@ -78,34 +78,6 @@ function memDecay(v: Record<string, number>): Flow {
   ] };
 }
 
-// computer-use: screenshots dominate the input; keep only the last few
-export const CU_PROMPT = 2000;
-function cuCost(v: Record<string, number>): Flow {
-  const { steps, per, keep } = v, all = shotInput(steps, per, steps, CU_PROMPT), few = shotInput(steps, per, keep, CU_PROMPT);
-  const bars = (a: number, b: number) => [{ label: "keep all", value: a, tone: "warn" as const }, { label: `keep last ${Math.min(keep, steps)}`, value: b, tone: "ok" as const }];
-  const lastAll = CU_PROMPT + steps * per;
-  return { kind: "bars", title: `${steps} actions, ${per} tokens a screenshot`, format: kfmt, steps: [
-    { note: `Every action needs a fresh screenshot. Keeping them all, the last call reads ${n0(CU_PROMPT)} + ${steps} × ${n0(per)} = ${n0(lastAll)} tokens.`, tone: "warn", bars: bars(lastAll, CU_PROMPT + Math.min(keep, steps) * per) },
-    { note: `Over the whole run that is ${n0(all)} input tokens: the screenshots pile up call after call.`, tone: "hot", bars: bars(all, all) },
-    { note: keep >= steps ? `Keeping the last ${keep} is the same as keeping all ${steps}. Lower it: the model mostly needs the current screen and a written log of what it did.` : `Keep only the last ${keep} screenshots and a text log of earlier actions: ${n0(few)} tokens, ${(all / few).toFixed(1)} times fewer.`, tone: "ok", bars: bars(all, few) },
-  ] };
-}
-
-// multi-agent: parallel workers save time, not tokens
-export const FAN = { plan: 2, merge: 3, brief: 1000 };
-function fanout(v: Record<string, number>): Flow {
-  const { workers, mins, ktok } = v, tasks = Array.from({ length: workers }, () => mins);
-  const seq = fanTime(FAN.plan, tasks, FAN.merge, false), par = fanTime(FAN.plan, tasks, FAN.merge, true);
-  const m = (x: number) => `${Math.round(x)} min`;
-  const one = workers * ktok * 1000, multi = one + workers * FAN.brief * 2;
-  const bars = (a: number, b: number) => [{ label: "one agent", value: a, tone: "warn" as const }, { label: `${workers} worker${workers > 1 ? "s" : ""}`, value: b, tone: "ok" as const }];
-  return { kind: "bars", title: `${workers} subtasks of ${mins} min`, format: m, steps: [
-    { note: `One agent does the ${workers} subtask${workers > 1 ? "s" : ""} in turn: ${FAN.plan} min to plan, ${workers} × ${mins} min, ${FAN.merge} min to merge = ${m(seq)}.`, tone: "warn", bars: bars(seq, seq) },
-    { note: workers > 1 ? `${workers} workers run at once, so the middle takes as long as one subtask: ${FAN.plan} + ${mins} + ${FAN.merge} = ${m(par)}, ${(seq / par).toFixed(1)} times faster.` : "With one subtask there is nothing to run in parallel. Add subtasks to see the speed-up.", tone: "ok", bars: bars(seq, par) },
-    { note: `Tokens do not shrink: the workers still read ${kfmt(one)} tokens between them, plus briefs and summaries (about ${kfmt(multi - one)} more). Fan out when the parts are independent and the time is worth the tokens.`, tone: "hot", bars: bars(seq, par) },
-  ] };
-}
-
 // security-guardrails: a filter that catches most attacks, against an attacker who keeps trying
 function attack(v: Record<string, number>): Flow {
   const miss = 1 - v.catch / 100, { tries } = v, any = atLeastOnce(miss, tries), approve = v.approve / 100, harm = atLeastOnce(miss * approve, tries);
@@ -119,24 +91,6 @@ function attack(v: Record<string, number>): Flow {
 }
 
 export const PLAY_8: Record<string, PlayFlow> = {
-  "s8-fanout": {
-    title: "What do parallel workers buy?",
-    knobs: [
-      { key: "workers", label: "Independent subtasks", min: 1, max: 8, step: 1, value: 3 },
-      { key: "mins", label: "Minutes per subtask", min: 1, max: 30, step: 1, value: 10 },
-      { key: "ktok", label: "Tokens each reads (thousands)", min: 5, max: 200, step: 5, value: 40 },
-    ],
-    make: fanout,
-  },
-  "s8-cu-cost": {
-    title: "What do the screenshots cost?",
-    knobs: [
-      { key: "steps", label: "Actions in the task", min: 5, max: 100, step: 5, value: 40 },
-      { key: "per", label: "Tokens per screenshot", min: 500, max: 3000, step: 100, value: 1500 },
-      { key: "keep", label: "Screenshots kept", min: 1, max: 20, step: 1, value: 3 },
-    ],
-    make: cuCost,
-  },
   "s8-mem-decay": {
     title: "Which memories reach the context?",
     knobs: [

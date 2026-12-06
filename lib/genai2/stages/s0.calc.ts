@@ -54,7 +54,7 @@ export const M23 = [[1, 2, 3], [4, 5, 6]];
 export const COL = [[0], [10], [20]], ROW = [[1, 2, 3, 4]];
 
 // ---------- pandas ----------
-export type Req = { id: number; model: string; tok: number; ms: number | null; ok: boolean };
+type Req = { id: number; model: string; tok: number; ms: number | null; ok: boolean };
 /** A small request log: one row per call to a model. ms is null where the latency was not recorded (NaN in pandas). */
 export const LOG: Req[] = [
   { id: 1, model: "small", tok: 120, ms: 210, ok: true },
@@ -67,12 +67,11 @@ export const LOG: Req[] = [
   { id: 8, model: "small", tok: 110, ms: 230, ok: true },
 ];
 /** Price list in credits per 1,000 tokens. "tiny" is missing on purpose, so a left merge leaves a gap. */
-export const PRICES: { model: string; per1k: number }[] = [{ model: "small", per1k: 0.5 }, { model: "large", per1k: 3 }];
+const PRICES: { model: string; per1k: number }[] = [{ model: "small", per1k: 0.5 }, { model: "large", per1k: 3 }];
 
 /** A missing value as Python prints a float nan (flows avoid the capitalised form, which their checks treat as a broken number). */
 export const cell = (x: number | null, f: (v: number) => string = String) => (x === null ? "nan" : f(x));
 /** pandas mean: missing values are skipped; no values left gives NaN, returned here as null. */
-export const nanMean = (xs: (number | null)[]) => { const v = xs.filter((x): x is number => x !== null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null; };
 /** Groups in order of first appearance (groupby(sort=False)); sort the keys yourself for pandas' default order. */
 export function groupBy<T>(rows: T[], key: (r: T) => string) {
   const g = new Map<string, T[]>();
@@ -81,29 +80,17 @@ export function groupBy<T>(rows: T[], key: (r: T) => string) {
 }
 export const sorted = <T,>(g: Map<string, T[]>) => [...g.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 /** Python dict repr of string keys and numbers, as print(series.to_dict()) shows it. */
-export const pyDict = (e: [string, number][], float = false) => `{${e.map(([k, v]) => `'${k}': ${float && Number.isInteger(v) ? `${v}.0` : v}`).join(", ")}}`;
 /** Credits for one request: tokens / 1000 times its model's price; null when the model has no price (NaN after a left merge). */
 export const credits = (r: Req, prices = PRICES) => { const p = prices.find((x) => x.model === r.model); return p ? (r.tok / 1000) * p.per1k : null; };
 /** Row count of df.merge(right, on=key, how): each left row meets every matching right row; left keeps unmatched rows once. */
-export const mergeRows = (left: string[], right: string[], how: "left" | "inner") =>
-  left.reduce((t, k) => { const m = right.filter((x) => x === k).length; return t + (m ? m : how === "left" ? 1 : 0); }, 0);
 
 // ---------- vectorising ----------
 /** Squared distance from every row of A to every row of B, by three nested loops. */
-export const sqdistLoop = (A: number[][], B: number[][]) => A.map((a) => B.map((b) => a.reduce((t, v, k) => t + (v - b[k]) ** 2, 0)));
 /** The same through ||a||^2 + ||b||^2 - 2 a.b, which needs only one matrix multiply. */
-export function sqdistTrick(A: number[][], B: number[][]) {
-  const sq = (v: number[]) => v.reduce((t, x) => t + x * x, 0), dot = (u: number[], v: number[]) => u.reduce((t, x, k) => t + x * v[k], 0);
-  return A.map((a) => B.map((b) => sq(a) + sq(b) - 2 * dot(a, b)));
-}
 export const PA = [[1, 2], [3, 0], [0, 4]], PB = [[0, 0], [2, 2]];
 /** Bytes for the pairwise distance of n by d against m by d float32 arrays: the broadcast (n, m, d) difference against the matmul trick (inputs, the (n, m) products, norms). */
-export const pairBytes = (n: number, m: number, d: number, bytes = 4) => ({ cube: n * m * d * bytes, trick: (n * m + n + m) * bytes, out: n * m * bytes });
 export const gb = (b: number) => b / 1e9, mb = (b: number) => b / 1e6;
 /** A size in bytes as "x KB", "x MB" or "x GB" (decimal units). */
-export const bytesStr = (b: number) => (b >= 1e9 ? `${fmt(gb(b))} GB` : b >= 1e6 ? `${fmt(mb(b))} MB` : b >= 1e3 ? `${fmt(b / 1e3)} KB` : `${b} B`);
 
 /** Two padded sequences of token values, with a mask that is 1 on real tokens and 0 on padding. */
 export const MX = [[2, 4, 9, 9], [6, 9, 9, 9]], MASK = [[1, 1, 0, 0], [1, 0, 0, 0]];
-export const maskedMean = (X: number[][], M: number[][]) => X.map((r, i) => r.reduce((t, v, j) => t + v * M[i][j], 0) / M[i].reduce((a, b) => a + b, 0));
-export const plainMean = (X: number[][]) => X.map((r) => r.reduce((a, b) => a + b, 0) / r.length);

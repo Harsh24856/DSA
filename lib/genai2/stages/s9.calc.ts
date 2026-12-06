@@ -104,8 +104,6 @@ export const percentile = (xs: number[], p: number) => { const s = [...xs].sort(
 export const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 // A day of request latencies in ms: most fast, a slow tail.
 export const LAT_MS = [820, 760, 910, 700, 880, 790, 850, 1020, 740, 960, 810, 870, 930, 780, 3900, 720, 890, 840, 4600, 800];
-// Bad requests served before a rollback: traffic per minute, share exposed, minutes to detect, bad rate of the change.
-export const badServed = (perMin: number, share: number, minutes: number, badRate: number) => perMin * share * minutes * badRate;
 // One traced RAG request with a tool call: spans in order, ms and tokens. Children run one after another inside the request span.
 export type Span = { name: string; ms: number; inTok?: number; outTok?: number };
 export const TRACE: Span[] = [

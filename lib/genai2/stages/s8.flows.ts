@@ -1,10 +1,10 @@
 // Stage 8 (Agents) animated walk-throughs. Every number is computed here or in s8.calc.ts.
 import type { Flow } from "../../other/flows.ts";
-import { MEM_QUERY, MEMORIES, type Memory, n0, rankMemories, SCREEN, SHOT, toScreen } from "./s8.calc.ts";
+import { MEM_QUERY, MEMORIES, type Memory, n0, rankMemories } from "./s8.calc.ts";
 
 // tool-calling: the model sends bad arguments, your code rejects them with a useful error, the model fixes them
 const iso = (d: Date) => d.toISOString().slice(0, 10);
-export const TODAY = new Date("2026-11-17T12:00:00Z");
+const TODAY = new Date("2026-11-17T12:00:00Z");
 export const FRIDAY = iso(new Date(TODAY.getTime() + (((5 - TODAY.getUTCDay() + 7) % 7) || 7) * 86400000));
 function toolRetry(): Flow {
   return { kind: "lanes", title: "A bad tool call, caught and fixed", lanes: ["Your code", "Model", "Calendar"], steps: [
@@ -38,7 +38,7 @@ function react(): Flow {
 // state-graphs: how reducers merge node updates into the shared state, one super-step at a time
 type Val = string | string[];
 type Reducer = (old: Val, upd: Val) => Val;
-export const REDUCERS: Record<string, [string, Reducer]> = {
+const REDUCERS: Record<string, [string, Reducer]> = {
   status: ["replace", (_o, u) => u],
   notes: ["append", (o, u) => [...(o as string[]), ...(u as string[])]],
 };
@@ -73,7 +73,7 @@ function reducerFlow(): Flow {
 }
 
 // mcp-a2a: one tool call over MCP, as the 2026-07-28 spec has it (stateless: no initialize handshake, no session)
-export const MCP_VERSION = "2026-07-28";
+const MCP_VERSION = "2026-07-28";
 function mcp(): Flow {
   return { kind: "lanes", title: "One tool call over MCP", lanes: ["App + model", "MCP client", "MCP server"], steps: [
     { from: 1, to: 2, label: "server/discover", note: `Optional: the client asks which protocol versions and capabilities the server supports. Since the ${MCP_VERSION} spec there is no initialize handshake and no session.` },
@@ -120,38 +120,6 @@ function memRank(): Flow {
   ] };
 }
 
-// computer-use: see, act, check, on a screen the model only knows from screenshots
-export const CU_CLICK: [number, number] = [1004, 92];
-function cuLoop(): Flow {
-  const real = toScreen(CU_CLICK);
-  return { kind: "lanes", title: "Computer use: see, act, check", lanes: ["Your code", "Model", "Browser"], steps: [
-    { from: 0, to: 2, label: "take screenshot", note: `The screen is ${SCREEN.w} × ${SCREEN.h}. Your code shrinks the screenshot to ${SHOT.w} × ${SHOT.h}, to save tokens and stay inside the model's image limits.` },
-    { from: 0, to: 1, label: "goal + screenshot", note: "\"Search flights to Lisbon.\" The model gets the goal, the screenshot and one tool for mouse and keyboard actions." },
-    { from: 1, to: 0, label: `click(${CU_CLICK.join(", ")})`, note: "It finds the search box in the picture and asks for a click at a pixel position in the screenshot it saw.", tone: "hot" },
-    { from: 0, to: 0, label: `scale: (${real.join(", ")})`, note: `Your code maps the point back to the real screen: × ${SCREEN.w / SHOT.w} on each axis. Forget this and every click lands in the wrong place.`, tone: "warn" },
-    { from: 0, to: 2, label: "click, then screenshot", note: "It performs the click and takes a fresh screenshot. The model must see the result before its next move." },
-    { from: 0, to: 1, label: "new screenshot", note: "The box now has focus. Old screenshots can be dropped from the history: each one costs many tokens." },
-    { from: 1, to: 0, label: "type(\"Lisbon\")", note: "The loop repeats: look, act, look again." },
-    { from: 1, to: 0, label: "click(\"Pay\")", note: "Paying cannot be undone. Your code stops and asks the user to confirm instead of clicking.", tone: "bad" },
-  ] };
-}
-
-// multi-agent: a lead agent splits the work, workers search in their own contexts and return short summaries
-export const ORCH = { read: 40000, back: 300 };
-function orch(): Flow {
-  const { read, back } = ORCH;
-  return { kind: "lanes", title: "Orchestrator and workers", lanes: ["Lead", "Worker A", "Worker B"], steps: [
-    { from: 0, to: 0, label: "plan 2 subtasks", note: "\"Compare two laptops for a student.\" The lead splits it into parts that do not depend on each other: prices, and reviews." },
-    { from: 0, to: 1, label: "brief: prices", note: "Each brief states the goal, what to return and in what form, which tools to use, and when to stop. A vague brief gets duplicated or wasted work.", tone: "hot" },
-    { from: 0, to: 2, label: "brief: reviews", note: "The second worker starts at the same time. Neither sees the other's context." },
-    { from: 1, to: 1, label: "search and read", note: `Worker A searches and reads about ${n0(read)} tokens of pages in its own context window.` },
-    { from: 2, to: 2, label: "search and read", note: "Worker B does the same for reviews, in parallel. Wall-clock time is set by the slower worker." },
-    { from: 1, to: 0, label: `summary: ${back} tokens`, note: `It returns only the findings: ${n0(read)} tokens read, ${back} sent back, ${Math.round(read / back)} times smaller. The lead's context stays clean.`, tone: "ok" },
-    { from: 2, to: 0, label: `summary: ${back} tokens`, note: "Worker B reports too, with its sources." },
-    { from: 0, to: 0, label: "merge and cite", note: `The lead combines two short summaries instead of ${n0(2 * read)} tokens of raw pages. More agents means more total tokens, though: every worker read its own pages.`, tone: "warn" },
-  ] };
-}
-
 // security-guardrails: data leaving through a markdown image, and the output check that stops it
 export const EXFIL = { allow: ["docs.example.com"], secret: "acct 4417" };
 const host = (u: string) => new URL(u).hostname;
@@ -170,8 +138,6 @@ function exfil(): Flow {
 
 export const FLOWS_8: Record<string, Flow> = {
   "s8-exfil": exfil(),
-  "s8-orch": orch(),
-  "s8-cu-loop": cuLoop(),
   "s8-mem-rank": memRank(),
   "s8-mcp": mcp(),
   "s8-a2a": a2a(),

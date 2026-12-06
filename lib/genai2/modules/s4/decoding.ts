@@ -42,7 +42,7 @@ export const DECODING: GModule = {
   id: "decoding",
   stage: 4,
   title: "Decoding (greedy, temperature, top-k, top-p, beam)",
-  hook: "The model only gives probabilities for the next token. Which one you actually pick, every single step, decides whether the text is dull, creative, or nonsense. Builds on the decoder from [[encoder-decoder]] and the one-word-at-a-time loop from [[seq2seq-bottleneck]].",
+  hook: "The model only gives probabilities for the next token. Which one you actually pick, every single step, decides whether the text is dull, creative, or nonsense. Builds on the decoder from [[encoder-decoder]].",
   blocks: [
     { kind: "figure", id: "s4-decode-tree", caption: `Greedy takes the best word at each step: "${g1[0]}", then "${g2[0]}", ${r2(greedyP)} in all. The most likely sentence starts with the second-best word: "${best.a} ${best.b}", ${r2(best.p)}. Choosing locally is not choosing globally.` },
     { kind: "text", md: "**Every step ends in a choice.** The last layer gives one logit per vocabulary token. Softmax turns them into probabilities, and a decoding strategy picks one token. It is appended, and the model runs again.\n\n**Two families.** Search (greedy, beam) looks for likely text and is deterministic. Sampling (temperature, top-k, top-p) draws at random from a reshaped distribution, so the same prompt can give different answers." },

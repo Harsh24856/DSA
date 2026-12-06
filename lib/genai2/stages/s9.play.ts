@@ -24,8 +24,8 @@ function roofline(v: Record<string, number>): Flow {
 }
 
 // batching-engines: static against continuous batching on a mix of short and long requests
-export const MIX = { n: 16, short: 40 };
-export const mixLens = (every: number, long: number) => Array.from({ length: MIX.n }, (_, i) => (i % every === every - 1 ? long : MIX.short));
+const MIX = { n: 16, short: 40 };
+const mixLens = (every: number, long: number) => Array.from({ length: MIX.n }, (_, i) => (i % every === every - 1 ? long : MIX.short));
 function batching(v: Record<string, number>): Flow {
   const { slots, long, every } = v, lens = mixLens(every, long);
   const st = staticSpans(lens, slots), co = continuous(lens, slots);

@@ -43,7 +43,7 @@ export const RAG_EVALS: GModule = {
   id: "rag-evals",
   stage: 7,
   title: "RAG evals",
-  hook: "\"It looks right\" does not survive the next change to chunking, embeddings or prompts. A small labelled set of questions, scored separately for retrieval and for the answer, tells you what broke and where. It builds on [[evals-judge]], adding retrieval metrics.",
+  hook: "\"It looks right\" does not survive the next change to chunking, embeddings or prompts. A small labelled set of questions, scored separately for retrieval and for the answer, tells you what broke and where. Judging answers in general comes next, in [[evals-judge]]; here the focus is retrieval metrics.",
   blocks: [
     { kind: "figure", id: "s7-diagnose", caption: "Two checks per question sort every failure into one box. Each box points to a different part of the pipeline to fix." },
     { kind: "text", md: "**Score the two halves apart.** Retrieval metrics ask whether the right chunks reached the prompt; they need questions labelled with the chunks that answer them. Generation metrics ask whether the answer is supported by those chunks (faithfulness), answers what was asked (relevance), and matches a reference answer (correctness)." },
@@ -103,7 +103,7 @@ assert scores[2] == (0, 0, 0)               # query 3 found nothing: look at it 
 `,
     },
     { kind: "points", title: "How it works", items: [
-      `**Count the failures, then fix the biggest group.** Of ${TN200} questions, say ${tallyBad} were wrong: ${TALLY.map(([k, n]) => `${n} from ${k}`).join(", ")}. ${biggest[0][0].toUpperCase() + biggest[0].slice(1)} is the biggest group, ${biggest[1]} of ${tallyBad} (${((biggest[1] / tallyBad) * 100).toFixed(0)}%). The same tally picks which technique in [[advanced-rag]] to try first.`,
+      `**Count the failures, then fix the biggest group.** Of ${TN200} questions, say ${tallyBad} were wrong: ${TALLY.map(([k, n]) => `${n} from ${k}`).join(", ")}. ${biggest[0][0].toUpperCase() + biggest[0].slice(1)} is the biggest group, ${biggest[1]} of ${tallyBad} (${((biggest[1] / tallyBad) * 100).toFixed(0)}%). The same tally picks which fix to try first.`,
       `**Report recall at the k you send.** If 5 chunks go to the model, recall@5 is what it sees: ${K5R.toFixed(2)} here. Recall@20 of ${K20R.toFixed(2)} only describes the pool a reranker could work from, as in [[hybrid-rerank]], so report both and do not mix them.`,
       `**Faithfulness cannot see what is left out.** An answer with ${FC} claims, all supported, scores ${(1).toFixed(2)}. But if the question needs ${FN} facts and it gives ${FG}, its answer completeness (recall against the reference answer) is ${(FG / FN).toFixed(2)}. Pair faithfulness with that reference check.`,
       `**Precision@k is a token bill.** If ${NK} chunks of ${NT} tokens go in and ${NREL} are relevant, precision@${NK} is ${(NREL / NK).toFixed(1)} and ${NK - NREL} × ${NT} = ${n0(noiseTok)} tokens per question are noise the model must read past, and sometimes follows.`,

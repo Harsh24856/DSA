@@ -7,7 +7,7 @@ export const se = (p: number, n: number) => Math.sqrt((p * (1 - p)) / n);
 export const diffCI = (p1: number, p2: number, n: number) => { const s = Math.sqrt((p1 * (1 - p1)) / n + (p2 * (1 - p2)) / n), d = p2 - p1; return [d - 1.96 * s, d + 1.96 * s] as const; };
 export const CI_EX = { p1: 0.78, p2: 0.82, ns: [200, 2000] };
 // Pairwise judging with position bias: with chance `bias` the judge just picks whichever answer is shown first; otherwise it picks A with chance pA.
-export const pickA = (pA: number, bias: number, aFirst: boolean) => (aFirst ? bias : 0) + (1 - bias) * pA;
+const pickA = (pA: number, bias: number, aFirst: boolean) => (aFirst ? bias : 0) + (1 - bias) * pA;
 export function pairwise(pA: number, bias: number) {
   const first = pickA(pA, bias, true), second = pickA(pA, bias, false);
   const bothA = first * second, bothB = (1 - first) * (1 - second), tie = 1 - bothA - bothB;   // each order run once, independently

@@ -18,7 +18,7 @@ export type LabLink = { id: string; title: string; steps: number } | null;
 export function ModuleView({ module: m, prev, next, lab = null }: { module: GModule; prev: Nav; next: Nav; lab?: LabLink }) {
   const { done, toggle } = usePatterns();
   const id = m.id, on = !!done[moduleKey(id)];
-  const stage = STAGES.find((s) => s.n === m.stage)!;
+  const stage = STAGES.find((s) => s.modules.some((e) => e.id === id))!;
   const pos = stage.modules.findIndex((e) => e.id === id) + 1;
   const hasNc = NEETCODE.some((p) => p.module === id || p.also?.includes(id));
   const jumps: [string, string][] = [["gm-learn", "Learn"], ["gk-title", "Key points"], ...(hasNc ? [["gn-title", "Practice"] as [string, string]] : []), ...(lab ? [["gl-title", "Lab"] as [string, string]] : []), ["gq-list", "Questions"]];

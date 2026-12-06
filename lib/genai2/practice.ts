@@ -23,7 +23,7 @@ export const NEETCODE: NcProblem[] = [
   { id: "handwritten-digit-classifier", title: "Digit Classifier", level: "medium", group: "Training", url: "https://neetcode.io/problems/handwritten-digit-classifier", module: "cnn" },
   { id: "word-embeddings", title: "Word Embeddings", level: "easy", group: "NLP", url: "https://neetcode.io/problems/word-embeddings", module: "text-as-numbers" },
   { id: "nlp-intro", title: "Intro to Natural Language Processing", level: "medium", group: "NLP", url: "https://neetcode.io/problems/nlp-intro", module: "text-as-numbers" },
-  { id: "sentiment-analysis", title: "Sentiment Analysis", level: "medium", group: "NLP", url: "https://neetcode.io/problems/sentiment-analysis", module: "rnn-bptt" },
+  { id: "sentiment-analysis", title: "Sentiment Analysis", level: "medium", group: "NLP", url: "https://neetcode.io/problems/sentiment-analysis", module: "text-as-numbers" },
   { id: "positional-encoding", title: "Positional Encoding", level: "easy", group: "NLP", url: "https://neetcode.io/problems/positional-encoding", module: "embeddings-positions" },
   { id: "self-attention", title: "Self Attention", level: "hard", group: "Attention & Transformers", url: "https://neetcode.io/problems/self-attention", module: "self-attention" },
   { id: "multi-headed-self-attention", title: "Multi Headed Self Attention", level: "medium", group: "Attention & Transformers", url: "https://neetcode.io/problems/multi-headed-self-attention", module: "multi-head-masks" },

@@ -1,11 +1,11 @@
 "use client";
 import type { LabKind } from "@/lib/genai2/types";
-import { ActivationLab, AttentionLab, BpeLab, DescentLab, NoiseLab, SamplingLab } from "./models";
+import { ActivationLab, AttentionLab, BpeLab, DescentLab, SamplingLab } from "./models";
 import { AgentLab, ChunkLab, CostLab, LoraLab, MemoryLab, VectorLab } from "./systems";
 import { KvPagingLab, SelfConsistencyLab, SignificanceLab, SpeculativeLab } from "./speed";
 
 const LAB: Record<LabKind, () => React.JSX.Element> = {
-  activation: ActivationLab, descent: DescentLab, noise: NoiseLab, attention: AttentionLab, sampling: SamplingLab, bpe: BpeLab,
+  activation: ActivationLab, descent: DescentLab, attention: AttentionLab, sampling: SamplingLab, bpe: BpeLab,
   cost: CostLab, chunk: ChunkLab, vector: VectorLab, agent: AgentLab, lora: LoraLab, memory: MemoryLab,
   significance: SignificanceLab, voting: SelfConsistencyLab, paging: KvPagingLab, speculative: SpeculativeLab,
 };

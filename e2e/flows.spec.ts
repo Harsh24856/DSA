@@ -6,7 +6,7 @@ import { PATTERN_PLAY, PLAY_FLOWS } from "../lib/other/flows-play.ts";
 // Walks every step of every animated walk-through: stepping must work, and no text may be clipped or run off the picture.
 // CS core has one chapter per page, so each subject's test visits every chapter that has a walk-through
 const SUBJECTS = ["os", "dbms", "cn", "sql", "oops", "aptitude", "syntax", "react", "node", "design"] as const;
-const GENAI = ["neuron-activations", "cnn", "rnn-bptt", "self-attention", "decoding", "api-roles-streaming", "evals-judge", "rag-ingest", "embedding-models", "tool-calling",
+const GENAI = ["neuron-activations", "cnn", "self-attention", "decoding", "api-roles-streaming", "evals-judge", "rag-ingest", "embedding-models", "tool-calling",
   "sft-chat-templates", "batching-engines", "speculative-decoding", "vision-language", "reasoning-models"].map((m) => `/genai/${m}`);
 
 const clipped = (page: Page, i: number, selector = ".gx-flow") => page.evaluate(([k, sel]) => {
