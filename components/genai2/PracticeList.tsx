@@ -33,7 +33,8 @@ export function ModulePractice({ id }: { id: string }) {
   if (!main.length && !also.length) return null;
   return (
     <section className="card flex flex-col gap-3 p-6" aria-labelledby="gn-title">
-      <h2 id="gn-title" className="t-h2 scroll-mt-24">Practice on NeetCode</h2>
+      <h2 id="gn-title" className="t-h2 scroll-mt-24">Now solve it on NeetCode</h2>
+      {main.length > 0 && <p className="m-0 text-sm text-muted">Tick a problem once you solve it; your ticks show on the course home.</p>}
       {main.length > 0 && <ul className="m-0 grid list-none gap-2 p-0">{main.map((p) => <NcRow key={p.id} p={p} />)}</ul>}
       {also.length > 0 && <>
         <h3 className="t-h3">Also useful</h3>

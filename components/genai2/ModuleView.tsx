@@ -9,7 +9,7 @@ import { usePatterns } from "@/lib/patternStore";
 import { BlockView } from "./Blocks";
 import { CourseOutline } from "./CourseOutline";
 import { ModulePractice } from "./PracticeList";
-import { NEETCODE } from "@/lib/genai2/practice";
+import { NEETCODE, ncKey } from "@/lib/genai2/practice";
 import { ginline, Questions } from "./Questions";
 
 type Nav = { id: string; title: string } | null;
@@ -20,8 +20,8 @@ export function ModuleView({ module: m, prev, next, lab = null }: { module: GMod
   const id = m.id, on = !!done[moduleKey(id)];
   const stage = STAGES.find((s) => s.modules.some((e) => e.id === id))!;
   const pos = stage.modules.findIndex((e) => e.id === id) + 1;
-  const hasNc = NEETCODE.some((p) => p.module === id || p.also?.includes(id));
-  const jumps: [string, string][] = [["gm-learn", "Learn"], ["gk-title", "Key points"], ...(hasNc ? [["gn-title", "Practice"] as [string, string]] : []), ...(lab ? [["gl-title", "Lab"] as [string, string]] : []), ["gq-list", "Questions"]];
+  const nc = NEETCODE.filter((p) => p.module === id), hasNc = nc.length > 0 || NEETCODE.some((p) => p.also?.includes(id));
+  const jumps: [string, string][] = [["gm-learn", "Learn"], ...(hasNc ? [["gn-title", "Practice"] as [string, string]] : []), ...(lab ? [["gl-title", "Lab"] as [string, string]] : []), ["gq-list", "Questions"]];
 
   return (
     <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
@@ -50,18 +50,29 @@ export function ModuleView({ module: m, prev, next, lab = null }: { module: GMod
           </div>
           <h2 id="gx-title" className="t-title">{m.title}</h2>
           <p className="max-w-[72ch] text-base leading-relaxed text-muted">{ginline(m.hook)}</p>
+          {nc.length > 0 && (
+            <div className="tile grid gap-2 p-4">
+              <p className="m-0 text-sm font-semibold">Solve on NeetCode after this module</p>
+              <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
+                {nc.map((p) => (
+                  <li key={p.id}>
+                    <a href={p.url} target="_blank" rel="noreferrer" className="chip gap-2">
+                      {done[ncKey(p.id)] && <Check size={12} weight="bold" className="text-accent" aria-label="solved" />}{p.title}<ArrowSquareOut size={12} aria-hidden /><span className="sr-only"> (opens in a new tab)</span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           <nav aria-label="On this page" className="flex flex-wrap gap-2">
             {jumps.map(([to, label]) => <a key={to} href={`#${to}`} className="chip">{label}</a>)}
           </nav>
         </section>
 
-        <div id="gm-learn" className="flex scroll-mt-24 flex-col gap-6">
-          {m.blocks.map((b, k) => <BlockView key={k} b={b} seed={`${id}:predict:${k}`} />)}
-        </div>
-
         {m.keyPoints.length > 0 && (
           <section className="card flex flex-col gap-3 p-6" aria-labelledby="gk-title">
-            <h2 id="gk-title" className="t-h2 scroll-mt-24">Key points</h2>
+            <h2 id="gk-title" className="t-h2 scroll-mt-24">The short version</h2>
+            <p className="m-0 text-sm text-muted">Read these first. The rest of the page shows why each one is true.</p>
             <ol className="m-0 grid list-none gap-3 p-0 text-base leading-relaxed">{m.keyPoints.map((p, i) => (
               <li key={p} className="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
                 <span className="num grid size-7 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-ink" aria-hidden>{i + 1}</span>
@@ -70,6 +81,10 @@ export function ModuleView({ module: m, prev, next, lab = null }: { module: GMod
             </ol>
           </section>
         )}
+
+        <div id="gm-learn" className="flex scroll-mt-24 flex-col gap-6">
+          {m.blocks.map((b, k) => <BlockView key={k} b={b} seed={`${id}:predict:${k}`} />)}
+        </div>
 
         <ModulePractice id={id} />
 
