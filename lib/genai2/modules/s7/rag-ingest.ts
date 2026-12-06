@@ -32,6 +32,7 @@ const [BUD, BCH] = [3000, 512], kMax = Math.floor(BUD / BCH);
 export const RAG_INGEST: GModule = {
   id: "rag-ingest",
   stage: 7,
+  lab: "rag",
   title: "Ingest (parse, chunk, embed)",
   hook: "Before a model can answer from your documents, they have to be turned into small, searchable pieces. Most bad RAG answers start here, long before any model is called.",
   blocks: [

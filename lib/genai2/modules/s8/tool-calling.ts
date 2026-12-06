@@ -21,6 +21,7 @@ const [TOTAL, SHOWN] = [50, 10];
 export const TOOL_CALLING: GModule = {
   id: "tool-calling",
   stage: 8,
+  lab: "agent",
   title: "Tool calling",
   hook: "A model can only write text. Tool calling is the trick that lets that text drive real systems: the model writes a structured request, and your code decides whether to run it.",
   blocks: [

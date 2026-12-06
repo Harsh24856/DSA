@@ -43,7 +43,7 @@ assert.deepEqual([...BUILT].sort(), Object.keys(MODULES).sort(), "BUILT lists ex
 // components/genai2/** (figures/sN.tsx, figures/sN/* and lab/* included) never import module or lab content: alias or relative, no bare index, ./modules/, stages/sN.ts or stages/modules.ts
 const serverOnly = (from: string, spec: string) => {
   const p = spec.startsWith("@/") ? spec.slice(2) : spec.startsWith(".") ? posix.normalize(posix.join(posix.dirname(from), spec)) : spec;
-  return /^lib\/genai2(\/index)?(\.tsx?)?\/?$|^lib\/genai2\/modules\/|^lib\/genai2\/stages\/(s\d+|modules)(\.ts)?$|^lib\/genai2\/labs(\/index|\/transformer)?(\.ts)?\/?$/.test(p);
+  return /^lib\/genai2(\/index)?(\.tsx?)?\/?$|^lib\/genai2\/modules\/|^lib\/genai2\/stages\/(s\d+|modules)(\.ts)?$|^lib\/genai2\/labs(\/index|\/transformer|\/projects)?(\.ts)?\/?$/.test(p);
 };
 for (const [spec, bad] of [["@/lib/genai2", true], ["@/lib/genai2/index", true], ["@/lib/genai2/modules/s4/self-attention", true], ["@/lib/genai2/stages/s4", true], ["@/lib/genai2/stages/modules.ts", true],
   ["../../../lib/genai2", true], ["../../../lib/genai2/stages/s4.ts", true], ["@/lib/genai2/core", false], ["@/lib/genai2/stages/s4.built", false], ["../../../lib/genai2/stages/s4.play.ts", false], ["@/lib/genai2/rng", false],
