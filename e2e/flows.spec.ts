@@ -69,7 +69,7 @@ for (const topic of Object.keys(TOPIC_FLOWS)) test(`flows on /patterns/${topic}`
   expect([...new Set(problems)]).toEqual([]);
 });
 
-// Gen AI modules draw a chain as a still flowchart (every step visible) and play the other kinds
+// Gen AI modules draw chains, lanes, grids and bars as still diagrams (every step visible); only scenes play
 for (const path of GENAI) test(`flows on ${path}`, async ({ page }) => {
   const problems: string[] = [];
   await page.goto(path);
@@ -84,6 +84,15 @@ test("a Gen AI chain is a flowchart with every step and note shown", async ({ pa
   await expect(chart).toBeVisible({ timeout: 30_000 });
   expect(await chart.locator("ol > li").count()).toBeGreaterThanOrEqual(4);
   await expect(chart.getByText("Training data is pairs", { exact: false })).toBeVisible();
+});
+
+test("a Gen AI message flow is a still sequence diagram, not a player", async ({ page }) => {
+  await page.goto("/genai/mcp-a2a");
+  const seq = page.locator("figure.gx-diagram").filter({ hasText: "One tool call over MCP" });
+  await expect(seq).toBeVisible({ timeout: 30_000 });
+  await expect(seq.getByText("MCP server", { exact: true })).toBeVisible();
+  expect(await seq.locator(":scope > ol > li").count()).toBeGreaterThanOrEqual(7);   // every message's note, numbered
+  expect(await page.locator(".gx-flow").count()).toBe(0);   // no Remotion player on the page
 });
 
 /** Drags every slider of the interactive walk-through on the page; each must change it or explain why not. */
