@@ -1,5 +1,5 @@
 "use client";
-// The whole course as a list beside a module: every stage, its modules with done ticks, and where you are now.
+// The whole course as a list beside a module: both parts and every section, its modules with done ticks, and where you are now.
 // Only the current stage is open at first; the others show their progress and open on click.
 import Link from "next/link";
 import { useState } from "react";
@@ -19,9 +19,10 @@ export function CourseOutline({ current }: { current: string }) {
         const n = s.modules.filter((m) => done[moduleKey(m.id)]).length, isOpen = open.has(s.n);
         return (
           <div key={s.n}>
+            {s.part !== STAGES[s.n - 1]?.part && <p className="t-eyebrow m-0 mt-2 px-2 pb-1">{s.part === 1 ? "Part 1: Build GPT" : "Part 2: Build with LLMs"}</p>}
             <button type="button" onClick={() => flip(s.n)} aria-expanded={isOpen}
               className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-surface-2">
-              <span className="num grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold" data-here={s.n === here || undefined}>{s.n}</span>
+              <span className="num grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold" data-here={s.n === here || undefined}>{s.n + 1}</span>
               <span className={`min-w-0 flex-1 truncate text-sm ${s.n === here ? "font-semibold text-ink" : "text-muted"}`}>{s.title}</span>
               <span className="num shrink-0 text-xs text-muted">{n}/{s.modules.length}</span>
               <CaretDown size={12} className={`shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />

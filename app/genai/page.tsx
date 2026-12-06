@@ -9,7 +9,7 @@ const REFS: [string, Icon, string, string][] = [["interview", ChatsCircle, "Inte
 export default function GenAI() {
   return (
     <div className="flex flex-col gap-6">
-      <RoadmapHub labs={Object.values(LABS).map((l) => ({ id: l.id, title: l.title, blurb: l.blurb, steps: l.steps.length }))}>
+      <RoadmapHub labs={Object.values(LABS).map((l) => ({ id: l.id, title: l.title, blurb: l.blurb, steps: l.steps.length, module: l.module }))}>
         <nav aria-labelledby="gx-ref" className="flex flex-col gap-3">
           <h2 id="gx-ref" className="t-h3">Prepare and look things up</h2>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">

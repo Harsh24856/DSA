@@ -43,7 +43,7 @@ export function ModuleView({ module: m, prev, next, lab = null }: { module: GMod
 
         <section className="card flex flex-col gap-4 p-6" aria-labelledby="gx-title">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link href={`/genai#stage-${stage.n}`} className="t-eyebrow hover:text-accent">Stage {stage.n}: {stage.title} · {pos} of {stage.modules.length}</Link>
+            <Link href={`/genai#stage-${stage.n}`} className="t-eyebrow hover:text-accent">Part {stage.part} · {stage.title} · {pos} of {stage.modules.length}</Link>
             <button type="button" onClick={() => toggle(moduleKey(id), !on)} aria-pressed={on} className="btn btn-sm">
               <span className="tick pointer-events-none size-5" data-on={on || undefined} aria-hidden>{on && <Check size={12} weight="bold" />}</span>{on ? "Done" : "Mark done"}
             </button>
