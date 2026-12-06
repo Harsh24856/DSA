@@ -101,6 +101,7 @@ const python = (code: string) => { const f = join(tmp, "q.py"); writeFileSync(f,
 let rnd = 11;
 const rand = () => (rnd = (rnd * 1103515245 + 12345) % 2147483648) / 2147483648;
 try {
+assert.deepEqual(STAGES.flatMap(st => st.modules.map(x => x.id)).filter(i => !(i in MODULES)), [], "every roadmap module is built (the depth bar below covers them all)");
 for (const [id, m] of Object.entries(MODULES)) {
   assert.equal(entry(id)?.built, true, `${id} is built`);
   assert.equal(m.id, id, `${id}: id matches its key`);
@@ -154,9 +155,8 @@ for (const [id, m] of Object.entries(MODULES)) {
       assert.ok(it.trim().split(/\s+/).length <= 60, `${id}/${b.title}: an item is over 60 words`);
     }
   }
-  // depth bar (same rule as tools/genai_audit.ts): all three points blocks, and a worked example with numbers
+  // depth bar (as in tools/genai_audit.ts): all three points blocks (the worked example is the predict block required above)
   for (const t of ["How it works", "Where it breaks", "Interview angle"]) assert.ok((titles as string[]).includes(t), `${id}: missing the "${t}" points block`);
-  assert.ok(m.blocks.some(b => b.kind === "predict" || (b.kind === "code" && (b.run === true || b.torch === true)) || (b.kind === "text" && (b.md.match(/\d+(?:\.\d+)?/g) ?? []).length >= 2)), `${id}: no worked example with numbers`);
   assert.ok(m.questions.length >= 12 && m.questions.length <= 20, `${id}: 12 to 20 questions`);
   const kinds = new Set(m.questions.map(x => x.kind));
   for (const k of ["concept", "explain", "trap"]) assert.ok(kinds.has(k as never), `${id}: has a ${k} question`);

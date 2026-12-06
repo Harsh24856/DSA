@@ -17,7 +17,7 @@ const [UNI, SKEW] = [[0.25, 0.25, 0.25, 0.25], [0.7, 0.1, 0.1, 0.1]], [LU, LS] =
 const SPLIT = 4, FINE_K = MOE.topK * SPLIT, combos = comb(MOE.experts, MOE.topK), fineCombos = comb(MOE.experts * SPLIT, FINE_K);
 const HB = MOE.d * 2, TOK = 4096, A2A = TOK * MOE.topK * 2 * HB;
 const touched = (b: number, e = MOE.experts) => 1 - (1 - MOE.topK / e) ** b;
-const WIDE = 64, GPUS = Math.ceil((M.total * 2) / (80e9 * 0.9)), ROUTER = routerParams() * MOE.layers;
+const WIDE = 64, GPUS = Math.ceil((M.total * 2) / (80e9 * 0.9)), GPUS_A = Math.ceil((M.active * 2) / (80e9 * 0.9)), ROUTER = routerParams() * MOE.layers;
 
 export const MIXTURE_OF_EXPERTS: GModule = {
   id: "mixture-of-experts",
@@ -90,12 +90,12 @@ assert np.allclose(w.sum(axis=1), 1) and load.sum() == tokens * k
       `**Experts on other GPUs make every layer a network trip.** In 16-bit a token's vector is ${n0(HB)} bytes, sent to ${MOE.topK} experts and back. For ${n0(TOK)} tokens, if every expert were remote, that is ${(A2A / 1e6).toFixed(0)} MB per layer and ${((A2A * MOE.layers) / 1e9).toFixed(1)} GB per forward pass. Fast links and overlapping the transfer with compute matter.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**A small batch still reads most experts.** If tokens pick experts independently and evenly, a batch of B touches 1 - (1 - ${MOE.topK}/${MOE.experts})^B of a layer's experts: ${pct(touched(1))}, ${pct(touched(4))} and ${pct(touched(16))} for B = 1, 4 and 16. Weight traffic then nears the full ${B(M.total)}, not the ${B(M.active)} active. Uneven real routing touches fewer.`,
+      `**How fast does a batch cover the experts?** If tokens pick experts independently and evenly, a batch of B touches 1 - (1 - ${MOE.topK}/${MOE.experts})^B of a layer's experts: ${pct(touched(1))}, ${pct(touched(4))} and ${pct(touched(16))} for B = 1, 4 and 16. Weight traffic nears the full ${B(M.total)}, not the ${B(M.active)} active. Uneven real routing touches fewer.`,
       `**More experts mean fewer tokens each.** With top-${MOE.topK}, an expert sees ${pct(MOE.topK / MOE.experts)} of tokens at ${MOE.experts} experts and ${pct(MOE.topK / WIDE, 1)} at ${WIDE}. In a batch of ${n0(TOK)} that is ${n0((TOK * MOE.topK) / MOE.experts)} against ${n0((TOK * MOE.topK) / WIDE)} tokens per expert: less data to learn from, and less work per weight read.`,
       `**A capacity limit makes a token's output depend on its batch.** Whether an expert has a free slot depends on the other tokens in the batch, so under heavy load a token can lose an expert's update that it would keep under light load. Outputs can then differ slightly between runs. Some setups never drop tokens.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**Is an MoE cheaper to serve than a dense model of the same stored size?** For FLOPs, yes: ${pct(M.ratio)} per token. For memory, no: ${B(M.total)} in 16-bit is ${((M.total * 2) / 1e9).toFixed(0)} GB, so at least ${GPUS} GPUs of 80 GB, keeping 10% spare, before any KV cache. Quote both numbers.`,
+      `**Is an MoE cheaper to serve than a dense model with the same active size?** FLOPs per token match, but stored weights differ: ${B(M.total)} against ${B(M.active)} is ${((M.total * 2) / 1e9).toFixed(0)} GB against ${((M.active * 2) / 1e9).toFixed(0)} GB in 16-bit, so ${GPUS} GPUs of 80 GB against ${GPUS_A} (10% spare), plus all-to-all traffic. You buy quality per FLOP with memory.`,
       `**Isn't the router expensive?** No. It is one ${n0(MOE.d)} × ${MOE.experts} matrix per layer, ${n0(ROUTER)} weights in all, ${pct(ROUTER / M.total, 4)} of the model. The real costs are the traffic it causes and the uneven load it can create.`,
     ] },
   ],

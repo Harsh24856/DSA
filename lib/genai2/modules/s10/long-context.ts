@@ -16,6 +16,7 @@ const [WIDTH, PARAMS, BW] = [4096, 8e9, 2000];
 const crossN = PARAMS / (WIDTH * LC.layers), atWork = (WIDTH * LC.layers * K128) / PARAMS, SCOREB = K128 ** 2 * 2;
 const DELTA = 8, dil = (n: number) => Math.exp(DELTA) / (Math.exp(DELTA) + n - 1);
 const stepMs = (gb: number) => (gb / BW) * 1000;
+const FLOPS = 400e12;
 const prefill = (n: number) => 2 * PARAMS * n + 2 * WIDTH * LC.layers * n * n, SHORT = 4096, preRatio = prefill(K128) / prefill(SHORT);
 
 export const LONG_CONTEXT: GModule = {
@@ -85,17 +86,17 @@ assert np.isclose(near, far)               # the score depends only on the offse
     },
     { kind: "text", md: `**Test what you use.** Finding one planted sentence (a needle in a haystack) is easy for most models. Tracing a chain of facts, or counting across the whole input, is much harder, and scores drop as the input grows. Measure your own task at the lengths you will really send.` },
     { kind: "points", title: "How it works", items: [
-      `**Interpolation trades range for resolution.** Dividing positions by ${stretch} keeps the slow RoPE pairs in range, but the fastest pair, which turns ${r2(ropeAngle(1, 0))} radian a token, now turns ${r2(ropeAngle(1, 0, 128, 10000, stretch))}. Neighbours look more alike to it. A short fine-tune lets the model adapt, and methods that stretch only the slow pairs keep more fine detail.`,
+      `**Time to first token grows faster than length.** Prefill is about ${(prefill(K128) / 1e15).toFixed(1)} × 10^15 FLOPs at ${n0(K128)} tokens, weights plus attention. On a GPU sustaining ${FLOPS / 1e12} TFLOPs (an example figure) that is ${(prefill(K128) / FLOPS).toFixed(0)} s before the first token, against ${n0((prefill(SHORT) / FLOPS) * 1000)} ms at ${n0(SHORT)}. Caching a reused prefix removes it; see [[context-caching]].`,
       `**Attention work overtakes the weights' work near ${n0(crossN)} tokens.** Per token, the weights cost about 2 × ${PARAMS / 1e9}B FLOPs. Averaged over a prompt of n tokens, attention costs 2 × ${n0(WIDTH)} × ${LC.layers} × n. They match at n = params ÷ (width × layers) = ${n0(crossN)}. At ${n0(K128)}, attention does ${r1(atWork)} times the weights' work.`,
-      `**FlashAttention never stores the n × n scores.** At ${n0(K128)} tokens one head's score matrix has ${(K128 ** 2 / 1e9).toFixed(1)} billion entries, ${(SCOREB / 1e9).toFixed(1)} GB in 16-bit, per layer. It computes them tile by tile in fast memory with running softmax totals, so memory grows with n. The arithmetic is unchanged, so prefill time still grows with n squared.`,
+      `**The score matrix is never stored, but its work remains.** At ${n0(K128)} tokens one head's n × n scores would be ${(SCOREB / 1e9).toFixed(1)} GB in 16-bit per layer; tiling avoids storing them, as in [[self-attention]]. The arithmetic is unchanged, so the prefill time above still grows with n squared.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**More tokens dilute the right one.** Let the key token's score beat every other by ${DELTA}, with the rest tied. It gets e^${DELTA} ÷ (e^${DELTA} + n - 1) of the attention: ${pct(dil(1024))} at ${n0(1024)} tokens, ${pct(dil(K128), 1)} at ${n0(K128)}. Keeping half needs a gap of ln(n - 1) = ${r1(Math.log(K128 - 1))}. Long inputs need sharper attention, which training must supply.`,
+      `**Long inputs need sharper attention.** The dilution argument in [[self-attention]] says a key needs a lead of about ln(n - 1) to keep half the weight: ${r1(Math.log(1023))} at ${n0(1024)} tokens, ${r1(Math.log(K128 - 1))} at ${n0(K128)}. Training on long inputs, not just a longer position range, is what teaches that sharpness.`,
       `**Every decoded token rereads the whole cache.** At ${n0(K128)} tokens the cache is ${r1(G128)} GB beside ${LC.weightsGB} GB of weights. On a GPU reading ${n0(BW)} GB a second (an example figure), one token takes about ${stepMs(LC.weightsGB).toFixed(0)} ms with no cache and ${stepMs(LC.weightsGB + G128).toFixed(0)} ms with it, before other users' caches. See [[time-memory]].`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**Why not skip RAG and send everything?** Compare prefill work. Weights cost 2 × params a token and attention adds 2 × width × layers × n² in total, so ${n0(K128)} tokens cost ${n0(preRatio)} times the FLOPs of ${n0(SHORT)} tokens in this example, not ${K128 / SHORT}. Long context suits one document read once; retrieval suits many questions.`,
-      `**How would you extend a ${n0(ROPE_EX.train)} token model to ${n0(ROPE_EX.target)}?** Scale positions by ${stretch}, fine-tune briefly on long documents, then test twice: short tasks, to check nothing regressed, and multi-hop tasks at the new length, since a needle test alone is too easy to pass.`,
+      `**You say retrieval; they ask what sending everything costs.** Weights cost 2 × params a token and attention adds 2 × width × layers × n² in total, so ${n0(K128)} tokens cost ${n0(preRatio)} times the FLOPs of ${n0(SHORT)} tokens in this example, not ${K128 / SHORT}. Pay it once per document with caching, or not at all with retrieval.`,
+      `**Short-task scores fell after extending the window. What do you tune?** Mix short and long documents in the fine-tune, raising the short share until short scores recover while the multi-hop test at length holds. Position scaling itself is in [[embeddings-positions]].`,
     ] },
   ],
   keyPoints: [

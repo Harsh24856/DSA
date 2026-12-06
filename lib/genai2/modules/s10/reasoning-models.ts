@@ -27,6 +27,7 @@ const NS = 15, nTok = NS * (TB + THINK.answer), nCost = thinkCost(nTok, THINK.ra
 const [QS, L1, L2] = [0.99, 50, 200];
 const FA = 0.2, prec = OP / (OP + (1 - OP) * FA);
 const NSTEPS = [1, 5, 15, 45];
+const CEIL = thinkCost(THINK.budgets[3] + THINK.answer, THINK.rate, THINK.perM), NEED = Math.floor(NS / 2) + 1;
 const [ACC1, ACC2] = [0.55, 0.85], perOk1 = plain.usd / ACC1, perOk2 = tc.usd / ACC2;
 
 export const REASONING_MODELS: GModule = {
@@ -35,7 +36,7 @@ export const REASONING_MODELS: GModule = {
   title: "Reasoning models and test-time compute",
   hook: "A reasoning model writes out its thinking before it answers: it plans, tries, checks and backtracks. You can buy accuracy at answer time instead of training a bigger model, but every thought costs tokens and seconds.",
   blocks: [
-    { kind: "figure", id: "s10-vote-curves", caption: "Majority voting over more samples pushes accuracy up only when one sample is right more than half the time. Below that, it locks in the wrong answer." },
+    { kind: "figure", id: "s10-vote-curves", caption: "When the wrong answers agree, majority voting over more samples pushes accuracy up only if one sample is right more than half the time. Below that, it locks in the wrong answer." },
     { kind: "text", md: "**What changes.** A reasoning model first writes thinking tokens: a plan, attempts, checks. Then it writes the answer. Training rewards long chains that end in a correct, checkable answer, so habits such as checking work and trying another approach grow on their own.\n\n**Test-time compute** is the budget you spend after training: longer thinking, more samples, or a checker that picks the best one." },
     { kind: "flow", id: "s10-think" },
     {
@@ -97,23 +98,23 @@ assert any_right(0.4, 5) > majority(0.4, 5)    # a checker beats voting
     { kind: "text", md: `**Budget it.** Thinking happens before the first visible token, so judge latency by the whole reply. At ${THINK.rate} tokens a second, ${n0(TB)} thinking tokens add ${thinkCost(TB, THINK.rate, THINK.perM).s.toFixed(0)} seconds. Describe the goal and the checks you want, not every step; give all the context up front; and leave the output limit room for the thinking.` },
     { kind: "points", title: "How it works", items: [
       `**Voting needs samples that differ.** At temperature 0 all ${NS} samples are identical, so ${NS} votes equal one. With sampling, ${NS} samples of ${n0(TB)} thinking tokens plus a ${THINK.answer} token answer cost ${n0(nTok)} tokens, $${nCost.usd.toFixed(3)}, ${NS} times one sample's $${oneThink.usd.toFixed(3)}. In parallel they take about one sample's time if the server has room; see [[batching-engines]].`,
-      `**Scattered wrong answers do not block a vote.** The right answer needs the most votes, not more than half. Let it have chance ${pct(PP)} and the rest spread over ${SW} wrong answers, ${pct((1 - PP) / SW)} each. A vote of ${SN} is then right ${pct(pPlural)} of the time, against ${pct(pAgree)} if all wrong answers were the same one.`,
-      `**One chain of thought cannot be split across machines.** Its tokens come one after another, so ${n0(TB)} thinking tokens at ${THINK.rate} tokens a second take ${(TB / THINK.rate).toFixed(0)} s on that server. Votes and best-of-n run side by side: they cost more money but not more waiting. Choose longer thinking when later steps must build on earlier ones.`,
+      `**Scattered wrong answers change the rule.** If wrong answers agree, voting hurts below a ${pct(0.5)} hit rate. If they scatter, the right answer needs only the most votes: at ${pct(PP)}, with the rest spread over ${SW} answers (${pct((1 - PP) / SW)} each), ${SN} votes are right ${pct(pPlural)} of the time, against ${pct(pAgree)} if all wrong answers agreed.`,
+      `**A majority can stop early.** With ${NS} samples and two possible answers, once ${NEED} agree the result is fixed, so up to ${NS - NEED} samples (${pct((NS - NEED) / NS)} of the cost) can be skipped when the first ones agree. Run samples in batches and stop when the lead cannot be overturned.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**A long chain needs every step to hold.** If each step is right with chance ${QS}, a chain of ${L1} steps is slip-free ${pct(QS ** L1)} of the time and one of ${L2} steps ${pct(QS ** L2)}. Extra thinking helps only when the model notices and repairs slips, which is what the training rewards. It is one reason gains shrink as chains grow.`,
+      `**A hard prompt can use the whole budget.** Thinking length varies by prompt. At this module's ${n0(THINK.budgets[3])} token ceiling, one reply takes ${CEIL.s.toFixed(0)} s and $${CEIL.usd.toFixed(2)}, against ${tc.s.toFixed(0)} s at ${n0(TB)} thinking tokens. Set a ceiling per route, stream progress, and alert on the tail, not the mean.`,
       `**A checker that accepts wrong answers caps best-of-n.** A sample is right ${pct(OP)} of the time, and the checker accepts every right one but also ${pct(FA)} of wrong ones. The first accepted sample is then right with chance ${OP} ÷ (${OP} + ${r2(1 - OP)} × ${FA}) = ${pct(prec)}, whatever n is. Fix the checker, not the sample count.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How do you choose n for voting?** Plot accuracy against n on your eval set and take the smallest n that meets the target. With p = ${MP} and agreeing wrong answers, n = ${NSTEPS.join(", ")} gives ${NSTEPS.map((n) => pct(majority(MP, n))).join(", ")}. Cost rises linearly, so stop when a step adds a point or two.`,
-      `**Is the reasoning model worth it?** Compare cost per correct answer, not per call. Suppose the plain model is right ${pct(ACC1)} of the time and the thinking one ${pct(ACC2)} (your eval gives the real figures). At this module's prices that is $${perOk1.toFixed(4)} against $${perOk2.toFixed(4)} per correct answer, ${(perOk2 / perOk1).toFixed(1)} times more. Decide whether the quality gap pays for that.`,
+      `**Is the reasoning model worth it?** Compare cost per correct answer, not per call. Suppose the plain model is right ${pct(ACC1)} of the time and the thinking one ${pct(ACC2)} (your eval gives the real figures). Assuming both models price a token alike, at this module's prices that is $${perOk1.toFixed(4)} against $${perOk2.toFixed(4)} per correct answer, ${(perOk2 / perOk1).toFixed(1)} times more.`,
     ] },
   ],
   keyPoints: [
     "A reasoning model writes thinking tokens (plan, attempt, check, backtrack) before its answer, and accuracy on hard problems rises with the budget.",
     "It is trained mostly with reinforcement learning on answers that can be checked, such as math results and unit tests.",
     "Test-time compute has three forms: think longer, sample many and vote, or sample many and keep the one a checker accepts.",
-    "Voting helps only when one sample is right more than half the time; a real checker beats voting whenever you have one.",
+    "Voting helps when the right answer gets the most votes: if wrong answers agree, that needs one sample right more than half the time; scattered wrong answers let it win with less. A real checker beats voting whenever you have one.",
     "Thinking costs tokens and latency on every request, so set effort per route from your own evals.",
   ],
   questions: [
@@ -165,14 +166,14 @@ assert any_right(0.4, 5) > majority(0.4, 5)    # a checker beats voting
       answer: "Getting better answers by spending more computation when the model answers, instead of training a bigger model.\n\nThe budget can go to longer thinking in one sample, to many samples with a vote, or to many samples with a checker that keeps the best. On hard reasoning tasks, accuracy keeps rising as this budget grows. One study found that, matched for compute, a smaller model with a well spent budget can beat a model many times its size on problems it can partly solve." },
     { id: "explain-bon", level: "hard", kind: "explain",
       q: "Compare self-consistency and best-of-n with a verifier. When would you pick each?",
-      answer: "- Self-consistency samples n answers and keeps the most common. It needs no checker, only answers you can compare, and works when one sample is right more than half the time and wrong answers scatter.\n- Best-of-n scores each sample with a checker (tests, a math checker, a reward model) and keeps the best. It can find a right answer only one sample found, but it is only as good as the checker.\n\nWith unit tests, pick best-of-n. With short answers and no checker, vote. Both cost n times the tokens, so stop early once a clear winner appears." },
+      answer: "- Self-consistency samples n answers and keeps the most common. It needs no checker, only answers you can compare, and works when the right answer gets the most votes: with agreeing wrong answers that means a sample right more than half the time, with scattered ones less.\n- Best-of-n scores each sample with a checker (tests, a math checker, a reward model) and keeps the best. It can find a right answer only one sample found, but it is only as good as the checker.\n\nWith unit tests, pick best-of-n. With short answers and no checker, vote. Both cost n times the tokens, so stop early once a clear winner appears." },
     { id: "explain-prompt", level: "medium", kind: "explain",
       q: "How should prompting change for a reasoning model?",
       answer: "State the goal, the constraints and what a good answer looks like, and put all the context in up front. Ask for the checks that matter, such as running the tests before answering.\n\nDrop rigid step-by-step scripts and \"think step by step\": the model already plans, and a fixed script can make it worse. Leave the output limit room for thinking, and tune the effort setting per route on your own evals." },
     { id: "trap-vote", level: "easy", kind: "trap",
       claim: "Taking a majority vote over more samples always improves accuracy.",
       truth: false,
-      why: `Only when one sample is right more than half the time. At ${PP} with agreeing wrong answers, ${PN} votes are right just ${pct(pMaj)} of the time.` },
+      why: `Not when the wrong answers agree and one sample is right under half the time: at ${PP}, ${PN} votes are right just ${pct(pMaj)} of the time. Scattered wrong answers are the exception.` },
     { id: "trap-small", level: "hard", kind: "trap",
       claim: "On some problems, a smaller model given more test-time compute can beat a much larger model, at the same total compute.",
       truth: true,

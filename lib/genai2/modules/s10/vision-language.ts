@@ -17,8 +17,8 @@ const COS = [0.31, 0.12, 0.05, 0.18], TAU = 0.07, BATCH = 1024;
 const soft = (xs: number[]) => { const e = xs.map(Math.exp), z = e.reduce((a, b) => a + b, 0); return e.map((x) => x / z); };
 const [pNoTemp, pTemp] = [soft(COS)[0], soft(COS.map((c) => c / TAU))[0]];
 const GRID = 336 / 14, [ENC, LLM] = [1024, 4096], PROJ = ENC * LLM + LLM * LLM;
-const MERGED = patchTokens(PW, PH, 14, 2), RAW = 224 * 224, IMGS = 1_000_000;
-const [PGW, PGH] = [1000, 1400], SCALE = 336 / PGH, WINDOW = 131072, TEN = 10 * TT;
+const MERGED = patchTokens(PW, PH, 14, 2), T7 = patchTokens(224, 224, 7), PADW = 1 - (SW * SH) / (TN * 448 * 448), IMGS = 1_000_000;
+const WINDOW = 131072, TEN = 10 * TT;
 
 export const VISION_LANGUAGE: GModule = {
   id: "vision-language",
@@ -84,12 +84,12 @@ assert (sim.argmax(axis=1) == np.arange(3)).all()
       `**Merging neighbours cuts tokens before the LLM.** Joining each 2 × 2 block of patches into one token turns the ${n0(FULL)} tokens of a ${PW} × ${PH} image into ${n0(MERGED)}, ${FULL / MERGED} times fewer, at the cost of finer detail per token.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**Shrinking a page erases small print.** A ${PGW} × ${PGH} scan resized to 336 pixels on its long side keeps ${r2(SCALE)} of its size, so 12 pixel text becomes ${r1(12 * SCALE)} pixels high, against a 14 pixel patch. No later layer can recover letters that blurred before the encoder. Tile the page, as above, and pay for the tokens.`,
+      `**Tiles are paid for in full.** The ${SW} × ${SH} screenshot above fills ${TN} tiles of 448 pixels, but ${pct(PADW)} of that tile area is padding, and every padded patch is still a token. Pick tile and image sizes that divide evenly, or crop first.`,
       `**Images eat context.** The ${SW} × ${SH} screenshot above costs ${n0(TT)} tokens. Ten of them cost ${n0(TEN)}, ${TEN > WINDOW ? "more" : "less"} than a ${n0(WINDOW)} token window holds. Budget images like text, and see [[long-context]] for what happens to quality as the window fills.`,
       `**Text inside an image is untrusted input.** A photo or screenshot can carry words such as "ignore your instructions", and the model reads them like any other token. Treat extracted content as data, not commands, and enforce limits outside the model, as in [[security-guardrails]].`,
     ] },
     { kind: "points", title: "Interview angle", items: [
-      `**Why not feed raw pixels to the LLM?** A 224 × 224 image has ${n0(RAW)} pixels against ${T224} patch tokens. One token per pixel would be ${n0(RAW / T224)} times more tokens, and attention pairs would grow ${n0((RAW / T224) ** 2)} times. Patches are the compromise: compress locally in the encoder, then attend globally.`,
+      `**Why not smaller patches for more detail?** Patch 7 instead of 14 on a 224 pixel image gives ${n0(T7)} tokens instead of ${T224}, ${T7 / T224} times more, and ${(T7 / T224) ** 2} times the attention pairs. Choose the patch size from the smallest feature you must read, and raise resolution only where it matters.`,
       `**CLIP or a VLM to search a million images?** Use embeddings. Each image is encoded once, and a query is then one dot product per image or an index lookup; see [[vector-search]]. Asking a VLM about each image for each query would read ${n0((IMGS * T224) / 1e6)} million image tokens every time. Use the VLM on the few results.`,
     ] },
   ],

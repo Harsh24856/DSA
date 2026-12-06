@@ -14,10 +14,10 @@ const FAST = cascadeMs({ ...VOICE, endpoint: 100 });
 
 // points: first clause against first sentence, audio frames against text tokens, end-of-turn pauses, tokens heard, transcript errors, a slow tool call
 const extra = (t: number) => ((t - 1) / RS) * 1000, [CLAUSE, SENT] = [6, 15];
-const [WPM, TPW] = [150, 1.3], SPEECH_TPS = (WPM * TPW) / 60, TXT = WPM * TPW, FRM = melFrames(60);
+const [WPM, TPW] = [150, 1.3], TXT = WPM * TPW, FRM = melFrames(60);
 const PAUSE = 300, cutIn = (w: number) => Math.exp(-w / PAUSE), WAITS = [150, 300, 800];
-const HEARD_S = 2, heardTok = Math.round(HEARD_S * SPEECH_TPS), speakS = RT / SPEECH_TPS;
-const [WER, WORDS] = [0.05, 20], anyWrong = 1 - (1 - WER) ** WORDS, TOOL = 3000;
+const [STG, P_MISS] = [Object.keys(VOICE).length, 0.05], anyMiss = 1 - (1 - P_MISS) ** STG, [RTF, AUDIO_S] = [1.2, 10];
+const [WER, WORDS] = [0.05, 20], anyWrong = 1 - (1 - WER) ** WORDS;
 
 export const VOICE_REALTIME: GModule = {
   id: "voice-realtime",
@@ -71,15 +71,15 @@ assert abs((last + 1) * hop / rate - 1.3) < 0.02
     { kind: "points", title: "How it works", items: [
       `**Speech starts at a clause, not at the first token.** Text to speech needs a few words to sound natural. At ${RS} tokens a second, waiting for ${CLAUSE} tokens adds ${n0(extra(CLAUSE))} ms, and a ${SENT} token sentence ${n0(extra(SENT))} ms, after the first token. All ${RT} tokens would add ${n0(extra(RT))} ms. Pick the earliest break that sounds right.`,
       `**Audio has far more frames than text has tokens.** A minute of speech is ${n0(FRM)} frames at one per ${AUDIO.hopMs} ms, but about ${WPM} words, roughly ${n0(TXT)} text tokens at ${TPW} tokens a word. That is ${n0(FRM / TXT)} times more positions, so audio models shorten the sequence with downsampling or a codec before the main network.`,
-      `**End-of-turn is a bet on pause length.** Suppose pauses inside a turn are random with a mean of ${PAUSE} ms (an assumed model, not data). Waits of ${WAITS[0]}, ${WAITS[1]} and ${WAITS[2]} ms then cut in on ${WAITS.map((w) => pct(cutIn(w))).join(", ")} of those pauses. Longer waits interrupt less but add delay, so better detectors also use the words.`,
+      `**End-of-turn is a bet on pause length.** Suppose pauses inside a turn are exponentially distributed with a mean of ${PAUSE} ms (an assumption, not data). Then a wait of ${WAITS[0]}, ${WAITS[1]} or ${WAITS[2]} ms cuts in on e^(-wait/${PAUSE}) = ${WAITS.map((w) => pct(cutIn(w))).join(", ")} of pauses. Longer waits interrupt less but add delay. Measure your own pauses.`,
     ] },
     { kind: "points", title: "Where it breaks", items: [
-      `**The LLM finishes long before the voice does.** ${RT} tokens take ${RT / RS} s to write but ${speakS.toFixed(0)} s to speak, at about ${SPEECH_TPS.toFixed(2)} tokens a second. If the user cuts in after ${HEARD_S} s, only about ${heardTok} tokens were heard. Trim the history to those, using timestamps from the speech model, or later turns refer to words nobody heard.`,
+      `**The ${TOTAL} ms is typical, not guaranteed.** The budget has ${STG} stages. If each misses its own 95th percentile time on ${pct(P_MISS)} of turns, independently, at least one stage is slow on ${pct(anyMiss)} of turns. Track the end-to-end 95th percentile and the slowest stage per turn, not only stage averages.`,
       `**Transcript slips reach the LLM as fact.** If each word is misheard with chance ${pct(WER)}, independently, a ${WORDS} word request has at least one error ${pct(anyWrong)} of the time. The LLM cannot hear the audio, so a wrong digit or name stays wrong. Read numbers and names back to the caller, and keep the audio for review.`,
     ] },
     { kind: "points", title: "Interview angle", items: [
       `**How do you measure a voice agent?** Time from the user's last sound to the agent's first sound, at the 50th and 95th percentile: ${TOTAL} ms by design here, and a second is already awkward. Add the rate of wrongful interruptions, word error on real calls, and task success. Averages hide the slow turns that people remember.`,
-      `**A tool call takes ${TOOL / 1000} s. What does the user hear?** Silence for ${n0(TOOL)} ms, ${(TOOL / TOTAL).toFixed(1)} times the whole ${TOTAL} ms budget. Let the model write one short sentence ahead of the call, and speak it while the tool runs. See [[tool-calling]].`,
+      `**What does "faster than real time" mean for speech output?** The voice must produce audio at least as fast as it plays. At a real-time factor of ${RTF} (${RTF} s of compute per second of audio), a ${AUDIO_S} s reply started with no buffer stalls for ${((RTF - 1) * AUDIO_S).toFixed(0)} s in total. Buffer that much first, or use a faster voice.`,
     ] },
   ],
   keyPoints: [
