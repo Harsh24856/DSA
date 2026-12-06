@@ -11,6 +11,7 @@ import { LABS } from "./labs/index.ts";
 import { EXTRAS } from "./extras/index.ts";
 import { FACTS } from "../landingFacts.ts";
 import type { Block, Stage } from "./types.ts";
+import { NC_GROUPS, NEETCODE } from "./practice.ts";
 
 const mulberry32 = (a: number) => () => {
   a = (a + 0x6d2b79f5) | 0;
@@ -100,6 +101,7 @@ const python = (code: string) => { const f = join(tmp, "q.py"); writeFileSync(f,
 let rnd = 11;
 const rand = () => (rnd = (rnd * 1103515245 + 12345) % 2147483648) / 2147483648;
 try {
+assert.deepEqual(STAGES.flatMap(st => st.modules.map(x => x.id)).filter(i => !(i in MODULES)), [], "every roadmap module is built (the depth bar below covers them all)");
 for (const [id, m] of Object.entries(MODULES)) {
   assert.equal(entry(id)?.built, true, `${id} is built`);
   assert.equal(m.id, id, `${id}: id matches its key`);
@@ -142,6 +144,19 @@ for (const [id, m] of Object.entries(MODULES)) {
   assert.ok(visual >= 3, `${id}: at least 3 visual blocks`);
   assert.ok(visual > text, `${id}: visual blocks outnumber text blocks`);
   for (const b of m.blocks) if (b.kind === "text") assert.ok(b.md.split(/\s+/).length <= 80, `${id}: text block over 80 words`);
+  const titles = m.blocks.flatMap(b => (b.kind === "points" ? [b.title] : []));
+  assert.equal(new Set(titles).size, titles.length, `${id}: each points title used once`);
+  for (const b of m.blocks) if (b.kind === "points") {
+    assert.ok(["How it works", "Where it breaks", "Interview angle"].includes(b.title), `${id}: points title`);
+    const [lo, hi] = { "How it works": [3, 6], "Where it breaks": [2, 4], "Interview angle": [2, 3] }[b.title];
+    assert.ok(b.items.length >= lo && b.items.length <= hi, `${id}/${b.title}: ${lo} to ${hi} items`);
+    for (const it of b.items) {
+      assert.ok(it.startsWith("**"), `${id}/${b.title}: an item starts with a bold lead`);
+      assert.ok(it.trim().split(/\s+/).length <= 60, `${id}/${b.title}: an item is over 60 words`);
+    }
+  }
+  // depth bar (as in tools/genai_audit.ts): all three points blocks (the worked example is the predict block required above)
+  for (const t of ["How it works", "Where it breaks", "Interview angle"]) assert.ok((titles as string[]).includes(t), `${id}: missing the "${t}" points block`);
   assert.ok(m.questions.length >= 12 && m.questions.length <= 20, `${id}: 12 to 20 questions`);
   const kinds = new Set(m.questions.map(x => x.kind));
   for (const k of ["concept", "explain", "trap"]) assert.ok(kinds.has(k as never), `${id}: has a ${k} question`);
@@ -169,7 +184,7 @@ const linkErrors = (id: string, texts: string[]) => texts.flatMap(t => [...t.mat
 assert.deepEqual(linkErrors("self-attention", ["See [[nope]].", "Builds on [[tokenisation-bpe]] and [[decoding|this]] (next).", "Uses [[decoding]]."]),
   ["self-attention: link to unknown module nope", "self-attention: forward link to decoding needs \"later\" or \"next\" nearby"], "link check catches unknown and unmarked forward links");
 for (const [id, m] of Object.entries(MODULES)) {
-  const shown = [m.hook, ...m.keyPoints, ...m.blocks.flatMap(b => (b.kind === "text" ? [b.md] : b.kind === "predict" ? [b.why] : [])),
+  const shown = [m.hook, ...m.keyPoints, ...m.blocks.flatMap(b => (b.kind === "text" ? [b.md] : b.kind === "points" ? b.items : b.kind === "predict" ? [b.why] : [])),
     ...m.questions.flatMap(x => (x.kind === "trap" ? [x.claim, x.why] : x.kind === "explain" ? [x.q, x.answer] : [x.q, x.why]))];
   assert.deepEqual(linkErrors(id, shown), [], `${id}: module links`);
   const total = (JSON.stringify(m).match(LINK) ?? []).filter(l => ids.includes(l.slice(2).split(/[|\]]/)[0])).length;
@@ -210,6 +225,14 @@ for (const p of EXTRAS) {
   const qids = p.sections.flatMap((s) => (s.questions ?? []).map((q) => q.id));
   assert.equal(new Set(qids).size, qids.length, `${p.id}: question ids are unique`);
   assert.ok(!text.includes("\u2014") && !/\bModules? \d/.test(text), `${p.id}: no em dashes or old module numbers`);
+}
+
+// NeetCode practice list: unique ids, real modules, NeetCode links, known groups
+assert.equal(new Set(NEETCODE.map((p) => p.id)).size, NEETCODE.length, "NeetCode ids are unique");
+for (const p of NEETCODE) {
+  for (const m of [p.module, ...(p.also ?? [])]) assert.ok(ids.includes(m), `NeetCode ${p.id}: unknown module ${m}`);
+  assert.ok(p.url.startsWith("https://neetcode.io/"), `NeetCode ${p.id}: url`);
+  assert.ok(NC_GROUPS.includes(p.group), `NeetCode ${p.id}: unknown group ${p.group}`);
 }
 
 console.log(`genai ok: ${STAGES.length} stages, ${ids.length} modules, ${Object.keys(MODULES).length} built`);

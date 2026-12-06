@@ -1,8 +1,9 @@
 // Stage 7: measuring a RAG system, retrieval and generation apart. Every number below is computed here or in s7.calc.ts.
 import type { GModule } from "../../types.ts";
-import { dcg, ndcg, precisionAt, recallAt, rr, wilson } from "../../stages/s7.calc.ts";
+import { chunkStarts, dcg, ndcg, precisionAt, recallAt, rr, wilson } from "../../stages/s7.calc.ts";
 
 const r2 = (x: number) => x.toFixed(2);
+const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 const r3 = (x: number) => x.toFixed(3);
 const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
 
@@ -24,6 +25,19 @@ const G = [3, 2, 0], dcgG = dcg(G);
 const PG = ["a", "b", "c", "d"], PR = new Set(["b", "d", "x"]), p4 = precisionAt(PG, PR, 4);
 // trap: noise on 50 questions
 const [TN, TP, TNEW] = [50, 0.8, 0.84], [tlo, thi] = wilson(TP, TN);
+// points: a failure tally, k matched to the prompt, what faithfulness misses (completeness), noise tokens, abstention, incomplete labels, slices, labels that follow the text, an end-to-end ceiling
+const TALLY = [["parsing", 10], ["retrieval", 24], ["generation", 18], ["a wrong label", 6]] as const, [TN200, tallyBad] = [200, TALLY.reduce((a, [, n]) => a + n, 0)];
+const biggest = TALLY.reduce((a, b) => (b[1] > a[1] ? b : a));
+const [K5R, K20R] = [0.8, 0.95];
+const [FC, FN, FG] = [4, 3, 2];
+const [NK, NT, NREL] = [5, 300, 2], noiseTok = (NK - NREL) * NT;
+const [UQ, UD, AQ, AR] = [40, 28, 160, 8];
+const [LRET, LTRUE, LLAB] = [3, 3, 1];
+const [SA, SAR, SB, SBR] = [0.9, 0.92, 0.1, 0.2], sliceMean = SA * SAR + SB * SBR;
+const [ADOC, ASPAN] = [2000, [700, 780]] as const;
+const hitIdx = (size: number, ov: number) => chunkStarts(ADOC, size, ov).flatMap((st, i) => (st < ASPAN[1] && st + size > ASPAN[0] ? [i] : []));
+const [hitA, hitB] = [hitIdx(300, 60), hitIdx(512, 64)];
+const [CR, CC, TARGET] = [0.8, 0.9, 0.85];
 
 export const RAG_EVALS: GModule = {
   id: "rag-evals",
@@ -88,6 +102,22 @@ assert avg == [${r3(mRec)}, ${r3(mRr)}, ${r3(mNd)}]
 assert scores[2] == (0, 0, 0)               # query 3 found nothing: look at it first
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Count the failures, then fix the biggest group.** Of ${TN200} questions, say ${tallyBad} were wrong: ${TALLY.map(([k, n]) => `${n} from ${k}`).join(", ")}. ${biggest[0][0].toUpperCase() + biggest[0].slice(1)} is the biggest group, ${biggest[1]} of ${tallyBad} (${((biggest[1] / tallyBad) * 100).toFixed(0)}%). The same tally picks which technique in [[advanced-rag]] to try first.`,
+      `**Report recall at the k you send.** If 5 chunks go to the model, recall@5 is what it sees: ${K5R.toFixed(2)} here. Recall@20 of ${K20R.toFixed(2)} only describes the pool a reranker could work from, as in [[hybrid-rerank]], so report both and do not mix them.`,
+      `**Faithfulness cannot see what is left out.** An answer with ${FC} claims, all supported, scores ${(1).toFixed(2)}. But if the question needs ${FN} facts and it gives ${FG}, its answer completeness (recall against the reference answer) is ${(FG / FN).toFixed(2)}. Pair faithfulness with that reference check.`,
+      `**Precision@k is a token bill.** If ${NK} chunks of ${NT} tokens go in and ${NREL} are relevant, precision@${NK} is ${(NREL / NK).toFixed(1)} and ${NK - NREL} × ${NT} = ${n0(noiseTok)} tokens per question are noise the model must read past, and sometimes follows.`,
+      `**False refusals are the cost of safe answers.** On ${AQ} answerable questions the system refused ${AR}: ${Math.round((AR / AQ) * 100)}%. On ${UQ} unanswerable ones it declined ${UD}: ${Math.round((UD / UQ) * 100)}%. A prompt that refuses more raises both numbers, so the second rises only at the price of the first.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Incomplete labels punish good retrieval.** If ${LTRUE} of the ${LRET} retrieved chunks truly answer the question but only ${LLAB} is labelled, precision@${LRET} reads ${(LLAB / LRET).toFixed(2)} instead of ${(LTRUE / LRET).toFixed(2)}. Review the misses by hand before blaming the retriever, and add the extra chunks to the labels.`,
+      `**A mean can hide a whole slice.** If ${Math.round(SA * 100)}% of questions score ${SAR} recall and ${Math.round(SB * 100)}% (say, exact IDs) score ${SBR}, the mean is ${sliceMean.toFixed(3)}. The weak slice moves it by only ${((SAR - sliceMean) * 100).toFixed(1)} points, so report each slice.`,
+      `**Labels tied to chunk ids break when chunking changes.** An answer at tokens ${ASPAN[0]} to ${ASPAN[1]} of a ${n0(ADOC)} token document lies in chunks ${hitA.join(" and ")} (counting from 0) at size 300 with overlap 60, but only in chunk ${hitB.join(" and ")} at size 512 with overlap 64. Label the source span, and map it to chunks when the eval runs.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**What recall@k is good enough?** Multiply, to see the ceiling. If recall@5 is ${CR} and the model answers right ${Math.round(CC * 100)}% of the time when given the right chunk, about ${CR} × ${CC} = ${(CR * CC).toFixed(2)} of questions are right. Raise whichever factor is lower. To reach ${TARGET} with a ${Math.round(CC * 100)}% model, recall@5 must be ${(TARGET / CC).toFixed(2)}.`,
+      `**Do you need labelled chunks for everything?** No. Retrieval metrics (recall, MRR, nDCG) need them. Faithfulness and answer relevance can be scored by a judge model with no labels, as the reference-free approach cited below does, but check that judge against some human labels.`,
+    ] },
   ],
   keyPoints: [
     "Measure retrieval and generation separately, so a bad answer points to the half that failed.",

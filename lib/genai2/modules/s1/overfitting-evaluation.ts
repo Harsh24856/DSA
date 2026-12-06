@@ -30,6 +30,11 @@ const accQ = (AP.filter((s) => s >= 0.5).length + AN.filter((s) => s < 0.5).leng
 const winsQ = Math.round(aucQ * AP.length * AN.length);
 const lossQ = AP.flatMap((a) => AN.filter((b) => a < b).map((b) => `${a} against ${b}`));
 
+// points: the noise floor, the highest degree, weight decay, F1 against the mean
+const NOISE2 = POLY.noise ** 2, bestVal = DEGREES[BEST_DEG].val, topDeg = DEGREES[DEGREES.length - 1];
+const [DLR, DLAM] = [0.1, 0.01], decay = 1 - 2 * DLR * DLAM;
+const [HP, HR] = [0.9, 0.1], hMean = (HP + HR) / 2, hF1 = (2 * HP * HR) / (HP + HR);
+
 export const OVERFITTING_EVALUATION: GModule = {
   id: "overfitting-evaluation",
   stage: 1,
@@ -63,6 +68,12 @@ export const OVERFITTING_EVALUATION: GModule = {
       answer: `Accuracy ${pct(accNo)}, recall 0%`, wrong: [`Accuracy ${pct(accNo)}, recall ${pct(accNo)}`, `Accuracy ${pct(NPOS / NALL)}, recall 0%`, "Accuracy 50%, recall 50%"],
       why: `It is right on all ${NALL - NPOS} good emails, so accuracy is ${NALL - NPOS} / ${NALL.toLocaleString("en-US")} = ${pct(accNo)}. It catches none of the ${NPOS} spam, so recall is 0 / ${NPOS} = 0%. On a rare class accuracy hides everything; precision and recall do not.`,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Bias, variance and noise.** Expected squared error on new points is bias² + variance + noise. Bias is error from a family too stiff for the truth; variance is how much the fit moves when the training sample changes. The noise, variance ${fmt(NOISE2)} here, is a floor no model beats. The best validation error, at degree ${BEST_DEG}, is ${fmt(bestVal)}.`,
+      `**Flexibility moves the trade.** Each added degree lowers bias and raises variance, so validation error is U shaped. A degree ${topDeg.deg} fit has ${topDeg.deg + 1} coefficients for ${POLY.tx.length} points, one each, so its training error is about 0.`,
+      `**L2 is weight decay.** The penalised loss is loss + λ Σ w². Its gradient adds 2 λ w, so each step first shrinks every weight by 1 - 2 lr λ (${fmt(decay)} for lr ${DLR}, λ ${DLAM}) and then applies the usual update. A big weight must keep earning its size.`,
+      `**F1 punishes imbalance.** The harmonic mean sits near the smaller of the two numbers. Precision ${HP} with recall ${HR} averages ${fmt(hMean)} but has F1 ${fmt(hF1)}, so high precision cannot hide a poor recall.`,
+    ] },
     { kind: "text", md: "**Scores and thresholds.** A classifier's score from 0 to 1 is its probability for yes, made by sigmoid ([[loss-gradient-descent]]). It says yes when the score clears a threshold, and moving the threshold trades one kind of mistake for the other." },
     { kind: "play", id: "s1-threshold" },
     { kind: "text", md: "**Which metric?** **Precision** asks: when the model says yes, how often is it right? **Recall** asks: of all the real yeses, how many did it find? **F1** is their harmonic mean, high only when both are.\n\nPick by the cost of each mistake. A spam filter that hides a real email is worse than one that lets spam through, so favour precision. A cancer screen should favour recall." },
@@ -108,6 +119,16 @@ assert 3 <= best <= 6                                   # neither the straight l
 assert scores[1] > scores[best] and scores[9] > scores[best]
 `,
     },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Leakage.** Anything that moves validation or test information into training inflates the score: the same example, or a near copy, on both sides of the split, or a shuffled time series that lets the model train on the future. Split by user or by date when rows are not independent.`,
+      `**Too few positives.** With ${NPOS} spam in ${NALL.toLocaleString("en-US")} emails, one missed spam moves recall by ${pct(1 / NPOS)}. A score from so few positives is a wide guess: collect more, or report the spread across folds.`,
+      `**Shift.** Validation tells you about data like the training data. If deployed inputs differ, such as new users or a new season, the score does not carry over, so keep measuring after launch.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**"How would you spot leakage?"** A score that is too good, one feature carrying almost all the weight, or a validation score far above the first live results. Then ask of that feature: would it exist at the moment of prediction?`,
+      `**"ROC-AUC or precision and recall?"** With few positives, the false positive rate stays small because negatives are many, so ROC-AUC can look good while precision is poor. Precision and recall show the rare class directly.`,
+      `**"What does a learning curve show?"** Plot training and validation error against the number of training examples. Curves that meet at a high error call for a richer model; a gap that stays open calls for more data or regularisation.`,
+    ] },
   ],
   keyPoints: [
     "Overfitting fits the noise in the training data: training error is low and validation error is much higher. Underfitting is high error on both.",

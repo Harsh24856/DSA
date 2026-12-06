@@ -19,6 +19,12 @@ const blockF = (d: number) => 2 * (4 + 8) * d * d, crossN = (d: number) => block
 const DX = 4096;
 if (crossN(CD) !== 6 * CD) throw new Error("block crossover");
 
+// points: writes to the stream, FFN rows, stream growth, rounding, the original FFN ratio, training FLOPs
+const writes = 2 * CL, dff = 4 * CD, lastRel = 1 / Math.sqrt(writes);
+const wBase = 12 * CL * CD * CD, wDeep = 12 * (2 * CL) * CD * CD, wWide = 12 * CL * (2 * CD) * (2 * CD);
+const ffnW = (m: number) => 4 + 2 * m, [WIDE, NARROW] = [8, 2];
+const [DR, ORIG_D, ORIG_FF, TOKENS] = [4096, 512, 2048, 1e9], swiR = (8 * DR) / 3, swiRound = Math.ceil(swiR / 256) * 256, trainFlops = 6 * cTotal * TOKENS;
+
 export const TRANSFORMER_BLOCK: GModule = {
   id: "transformer-block",
   stage: 4,
@@ -90,6 +96,19 @@ assert np.allclose(block(x, zero), x)           # zero sublayers: the residual p
 `,
     },
     { kind: "text", md: "**Modern defaults.** RMSNorm is the usual norm. SwiGLU replaces the plain ReLU FFN: a gate branch and an up branch are multiplied, then projected down. With three matrices instead of two, the hidden width is cut to about 8d/3 to keep the weights equal." },
+    { kind: "points", title: "How it works", items: [
+      `**The stream is the embedding plus ${writes} edits.** With ${CL} blocks, each token's final vector is its embedding plus ${writes} updates, two per block, because every sublayer only adds. A late layer can read what an early one wrote: the stream is a shared bus.`,
+      `**The FFN is a sum of ${n0(dff)} rows.** The first matrix scores the token against ${n0(dff)} hidden units. The output is the sum of the down-projection rows, each weighted by its unit's activation: \`sum_j act_j × row_j\`. Each unit is a detector that adds its row when it fires, which is why FFNs are often read as a memory.`,
+      `**Depth is linear, width is squared.** Block weights are about 12d² per block. At d = ${CD} and ${CL} blocks that is ${n0(wBase)}. Doubling the blocks gives ${n0(wDeep)}, twice as many. Doubling the width gives ${n0(wWide)}, four times as many. So width is the steeper lever for weight count.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Late blocks are small edits.** Take the variance-adds picture of [[deep-nets-train]], with every update of unit size: the last update is about ${lastRel.toFixed(2)} of the stream's size, the first block's about 1. In a pre-norm model, depth then adds ever finer corrections, and each late block changes the stream by a smaller fraction.`,
+      `**8d / 3 is rarely a whole number.** At d = ${n0(DR)} it is ${swiR.toFixed(2)}. Implementations round the hidden width up to a multiple of 256 for hardware, here ${n0(swiRound)}, so the weight match with a 4d FFN is close, not exact.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**What does a wider or narrower FFN trade?** Going from 4d to ${WIDE}d lifts the block from ${ffnW(4)}d² to ${ffnW(WIDE)}d², ${(ffnW(WIDE) / ffnW(4)).toFixed(2)} times; ${NARROW}d gives ${ffnW(NARROW)}d², ${(ffnW(NARROW) / ffnW(4)).toFixed(2)} times. The original base transformer chose 4d (${ORIG_D} and ${n0(ORIG_FF)}). It is a convention. Wider buys hidden units (capacity) and costs matching FLOPs per token, 2 per weight; narrower saves both.`,
+      `**How would you estimate training compute?** Take about 6 FLOPs per weight per token: 2 forward and 4 backward, ignoring attention scores. For the ${n0(cTotal)}-weight model above on ${n0(TOKENS)} tokens that is ${trainFlops.toExponential(1)} FLOPs. Divide by the chip's sustained speed, not its peak, for time.`,
+    ] },
   ],
   keyPoints: [
     "A block is attention (tokens exchange information) then an FFN (each token processed alone with shared weights).",

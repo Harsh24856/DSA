@@ -9,6 +9,11 @@ const [NA2, NT2] = [8, 30], add1 = glue(NA2, NT2 + 1).pairs - glue(NA2, NT2).pai
 // output: messages on a stdio stream
 const MSGS = ["server/discover", "tools/list", "tools/call", "notifications/cancelled"];
 
+// points: tool list size over servers, polling a long task, one app against many
+const [SV, TPS, TDEF] = [6, 15, 150], listTok = SV * TPS * TDEF;
+const [TASK_S, POLL_S] = [90, 5], polls = Math.ceil(TASK_S / POLL_S);
+const [ONE_TOOLS] = [20], one = glue(1, ONE_TOOLS);
+
 export const MCP_A2A: GModule = {
   id: "mcp-a2a",
   stage: 8,
@@ -95,6 +100,20 @@ assert "error" not in reply and reply["result"]["isError"]
         ["Wire format", "JSON-RPC 2.0 over stdio or HTTP", "JSON-RPC 2.0, gRPC or REST bindings"],
       ],
     },
+    { kind: "points", title: "How it works", items: [
+      "**The client routes calls by name.** It merges every server's tool list into one list for the model, remembering which server owns each name. When the model calls a name, the client sends the call to that server and returns the result. If a server's tools change, the client must refresh its list.",
+      `**Every connected server adds to each prompt.** Assume ${SV} servers with ${TPS} tools each at ${TDEF} tokens per definition: ${SV} × ${TPS} × ${TDEF} = ${n0(listTok)} tokens before the user says anything. Keep that prefix identical between calls so it can be cached ([[context-caching]]), and connect only the servers a task needs.`,
+      `**A long A2A task is followed, not waited on.** The A2A documentation describes two ways to get updates: a streaming connection the server pushes events down, and a push notification to a webhook the client registers. The alternative is asking for the task's state on a timer: a ${TASK_S} s task checked every ${POLL_S} s is ${polls} requests.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      "**An approval can go stale.** A server can change its tool list or descriptions after you approved it, so an approval covers what you saw, not what it serves later. Re-ask when definitions change, and pin versions where you can. The model reads those descriptions, so [[security-guardrails]] applies.",
+      "**Two servers can offer the same tool name.** A search tool from two servers leaves the model, and your router, unsure which is meant. Prefix names with the server name, or expose only one. Many near-identical tools also hurt selection, as in [[tool-calling]].",
+      "**Pass the user's own credentials through.** If a server runs every request with its own admin credentials, any user, or any injected text, reaches all it can. Forward each user's limited credentials and check permissions in the server, not in the prompt.",
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**When is MCP worth it?** The saving is the N × M count. With one app and ${ONE_TOOLS} tools, pairwise glue is ${one.pairs} connectors and a protocol needs ${one.protocol}: no gain. It pays when several apps or teams share tools. One app with its own code can keep plain functions.`,
+      "**Is MCP the same as function calling?** No. Function calling is how a model asks for a tool. MCP is how an app finds and calls tools that live in other programs. An MCP client turns a server's tools into function-calling definitions, so the two work together.",
+    ] },
   ],
   keyPoints: [
     "MCP is an open protocol that lets any AI app use any tool or data source through one standard, turning N × M connectors into N + M.",

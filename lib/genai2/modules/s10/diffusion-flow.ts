@@ -1,6 +1,6 @@
 // Stage 10: diffusion and flow matching. Every number below is computed here or in s10.calc.ts.
 import type { GModule } from "../../types.ts";
-import { cfg, cosineBar, eulerCurved, eulerStraight, linearBar, r2, T } from "../../stages/s10.calc.ts";
+import { cfg, cosineBar, eulerCurved, eulerStraight, linearBar, n0, r2, snr, T } from "../../stages/s10.calc.ts";
 import { EULER } from "../../stages/s10.flows.ts";
 
 const MID = 500, LS = Math.sqrt(linearBar(MID)), CS = Math.sqrt(cosineBar(MID));
@@ -10,6 +10,13 @@ const { x1, data } = EULER, ONE_S = eulerStraight(x1, data, 1), ONE_C = eulerCur
 const [GU, GC, GW] = [0.2, 0.5, 7], G = cfg(GU, GC, GW);
 // numeric: signal at step 250
 const Q = 250, QL = Math.sqrt(linearBar(Q));
+
+// points: clean estimate from predicted noise, a training step, latent size, resolution and SNR, terminal signal, sampling passes, autoregressive passes
+const amp = (t: number) => Math.sqrt((1 - linearBar(t)) / linearBar(t));
+const [TT, XT, VT] = [0.25, (1 - 0.25) * data + 0.25 * x1, x1 - data], VGUESS = 1.5;
+const [SIDE, F, CH] = [512, 8, 4], RAWV = SIDE * SIDE * 3, LATS = SIDE / F, LATV = LATS * LATS * CH;
+const SNR500 = snr(linearBar(MID)), END = Math.sqrt(linearBar(T));
+const [STEPS, FEW, PATCH] = [50, 4, 2], CALLS = STEPS * 2, FEWCALLS = FEW * 2, ARTOK = (LATS / PATCH) ** 2;
 
 export const DIFFUSION_FLOW: GModule = {
   id: "diffusion-flow",
@@ -63,6 +70,19 @@ assert np.allclose(x, x0)                      # a straight path needs one step
 `,
     },
     { kind: "text", md: `**Guidance.** Classifier-free guidance runs the model twice, with and without the prompt, and pushes further in the prompt's direction: ε = ε_uncond + w·(ε_cond - ε_uncond). With ε_uncond = ${GU}, ε_cond = ${GC} and w = ${GW}, the guided value is ${r2(G)}. Larger w follows the prompt more closely and gives less variety; too large looks harsh and oversaturated.` },
+    { kind: "points", title: "How it works", items: [
+      `**Predicted noise gives a clean-image estimate.** Rearranging x_t gives x₀ ≈ (x_t - sqrt(1 - abar)·ε̂) ÷ sqrt(abar). An error in ε̂ is multiplied by sqrt((1 - abar) ÷ abar): ${r2(amp(100))} at step 100, ${r2(amp(500))} at step 500, ${r2(amp(900))} at step 900 (linear schedule). Noisy early estimates are the least certain, so samplers move only part of the way.`,
+      `**A flow-matching training step is four lines.** Draw data x₀, noise ε and a time t. Build x_t = (1 - t)·x₀ + t·ε. Compare the network's velocity with ε - x₀. With x₀ = ${data}, ε = ${x1}, t = ${TT}: x_t = ${r2(XT)}, target ${r2(VT)}, and a guess of ${VGUESS} has squared error ${r2((VGUESS - VT) ** 2)}.`,
+      `**Latents shrink the problem at every step.** A ${SIDE} × ${SIDE} RGB image has ${n0(RAWV)} values. An autoencoder that shrinks each side ${F} times and keeps ${CH} channels, as an example, gives ${LATS} × ${LATS} × ${CH} = ${n0(LATV)}, ${RAWV / LATV} times fewer. The decoder turns the final latent back into pixels once.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**The same noise hides less of a larger image.** Averaging a 2 × 2 block of a smooth region keeps its signal and cuts the noise variance 4 times, so a coarse view of a larger image has 4 times the SNR: ${r2(SNR500)} at step ${MID} becomes ${r2(4 * SNR500)}. Big-image models often shift the schedule towards more noise.`,
+      `**The last step of a schedule may not be pure noise.** At step ${T} the linear schedule still keeps sqrt(abar) = ${END.toFixed(3)} of the signal, while sampling starts from pure noise; the cosine schedule reaches about ${cosineBar(T) < 1e-9 ? "0" : r2(cosineBar(T))}. A mismatch like this can show up in image statistics such as overall brightness.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How do you make sampling faster?** Count model calls. ${STEPS} steps with guidance is ${STEPS} × 2 = ${CALLS} passes; a flow model with ${FEW} steps is ${FEWCALLS}, ${CALLS / FEWCALLS} times fewer. Levers: straighter paths, better solvers, distillation to fewer steps, or training the guidance into the model so each step needs one pass.`,
+      `**Why not generate images token by token like text?** It can be done, but it needs ${n0(ARTOK)} sequential calls for a ${LATS} × ${LATS} latent in ${PATCH} × ${PATCH} patches, against ${CALLS} diffusion passes that each handle all positions at once. Autoregressive calls are cheap and reuse a KV cache. Neither wins everywhere; compare on quality and latency.`,
+    ] },
   ],
   keyPoints: [
     "Diffusion adds Gaussian noise to data by a schedule, and trains a network to predict that noise from the noisy input and the step.",

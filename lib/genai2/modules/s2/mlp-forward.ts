@@ -1,5 +1,6 @@
 // Stage 2: stacking neurons into layers, and the forward pass as matrix shapes. Every number below is computed here.
 import type { GModule } from "../../types.ts";
+import { fmt } from "../../stages/s2.flows.ts";
 
 const n0 = (x: number) => x.toLocaleString("en-US");
 const lin = (a: number, b: number) => a * b + b;   // a Linear(a, b) layer: weights plus biases
@@ -14,6 +15,12 @@ const [PB, PH] = [32, 128];
 const BIG = [784, 256, 128, 10];
 // trap: first layer against output layer
 const first = lin(IN, HID), last = lin(HID, OUT);
+
+// points: bias as an extra column, activation memory, the cost of width and depth, a bigger input, size in memory
+const ACTB = 32, actFloats = ACTB * (HID + OUT), weightFloats = mlp([IN, HID, OUT]), crossB = Math.floor(weightFloats / (HID + OUT));
+const addDepth = lin(HID, HID), addWidth = mlp([IN, 2 * HID, OUT]) - mlp([IN, HID, OUT]);
+const SIDE = Math.sqrt(IN), IMG3 = 224 * 224 * 3;
+const bytes = (n: number, per: number) => n0(n * per);
 
 export const MLP_FORWARD: GModule = {
   id: "mlp-forward",
@@ -42,6 +49,12 @@ export const MLP_FORWARD: GModule = {
       caption: "A digit classifier's forward pass: multiply, bend, multiply, then softmax. Take out the ReLU and the two Linear layers collapse into one.",
     },
     { kind: "play", id: "s2-mlp-params" },
+    { kind: "points", title: "How it works", items: [
+      `**The bias is a column in disguise.** Append a 1 to every input row and a row of biases to W, and X W + b becomes (X with a 1 added) times (W with b stacked below). The shapes are (B, ${IN + 1}) and (${IN + 1}, ${HID}): ${n0((IN + 1) * HID)} numbers, the same as Linear(${IN}, ${HID}).`,
+      `**Each hidden unit is a template.** Column j of W1 holds ${IN} weights, one per pixel. Reshape it to ${SIDE} by ${SIDE} and you can see what the unit responds to: its pre-activation is large when the image matches. A hidden layer is ${HID} template matches done at once.`,
+      `**Activations are small until the batch is big.** For a batch of ${ACTB}, the hidden and output values are ${n0(actFloats)} floats, against ${n0(weightFloats)} weights. They match when B is about ${n0(crossB)}. Past that, a bigger batch costs more memory in activations than in weights.`,
+      `**Width and depth cost differently.** Doubling the hidden layer to ${2 * HID} adds ${n0(addWidth)} parameters. Adding one more ${HID}-wide layer adds ${n0(addDepth)}. Depth is the cheaper way to add steps of computation; width scales the first layer with the input size.`,
+    ] },
     {
       kind: "compare",
       head: ["Tensor", "Shape", "Count", "Learned?"],
@@ -85,6 +98,15 @@ print("softmax of [1000, 1001]:", np.round(softmax(np.array([[1000.0, 1001.0]]))
 `,
     },
     { kind: "text", md: "**Wide or deep?** Universal approximation says one hidden layer, wide enough, can approximate any continuous function on a bounded region. It does not say how wide, or whether training will find the weights.\n\nDepth lets later layers reuse features built by earlier ones, so many functions need far fewer units when stacked. That is why real networks are deep, not just wide." },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Flattening forgets neighbours.** A ${IN}-pixel digit is small. A 224 by 224 colour image has ${n0(IMG3)} inputs, so a first layer of ${HID} units alone has ${n0(lin(IMG3, HID))} parameters, and shuffling the pixels the same way for every image would not change what it can learn. The next module, [[cnn]], fixes both.`,
+      `**A bias of the wrong shape can run without error.** (B, H) plus a bias of shape (B,) raises an error unless B equals H (or is 1), and then it quietly adds a different number to each column of every row. Print shapes and check that the bias is (H,); see [[arrays-broadcasting]].`,
+      `**The input size is fixed.** W1 has exactly ${IN} rows, so an image of another size or a longer text cannot go in. Resize or pad first, or use a model that reads a variable number of positions.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Quote the first loss.** With ${OUT} classes and near-equal outputs, cross-entropy at step 0 is ln ${OUT} = ${fmt(Math.log(OUT))} (see [[loss-gradient-descent]]). Far above that, suspect logits that are too large, from a big init, or wrong labels. Suspiciously low, check for label leakage.`,
+      `**Size it in memory.** Weights take 4 bytes each in fp32 and 2 in bf16: ${bytes(weightFloats, 4)} bytes against ${bytes(weightFloats, 2)} for this MLP. One forward pass costs about 2 floating point operations per weight per example, ${n0(2 * weightsOnly([IN, HID, OUT]))} here. Quote both before being asked.`,
+    ] },
   ],
   keyPoints: [
     "A layer computes H = f(X W + b): X is (batch, d_in), W is (d_in, d_out), and b is added to every row.",

@@ -8,6 +8,20 @@ const [P, Q, T] = [0.9, 0.8, 3];
 const within = (k: number) => 1 - (1 - P) * (1 - Q) ** (k - 1);
 // output: a number written as text
 const TOTAL = "12.40";
+// points: an enum as a tree of prefixes, a pattern as states, what the schema costs, the enum that is too big, retries against missing data, failures at scale, mean calls
+const n0 = (x: number) => x.toLocaleString("en-US");
+const ENUM = ["software", "hardware", "travel", "other"];
+const legalNext = (prefix: string) => new Set(ENUM.filter((v) => v.startsWith(prefix) && v.length > prefix.length).map((v) => v[prefix.length])).size;
+const steps = ENUM.flatMap((v) => Array.from({ length: v.length }, (_, i) => legalNext(v.slice(0, i))));      // legal characters at each step of each value
+const forced = steps.filter((x) => x === 1).length;
+const [ALPHA, POS, ACCEPT] = [26, 3, 3], shapeOK = ALPHA ** POS;
+const SCHEMA = { type: "object", properties: { vendor: { type: "string" }, total: { type: "number", exclusiveMinimum: 0 }, currency: { type: "string", pattern: "^[A-Z]{3}$" }, category: { enum: ENUM } }, required: ["vendor", "total", "currency", "category"] };
+const schemaChars = JSON.stringify(SCHEMA).length, schemaTok = Math.floor(schemaChars / 4);
+const [BIGENUM, TOKPER, DAILY] = [500, 3, 10000], bigTok = BIGENUM * TOKPER;
+const withQ = (k: number, q: number) => 1 - (1 - P) * (1 - q) ** (k - 1);
+const [PV, DOCS] = [0.97, 100000], failNow = Math.round(DOCS * (1 - PV)), failAfter = DOCS * (1 - PV) * (1 - Q) ** (T - 1);
+const meanCalls = 1 + (1 - P) + (1 - P) * (1 - Q);                       // call 1, call 2 if 1 failed, call 3 if 1 and 2 failed (T = 3)
+
 
 export const STRUCTURED_OUTPUT: GModule = {
   id: "structured-output",
@@ -75,6 +89,20 @@ print(invoice, "| tries:", tries)
 assert tries == 2 and invoice.currency == "INR" and invoice.total == 12.4
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**An enum is a tree of prefixes.** Take ${ENUM.join(", ")}, typed one character at a time (real tokens are bigger). Only the first character is a real choice: ${legalNext("")} letters are legal. After it, ${forced} of the ${steps.length} steps across all four values have exactly one legal character, so the mask leaves nothing to decide.`,
+      `**A pattern is a small state machine.** The rule \`^[A-Z]{${POS}}$\` is ${POS} states that each accept ${ALPHA} letters, then only the end of the string. That is ${n0(shapeOK)} legal strings, though you accept ${ACCEPT} codes. Use an enum when the valid set is short, and keep the pattern for open sets.`,
+      `**The schema is part of the input.** The small invoice schema (4 fields, one enum) is ${n0(schemaChars)} characters, about ${schemaTok} tokens by the 4 characters per token rule, sent on every call. A strict mode may also compile it first, slowing the first request.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**A huge enum is paid for on every call.** ${n0(BIGENUM)} allowed values at about ${TOKPER} tokens each add ${n0(bigTok)} input tokens per call, ${n0(bigTok * DAILY)} over ${n0(DAILY)} calls. Narrow the list first, with retrieval or a two step choice (group, then item).`,
+      `**A retry cannot supply what the document lacks.** If the retry fixes ${Q * 100}% of format errors, ${T} tries get valid output ${r3(withQ(T, Q))} of the time. If the failure is missing data and a retry fixes none, it stays at ${r3(withQ(T, 0))}.`,
+      `**Strict modes cover only part of JSON Schema.** Providers usually support a subset of the keywords, and limit depth or size. A rule they ignore is still your validator's job. Check your provider's documentation for what is enforced.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**What does a 3% failure rate mean?** At ${n0(DOCS)} documents a day it is ${n0(failNow)} failures a day. Retries with the error fed back leave about ${Math.round(failAfter)} (${((1 - PV) * 100).toFixed(0)}% × ${(1 - Q).toFixed(1)}^${T - 1}). Send those to a review queue and log them; never let them crash the pipeline.`,
+      `**Constrained decoding or validate and retry?** Retry costs extra calls: with ${P * 100}% valid first time and the retry odds from this module, the mean is ${meanCalls.toFixed(2)} calls per document, ${T} at worst. Constrained decoding needs one.`,
+    ] },
   ],
   keyPoints: [
     "Never regex-parse free text. Define a schema and validate every reply against it.",

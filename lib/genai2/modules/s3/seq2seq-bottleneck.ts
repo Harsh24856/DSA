@@ -11,6 +11,13 @@ const [BD, BN] = [512, 64];
 const [LAYERS, CELLS] = [4, 1000], sentVec = LAYERS * CELLS * 2;
 // output: encoder loop
 const [OD, OH] = [8, 16];
+// points: loss, capacity in bits, batched output layer, greedy, overwrite, cost
+const TP = [0.9, 0.8, 0.5, 0.95], seqP = TP.reduce((a, b) => a * b, 1), nll = TP.reduce((a, p) => a - Math.log(p), 0);
+const [WORDS, VOCAB] = [100, 32768], needBits = WORDS * Math.log2(VOCAB), ctxBits = CTX * 32;
+const [GV, GH, GD] = [32000, 512, 512], projCost = GV * GH, lstmCost = 4 * GH * (GH + GD);
+const greedyP = 0.6 * 0.5, bestP = 0.4 * 0.9;
+const [OU, ON] = [0.95, 100], keepFirst = OU ** ON;
+const [GV2] = [64000], projCost2 = GV2 * GH;
 
 export const SEQ2SEQ_BOTTLENECK: GModule = {
   id: "seq2seq-bottleneck",
@@ -80,6 +87,20 @@ print("greedy output (untrained):", decode(c1))
 assert c1.shape == c2.shape == (h,)
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**The decoder scores whole sentences as a product.** By the chain rule, \`P(y | x) = Π_t P(y_t | y_<t, c)\`. If four steps give ${TP.join(", ")}, the sentence has probability ${seqP.toFixed(3)}. Training minimises the sum of \`-log\` of each step, here ${nll.toFixed(3)}, so one bad word costs a lot.`,
+      `**Raw storage is not the limit.** A ${CTX} number context stored as 32-bit floats holds ${n0(ctxBits)} bits, and naming ${WORDS} words from ${n0(VOCAB)} needs about ${n0(Math.round(needBits))}. But floats are not usable bits for a learned, noisy code. What limits quality is what the encoder can learn to pack, and each step overwrites some.`,
+      `**Training batches the output layer but not the recurrence.** With teacher forcing every decoder input is known, but each state still needs the one before it. Once the states exist, one product of the ${GV.toLocaleString("en-US")} × ${GH} output matrix with all of them yields every step's scores at once.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Greedy decoding can miss the best sentence.** If the first word has probability 0.6 or 0.4, and the second is 0.5 after the first choice but 0.9 after the other, greedy picks 0.6 then 0.5 for ${greedyP.toFixed(2)}. The other path scores ${bestP.toFixed(2)}. Beam search, covered in [[decoding]] in the next stage, keeps several paths.`,
+      `**A fixed vocabulary cannot write new words.** The output layer chooses among ${n0(GV)} listed words. A name or term outside the list becomes an unknown token and cannot be produced. Splitting words into smaller pieces fixes that, at the price of longer outputs and more decoder steps.`,
+      `**The decoder may never stop or may loop.** Stopping depends on the model emitting the end token, so a cap on output length (the \`max_len\` in the code above) is needed. Without it, a poor context can give repeated phrases without end.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Where does a decoder step spend its compute?** Mostly in the output layer. A ${n0(GV)} word vocabulary at hidden size ${GH} needs ${n0(projCost)} multiply-adds per step, while an LSTM layer with input and hidden ${GH} needs ${n0(lstmCost)}. That is ${(projCost / lstmCost).toFixed(1)} times as much.`,
+      `**How would you show the bottleneck in your own data?** Group test examples by source length and plot the quality metric per group. A curve that falls as length grows points at the fixed vector. Then add attention and check that the curve flattens. This is the same test the original studies used.`,
+    ] },
   ],
   keyPoints: [
     "An encoder RNN reads the input; its final state, the context vector, starts a decoder RNN that writes the output.",

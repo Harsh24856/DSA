@@ -1,6 +1,6 @@
 // Stage 9: the KV cache, and how paged attention stops it wasting memory. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
-import { blocksFor, GPU, KV_EX, kvGB, kvPerToken, MODEL, n0, pagedSlots, r1, reserved, used, weightsGB } from "../../stages/s9.calc.ts";
+import { BlockPool, blocksFor, prefillS, GPU, KV_EX, kvGB, kvPerToken, MODEL, n0, pagedSlots, r1, reserved, used, weightsGB } from "../../stages/s9.calc.ts";
 
 const { lens, max, block } = KV_EX, RES = reserved(lens, max), PG = pagedSlots(lens, block), USED = used(lens);
 const pctUsed = (u: number, r: number) => `${Math.round((u / r) * 100)}%`;
@@ -11,11 +11,22 @@ const perTok = kvPerToken(), room = GPU.mem * 0.9 - weightsGB(MODEL.params, 2), 
 const perUser = kvGB(CTX, 1), fitUsers = Math.floor(room / perUser);
 const MAXR = 8192, avgLen = 1000, fitReserve = Math.floor(room / kvGB(MAXR, 1)), fitPaged = Math.floor(room / kvGB(Math.ceil(avgLen / 16) * 16, 1));
 // numeric: prefix sharing saves
-const [SYS, NREQ] = [3000, 20], sharedSave = (NREQ - 1) * SYS;
+const [SYS, NREQ] = [3008, 20], sharedSave = (NREQ - 1) * SYS;
 // output: block count
 const OUT_LENS = [5, 16, 17, 40], OUT_B = 16, outBlocks = OUT_LENS.reduce((a, l) => a + blocksFor(l, OUT_B), 0);
 // worst case waste per request
 const worst = block - 1;
+
+// points: block table, block bytes, full-block sharing, pressure, pool as a token budget, hit versus miss
+const BLK_B = block * perTok;
+const poolBlocks = Math.floor((room * 1e9) / BLK_B), poolTokens = poolBlocks * block;
+const fullShared = Math.floor(SYS / block);
+const rec = prefillS(CTX) * 1000;
+const NEWT = 40;
+const missMs = prefillS(SYS) * 1000, hitMs = prefillS(NEWT) * 1000;
+const f1 = (x: number) => x.toFixed(1);
+const ODD = 3000, oddFull = Math.floor(ODD / block), fitPrompts = Math.floor(poolBlocks / blocksFor(SYS, block));
+const refPool = (() => { const pl = new BlockPool(4, [3, 1, 2, 0]), b = pl.take(); for (let i = 1; i < NREQ; i++) pl.share(b); const peak = pl.ref.get(b); for (let i = 1; i < NREQ; i++) pl.drop(b); const left = pl.ref.get(b); pl.drop(b); return { peak, left, freed: pl.free.includes(b) }; })();
 
 export const KV_CACHE_PAGED: GModule = {
   id: "kv-cache-paged",
@@ -70,6 +81,19 @@ print(f"paged:   {used}/{paged} used ({used/paged:.0%})")
 assert paged - used < block * len(lens)              # under one block of waste per request
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Each block carries a reference count.** At count zero a block returns to the free pool, though prefix caching may keep its contents until reuse. ${NREQ} requests on one shared prompt put count ${refPool.peak} on its blocks. After ${NREQ - 1} finish the count is ${refPool.left} and the block stays; after the last one it is ${refPool.freed ? "free" : "held"}.`,
+      `**A block has a fixed byte size, so memory is a pool of them.** For the example model one block of ${block} tokens is ${BLK_B / 2 ** 20} MiB (${block} × ${n0(perTok / 1024)} KiB). With ${r1(room)} GB left after weights, the pool holds ${n0(poolBlocks)} blocks.`,
+      `**Between requests, only full blocks are matched.** A full block has final contents, so only full blocks are cached and reused. A ${n0(SYS)} token prompt is ${fullShared} full blocks, so all of it is reused. A ${n0(ODD)} token prompt has ${oddFull} full blocks (${n0(oddFull * block)} tokens) and re-prefills ${ODD - oddFull * block}. Forked samples may share a partial block until one writes.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Eviction can thrash.** Idle cached blocks are evicted when the pool is needed; a common policy drops the least recently used. That protects running requests but loses hits. If prompts cycle through more prefixes than fit (at most ${fitPrompts} of ${n0(SYS)} tokens), each is evicted just before it returns, and hits fall toward zero.`,
+      `**When blocks run out, something must pause.** Requests keep growing, so the pool can empty mid-flight. The scheduler can drop a request's blocks and recompute them later, or copy them to CPU memory. Recomputing ${n0(CTX)} tokens costs about ${Math.round(rec)} ms of prefill here, paid by that user.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How many concurrent users can this GPU hold? Quote tokens.** Here ${r1(room)} GB at ${n0(perTok / 1024)} KiB a token is ${n0(poolTokens)} tokens in flight. Users follow from the live lengths of your traffic. Say that, then ask for the length distribution before giving a number.`,
+      `**A hit cannot take prefill below one weight read.** Prefilling ${n0(SYS)} tokens takes about ${f1(missMs)} ms. With all ${fullShared} blocks cached, only the ${NEWT} new tokens remain, and the pass falls to the ${f1(hitMs)} ms it takes to read the weights once. Quote the floor, not zero.`,
+    ] },
   ],
   keyPoints: [
     "The KV cache stores each past token's key and value in every layer, so decode reads them instead of recomputing the prefix.",

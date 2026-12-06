@@ -28,6 +28,22 @@ function tokenF1(pred: string, gold: string) {
 }
 const [GOLD, PRED] = ["the eiffel tower in paris", "eiffel tower paris"], F1 = tokenF1(PRED, GOLD);
 if (Math.abs(F1 - 0.75) > 1e-9) throw new Error("F1 example drifted");
+// points: an exact paired test, correcting a judge's score, a slice's interval, many variants, a saturated set, items for a margin, what a run costs
+const n0 = (x: number) => x.toLocaleString("en-US");
+const choose = (n: number, k: number) => { let c = 1; for (let i = 1; i <= k; i++) c = (c * (n - k + i)) / i; return c; };
+const [PB_ONLY, PA_ONLY, NPAIR] = [10, 2, 200], disc = PB_ONLY + PA_ONLY;                     // B right and A wrong, A right and B wrong, items; net 8 items = 4 points
+const pPaired = Math.min(1, 2 * Array.from({ length: PA_ONLY + 1 }, (_, k) => choose(disc, k)).reduce((a, b) => a + b, 0) / 2 ** disc);
+const [aRight, bRight] = [Math.round(p1 * NPAIR), Math.round(p2 * NPAIR)];
+if (bRight - aRight !== PB_ONLY - PA_ONLY) throw new Error("paired example drifted");
+const [loU, hiU] = diffCI(p1, p2, NPAIR);
+const sens = 40 / (40 + 5), spec = 45 / (45 + 10), obsGood = (40 + 10) / 100, trueGood = (obsGood + spec - 1) / (sens + spec - 1);
+const NEWOBS = 0.6, fixed = (NEWOBS + spec - 1) / (sens + spec - 1);
+const [SLICES, PER] = [4, 50], sliceHalf = 1.96 * se(0.8, PER);
+const [VARIANTS, ALPHA] = [20, 0.05], anyFalse = 1 - (1 - ALPHA) ** VARIANTS;
+const [SAT, SATN] = [0.97, 100], satHalf = 1.96 * se(SAT, SATN);
+const MARGIN = [0.05, 0.03], nMargin = MARGIN.map((m) => Math.ceil((1.96 ** 2 * 0.8 * 0.2) / m ** 2));
+const [FULL, SMOKE, JTOK] = [500, 30, 1200], fullTok = FULL * JTOK, smokeTok = SMOKE * JTOK;
+
 
 export const EVALS_JUDGE: GModule = {
   id: "evals-judge",
@@ -93,6 +109,19 @@ print(f"gain {p2 - p1:+.3f} +/- {half:.3f}")
 assert p2 - p1 - half < 0 < kappa
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**The paired test is a sign test on the changed items.** Of ${NPAIR} items, A is right on ${aRight}, B on ${bRight}. B fixes ${PB_ONLY} and breaks ${PA_ONLY}; only those ${disc} count. If equal, each wins half. A split of ${PB_ONLY} to ${PA_ONLY} or more lopsided has chance ${(pPaired).toFixed(3)} (exact). Unpaired, the interval is ${pts(loU)} to ${pts(hiU)} points, including 0.`,
+      `**Correct a biased judge on new data.** In the kappa table the judge passes ${(sens * 100).toFixed(0)}% of good answers (sens), catches ${(spec * 100).toFixed(0)}% of bad (spec). On a fresh batch it calls ${NEWOBS * 100}% good (obs), so \`(obs + spec - 1) / (sens + spec - 1)\` gives ${(fixed * 100).toFixed(0)}%. The rates must carry over to the new batch.`,
+      `**Slices have wide intervals.** Report by tag, since a total hides weak groups. But ${SLICES} tags of ${PER} items at 80% each have 95% intervals of about ±${(sliceHalf * 100).toFixed(1)} points, wider than the ±${(1.96 * se(0.8, SLICES * PER) * 100).toFixed(1)} of all ${SLICES * PER} items. Use slices to find where to look, then add items there.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Trying many variants finds fake winners.** Test ${VARIANTS} prompts that are all equal in truth, each at a ${ALPHA * 100}% false alarm rate. The chance that at least one looks significantly better is 1 - ${1 - ALPHA}^${VARIANTS} = ${anyFalse.toFixed(2)}. Choose the finalist on one set, then confirm it on items you have not tuned on.`,
+      `**A set that is too easy cannot show gains.** At ${(SAT * 100).toFixed(0)}% on ${SATN} items the interval is already ±${(satHalf * 100).toFixed(1)} points, so a gain of 2 or 3 points is invisible. Add harder items, taken from failures and from real traffic, until the baseline leaves room to improve.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How many items do I need?** Quote it per margin. For one score near 80%, \`n = 1.96² × p(1 - p) / margin²\` gives about ${nMargin[0]} items for ±${MARGIN[0] * 100} points and ${nMargin[1]} for ±${MARGIN[1] * 100}. Pairing the versions needs fewer to see a difference.`,
+      `**What do you run on every change?** Split by cost. A full run of ${FULL} items with a judge reading about ${n0(JTOK)} tokens each is ${n0(fullTok)} tokens. A ${SMOKE} item smoke set with code checks is ${n0(smokeTok)}, ${(smokeTok / fullTok * 100).toFixed(0)}% of that. Run the smoke set on every commit and the full set nightly or before a release.`,
+    ] },
   ],
   keyPoints: [
     "An eval set is real inputs with a clear definition of good, tagged and versioned; production failures keep joining it.",

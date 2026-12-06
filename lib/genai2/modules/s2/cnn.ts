@@ -20,6 +20,14 @@ const RL = 5, rf5 = receptive(RL);
 const POOL = [[1, 3, 2, 0], [4, 2, 1, 1], [0, 0, 5, 6], [1, 2, 7, 8]], pooled = maxPool(POOL);
 if (pooled.flat().join() !== "4,2,2,8") throw new Error("pool example drifted");
 
+// points: work against weights, shared-weight gradient, stride against pooling, where the weights sit, borders, reach, 3x3 against 7x7, 1x1
+const OS = outSize(28, 3, 1, 0), macs = OS * OS * 8 * 9, reuse = OS * OS;
+const OS2 = outSize(28, 3, 2, 0), macs2 = OS2 * OS2 * 8 * 9;
+const covers = (n: number, r: number, c: number) => { let t = 0; for (let i = 0; i + 3 <= n; i++) for (let j = 0; j + 3 <= n; j++) if (r >= i && r < i + 3 && c >= j && c < j + 3) t++; return t; };
+const [cornerSeen, centreSeen] = [covers(7, 0, 0), covers(7, 3, 3)];
+const BIGOBJ = 100, layersNeeded = Math.ceil((BIGOBJ - 1) / 2);
+const [CIN, COUT] = [64, 16], oneByOne = CIN * COUT + COUT;
+
 export const CNN: GModule = {
   id: "cnn",
   stage: 2,
@@ -37,6 +45,12 @@ export const CNN: GModule = {
     },
     { kind: "figure", id: "s2-receptive", caption: "Click a layer count. Each 3×3 layer widens what one output pixel can see by 2, and a conv layer needs a tiny fraction of a dense layer's weights." },
     { kind: "flow", id: "s2-cnn-stack" },
+    { kind: "points", title: "How it works", items: [
+      `**Few weights, much work.** The first layer of the digit stack has ${conv} parameters, yet it does ${n0(macs)} multiply-adds, because each of its ${n0(reuse)} output positions per map reuses the same 9 weights. A dense layer does one multiply-add per weight; a conv layer does far more per weight.`,
+      `**A shared weight collects a gradient from every position.** Each kernel weight is used at ${n0(reuse)} places, so by the fan-out rule of [[backprop-graph]], in the next module, its gradient is the sum of ${n0(reuse)} terms, one per position. Sharing shrinks the parameters, not the backward work.`,
+      `**Stride and pooling both shrink the map.** A stride-2 3×3 convolution on the 28×28 input gives ${OS2}×${OS2} maps for ${n0(macs2)} multiply-adds, ${macs / macs2} times less than stride 1. Pooling instead runs the full-cost convolution first, then discards three of every four values.`,
+      `**The dense head holds the weights.** In the digit stack the convolution layers have ${n0(convParams)} parameters in total and the one dense layer at the end has ${n0(denseParams)}. Flattening many small maps into one long vector is what makes the head big.`,
+    ] },
     {
       kind: "compare",
       head: ["", "Dense layer", "Conv layer"],
@@ -89,6 +103,15 @@ assert fmap.shape == (5, 5) and fmap.max() == ${vmax} and fmap.min() == ${vmin}
 assert pooled.shape == (2, 2)`,
     },
     { kind: "text", md: `**Where CNNs sit today.** Convolutions still run phone cameras and many vision models. In large models they now share the stage with the vision transformer, which cuts the picture into patches and uses attention instead of sliding windows. The ideas you learned here, local patches and shared weights, carry over.` },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Shifts are free, other changes are not.** A convolution is equivariant to shifts: move the object and its feature map moves. Rotation, zoom and flip give different responses, so the network must learn them from examples, usually with augmented copies of the training images.`,
+      `**Borders get fewer looks.** With a 3×3 kernel and no padding on a 7×7 picture, a corner pixel lies in ${cornerSeen} window and a centre pixel in ${centreSeen}. Zero padding gives edge pixels more windows and keeps the output size, at the price of a border of artificial zeros.`,
+      `**Reach grows slowly.** Each 3×3 stride-1 layer adds 2 to the receptive field, so seeing a ${BIGOBJ}-pixel object takes ${layersNeeded} layers. Strides and pooling double the growth rate for every layer after them, which is why real stacks downsample.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Why stack 3×3 layers instead of one 7×7?** Three 3×3 layers see ${receptive(3)}×${receptive(3)}, the same as one 7×7, with 3 × 9 = 27 weights per channel pair instead of 49, and they add a nonlinearity between each layer. Fewer weights and more bend is the usual answer.`,
+      `**What does a 1×1 convolution do?** It mixes channels at each position and never looks at neighbours. Going from ${CIN} to ${COUT} maps costs ${CIN} × ${COUT} + ${COUT} = ${n0(oneByOne)} parameters. It is a cheap way to change the number of channels.`,
+    ] },
   ],
   keyPoints: [
     "A convolution slides one small kernel over the input; the same weights are used at every position.",

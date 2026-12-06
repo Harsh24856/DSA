@@ -1,5 +1,6 @@
 // Stage 5: Data pipelines. Every number below is computed here.
 import type { GModule } from "../../types.ts";
+import { sci } from "../../stages/s5.play.ts";
 
 const r2 = (x: number) => x.toFixed(2);
 const jaccard = (a: string[], b: string[]) => { const A = new Set(a), B = new Set(b), inter = [...A].filter((x) => B.has(x)).length; return inter / new Set([...A, ...B]).size; };
@@ -13,6 +14,16 @@ const [LS, LR, LB] = [0.5, 5, 20], lp = lshP(LS, LR, LB);
 const WORDS = "a b a b a", pairCount = new Set(WORDS.split(" ").slice(0, -1).map((w, i, arr) => `${w} ${WORDS.split(" ")[i + 1]}`)).size;
 // predict: a footer date changes one word of a long page; Jaccard on word pairs stays high
 const PAGE = 400, changedPairs = 2, jPage = (PAGE - 1 - changedPairs) / (PAGE - 1 + changedPairs);
+
+// points: signature size, MinHash error, the S-curve, shared templates, n-gram windows, bands and rows, proxy runs
+const n0 = (x: number) => x.toLocaleString("en-US");
+const [SHP, HASHES, J5] = [PAGE - 1, 200, 0.5], mhSd = Math.sqrt((J5 * (1 - J5)) / HASHES);
+const [SHI, SLO] = [0.8, 0.3], pHi = lshP(SHI, LR, LB), pLo = lshP(SLO, LR, LB), thr = (b: number, r: number) => (1 / b) ** (1 / r);
+const [TMPL, OWN] = [300, 100], jTmpl = TMPL / (TMPL + 2 * OWN);
+const [WIN, ITEM, EVERY] = [13, 40, 10], nWin = ITEM - WIN + 1;
+const intact = Array.from({ length: nWin }, (_, s) => Array.from({ length: WIN }, (_, k) => s + k).every((p) => (p + 1) % EVERY !== 0)).filter(Boolean).length;
+const BR = [[10, 10], [20, 5], [25, 4]];
+const proxyF = 6 * 1e9 * 20e9, fullF = 6 * 7e9 * 2e12;
 
 export const DATA_PIPELINES: GModule = {
   id: "data-pipelines",
@@ -72,6 +83,20 @@ assert abs(est - jac) < 0.1
 `,
     },
     { kind: "text", md: "**The mixture is a choice.** Teams decide how much web, code, maths, books and other languages go in, and may repeat the best sources. They test mixtures with small proxy runs, just like scaling laws.\n\nRepeating data has limits: a few passes over the same text are nearly as good as new text, but the value fades as repeats pile up." },
+    { kind: "points", title: "How it works", items: [
+      `**A page becomes a fixed-size signature.** A ${PAGE}-word page has up to ${SHP} distinct word-pair shingles, and a longer page has more. MinHash keeps the smallest hash from each of ${HASHES} hash functions, so every page is ${HASHES} numbers, and two pages are compared by how many positions agree.`,
+      `**More hashes, less noise.** Each position agrees with probability J, so the estimate is an average of ${HASHES} coin flips with standard deviation \`sqrt(J (1 - J) / n)\`. At J = ${J5} that is ${mhSd.toFixed(3)}. Four times the hashes would halve it.`,
+      `**LSH bands make a steep S-curve.** With ${LB} bands of ${LR} rows, \`P = 1 - (1 - s^${LR})^${LB}\`. A pair at s = ${SHI} becomes a candidate with probability ${pHi.toFixed(4)}, a pair at s = ${SLO} with only ${pLo.toFixed(4)}. Most true copies are caught and most unrelated pages never meet.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Shared templates look like copies.** Two different articles that each hold ${TMPL} word pairs of the same template and ${OWN} of their own have Jaccard ${TMPL} / ${TMPL + 2 * OWN} = ${jTmpl.toFixed(2)}. A threshold of 0.5 drops one of them. Strip boilerplate first, or dedup by paragraph.`,
+      `**Exact n-gram matching misses rewording.** A ${ITEM}-word test item has ${nWin} windows of ${WIN} words. If every ${EVERY}th word is changed, ${intact} windows survive intact, so decontamination finds nothing. Fuzzy matching and fresh held-out sets cover that gap.`,
+      `**A quality classifier copies its labelers' taste.** It learns what its training sample looked like, so writing styles and dialects absent from that sample score low and get dropped. Check what the filter removes, not only what it keeps.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How do you pick bands and rows?** Pick the similarity where the curve should turn, about \`(1/b)^(1/r)\`. With 100 hashes: ${BR.map(([b, r]) => `${b} bands of ${r} rows turn at ${thr(b, r).toFixed(2)}`).join(", ")}. Lower thresholds catch more near copies and compare more pairs.`,
+      `**What does a proxy run cost?** A 1B model on 20B tokens costs about ${sci(proxyF)} FLOPs, ${Math.round(fullF / proxyF)} times less than ${sci(fullF)} for a 7B model on 2T tokens. That is cheap enough to test each version of the data and compare scores, so filter choices rest on results, not looks.`,
+    ] },
   ],
   keyPoints: [
     "A pretraining pipeline extracts text, keeps the wanted languages, filters for quality, deduplicates and removes benchmark data.",

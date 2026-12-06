@@ -12,6 +12,14 @@ const OX = [2, 0, 0, 4], OA = 0.5, OH = scan(OX, OA, 1, 1).at(-1)!.h;
 // predict: decode cost late in a sequence
 const [P1, P2] = [1000, 100000];
 
+// points: decay and memory length, composing steps, decode mixing cost, fading inputs, state snapshots, bytes read per decode token, bigger state
+const halfLife = (a: number) => Math.log(0.5) / Math.log(a);
+const [HA1, HA2] = [0.9, 0.999];
+const [CA, CX1, CX2] = [0.5, 2, 4], COMP = { a: CA * CA, u: CA * CX1 + CX2 }, LEV = Math.ceil(Math.log2(FN));
+const ROOM_GB = 80 * 0.9 - LC.weightsGB;
+const f5 = (x: number) => x.toFixed(5);
+const SNAP = STATE * 2 * LC.layers, KVB = kvNumbers(HT, d) * 2, STB = STATE * 2, N2 = 128, usersSsm = Math.floor(ROOM_GB / (SNAP / 1e9)), usersKv = Math.floor(ROOM_GB / FULL);
+
 export const STATE_SPACE_HYBRIDS: GModule = {
   id: "state-space-hybrids",
   stage: 10,
@@ -77,6 +85,19 @@ assert h.shape == (d, N) and y.shape == (n, d)
       caption: `A hybrid stack: mostly SSM layers for cheap long-range mixing, with a few attention layers for exact lookups. With 1 attention layer in ${EVERY}, the KV cache shrinks ${EVERY} times.`,
     },
     { kind: "text", md: `**Why hybrids.** A fixed state cannot keep every detail, so pure SSMs are weaker at copying an exact string from far back. A few attention layers fix that, and only they keep a KV cache. With ${ATT_LAYERS} attention layers out of ${LC.layers}, a ${n0(HT)} token context needs ${r1(HYB)} GB of cache instead of ${r1(FULL)} GB in the example model.` },
+    { kind: "points", title: "How it works", items: [
+      `**The decay sets how long an input is remembered.** In h = a·h + b·x, an input is multiplied by a at every later step. At a = ${HA1} its weight halves in ${halfLife(HA1).toFixed(1)} tokens; at a = ${HA2} in about ${n0(halfLife(HA2))}. Mamba computes a from each token, so it can hold some inputs and let others fade.`,
+      `**Steps compose, so a parallel scan works.** Each step maps h to a·h + u, with u = b·x. Two steps make one: a = ${CA} × ${CA} = ${COMP.a}, u = ${CA} × ${CX1} + ${CX2} = ${COMP.u}. Grouping is free, so ${n0(FN)} tokens combine in about log₂ n = ${LEV} rounds of pairs, not ${n0(FN)} steps.`,
+      `**A fixed state means a fixed cost per user.** One user's state over ${LC.layers} layers is ${(SNAP / 1e6).toFixed(1)} MB (the width ${n0(d)} example). With ${ROOM_GB} GB spare on an 80 GB GPU, that is ${n0(usersSsm)} users, against ${usersKv} holding ${n0(HT)} token KV caches of ${r1(FULL)} GB (the GQA example).`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Old inputs fade.** An input m steps back is scaled by a^m. At a = ${HA1}, one 100 tokens back keeps about ${f5(HA1 ** 100)} of its size; at a = 0.99, one 1,000 back keeps about ${f5(0.99 ** 1000)}. A gate can hold a near 1, but everything kept shares ${n0(STATE)} numbers a layer, so many exact details are lost.`,
+      `**A state cannot be cut back to a shorter prefix.** A KV cache serves any shared prefix, since later tokens can be dropped. The state at token n mixes all n tokens, so it is reusable only at exactly that point. Serving stores snapshots: ${n0(STATE)} numbers × ${LC.layers} layers × 2 bytes = ${(SNAP / 1e6).toFixed(1)} MB each. See [[context-caching]] and [[kv-cache-paged]].`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Where does the speed gain show up in decode?** In bytes, not FLOPs. Per token and layer, a full-width attention layer (the width ${n0(d)} example) reads ${(KVB / 1e9).toFixed(2)} GB of cache at ${n0(HT)} tokens, an SSM layer ${(STB / 1e3).toFixed(1)} KB of state. For training and prefill quote FLOPs; for decode quote bytes.`,
+      `**Why not enlarge the state N to fix recall?** Cost and state both grow with N. From N = ${N} to ${N2}, mixing FLOPs rise ${N2 / N} times and the state goes from ${n0(STATE)} to ${n0(ssmNumbers(d, N2))} numbers, the size of ${n0(ssmNumbers(d, N2) / kvNumbers(1, d))} tokens of KV cache. It is still fixed, far below a ${n0(HT)} token cache.`,
+    ] },
   ],
   keyPoints: [
     "A state space model is a linear recurrence: each token updates a fixed-size state, and the output reads it.",

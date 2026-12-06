@@ -1,12 +1,21 @@
 // Stage 10: AI coding agents. Every number below is computed here or in s10.calc.ts.
 import type { GModule } from "../../types.ts";
-import { chain, passAtK, pct, r2, withRetries } from "../../stages/s10.calc.ts";
+import { chain, n0, passAtK, pct, r1, r2, withRetries } from "../../stages/s10.calc.ts";
 
 // predict and numeric: a long task
 const [P, K, R] = [0.95, 20, 3], ONE = chain(P, K), RET = withRetries(P, K, R);
 const P99 = chain(0.99, K);
 // numeric and output: pass@k
 const [PN, PC] = [10, 3], PK1 = passAtK(PN, PC, 1), PK5 = passAtK(PN, PC, 5);
+
+// points: context growth, retries per step, edit size, green tests that are wrong, long runs, slow tests, pass@1 against pass@k, acceptance margin
+const [BASE, ADD, NSTEP] = [5000, 1500, 30], FINAL = BASE + ADD * (NSTEP - 1);
+const READ = Array.from({ length: NSTEP }, (_, i) => BASE + ADD * i).reduce((a, b) => a + b, 0);
+const stepOk = 1 - (1 - P) ** R, stepTask = stepOk ** K;
+const [FL, PL, TPL, TPS] = [800, 12, 10, 50];
+const FALSE_PASS = 0.2, prec = ONE / (ONE + (1 - ONE) * FALSE_PASS);
+const [ITER, SUITE, NARROW] = [15, 240, 10];
+const [ACC, PRICE, CACHED] = [0.9, 3, 0.1], perRun = (READ * PRICE) / 1e6, perRunCached = (FINAL * PRICE + (READ - FINAL) * PRICE * CACHED) / 1e6, SECOND = FALSE_PASS ** 2, prec2 = ONE / (ONE + (1 - ONE) * SECOND);
 
 export const CODING_AGENTS: GModule = {
   id: "coding-agents",
@@ -69,6 +78,20 @@ assert abs(pass_at_k(n, c, 1) - c / n) < 1e-12
       caption: "The agent owns the inner loop; a person owns the goal and the merge.",
     },
     { kind: "text", md: "**Make it safe and useful.** Give a clear goal and how to check it. Keep a project notes file with build and test commands and conventions. Run the agent in a sandbox with only the permissions it needs, ask before destructive or networked commands, and never hand it secrets. Review every diff as you would a colleague's." },
+    { kind: "points", title: "How it works", items: [
+      `**Every step rereads a longer context.** Say the notes and tools take ${n0(BASE)} tokens and each step adds ${n0(ADD)} of output. Over ${NSTEP} steps the model reads ${n0(READ)} input tokens in all. With prompt caching only the ${n0(FINAL)} tokens that exist at the end are prefilled, ${r1(READ / FINAL)} times fewer, and the rest are cheap cache reads. See [[context-caching]].`,
+      `**Checking each step beats retrying the whole task.** Chain arithmetic: [[agent-loop-react]]. If a test catches a bad step and the agent retries only that step, up to ${R} times, a step succeeds with chance 1 - ${r2(1 - P)}^${R} = ${stepOk.toFixed(4)} and the ${K} step task ${pct(stepTask, 1)}, against ${pct(RET)} for ${R} whole-task tries. Assumes independent tries and a reliable check.`,
+      `**Small edits keep the loop fast.** Rewriting a ${FL} line file costs about ${n0(FL * TPL)} output tokens at ${TPL} a line; a ${PL} line patch costs about ${n0(PL * TPL)}, ${n0(FL / PL)} times fewer. At ${TPS} tokens a second that is ${n0((FL * TPL) / TPS)} s against ${((PL * TPL) / TPS).toFixed(1)} s. That is why edit tools take a target and a replacement, not the whole file.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**A second, independent check cuts false greens.** The Bayes arithmetic is in [[reasoning-models]]. If tests pass ${pct(FALSE_PASS)} of wrong attempts, ${pct(prec)} of green attempts are right. Requiring a second check, such as hidden tests, that also passes ${pct(FALSE_PASS)} independently, leaves ${pct(SECOND)} of wrong attempts passing both and ${pct(prec2)} of greens right.`,
+      `**Long runs degrade.** At step ${NSTEP} the context is ${n0(FINAL)} tokens, mostly old tool output. Models use long contexts unevenly (see [[long-context]]), so late steps can lose early constraints. Fixes: summarise or drop stale output, write progress to a notes file, and start a fresh run from it, as in [[agent-memory]].`,
+      `**Slow tests cap the loop.** ${ITER} iterations of a ${SUITE / 60} minute suite is ${(ITER * SUITE) / 60} minutes of waiting; a ${NARROW} second targeted test is ${((ITER * NARROW) / 60).toFixed(1)} minutes. Let the agent run the narrow test often and the full suite once, at the end.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Do you report pass@1 or pass@k?** Report pass@1 for what a user sees. pass@${5} is higher, but only if something picks the passing sample, such as tests the agent can run; here a picker could gain up to ${r2(PK5 - PK1)} of absolute pass rate. Without one, five samples leave a person guessing which works.`,
+      `**What does a merged change cost?** Divide cost per run by acceptance. At ${PRICE} dollars per million input tokens (an example price), the ${n0(READ)} tokens read in the run above cost $${perRun.toFixed(2)} uncached, or $${perRunCached.toFixed(2)} if cache reads cost ${pct(CACHED)} as much. With ${pct(ACC)} of diffs accepted that is $${(perRunCached / ACC).toFixed(2)} per accepted change. Put intervals on acceptance, as in [[evals-judge]].`,
+    ] },
   ],
   keyPoints: [
     "A coding agent is a model with tools (search, read, edit, run) in a loop: explore, change, test, read the output, repeat.",

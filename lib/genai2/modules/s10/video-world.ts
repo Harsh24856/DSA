@@ -9,6 +9,11 @@ const [OF, OS] = [48, 512], OT = Math.ceil(OF / VID.time) * (OS / (VID.space * V
 // numeric and trap: drift over a rollout
 const [Q, RN] = [0.99, 100], ROLL = rollout(Q, RN);
 
+// points: factored attention, pixels per position, context window, real-time budget, cheapest cost lever, rollout half-life
+const [FR, SP] = [V.lat, V.perFrame], FULLP = V.tokens ** 2, FACT = FR * SP ** 2 + SP * FR ** 2, PIX = VID.space ** 2 * VID.time;
+const [CTXF, STEPS_RT] = [8, 4], memS = (CTXF * VID.time) / fps, budgetMs = (VID.time / fps) * 1000;
+const HR = videoTokens(seconds, fps, w / 2, h / 2), HF = videoTokens(seconds, fps / 2, w, h), HALFLIFE = Math.log(0.5) / Math.log(Q);
+
 export const VIDEO_WORLD: GModule = {
   id: "video-world",
   stage: 10,
@@ -56,6 +61,19 @@ assert gaps[-1] > gaps[9]                  # error compounds with rollout length
 `,
     },
     { kind: "text", md: `**Drift.** A world model reads frames it made itself, so mistakes compound. If each step stays faithful with chance ${Q}, all ${RN} steps do only ${pct(ROLL)} of the time. Fixes: train on the model's own rollouts, keep a memory of the scene, re-anchor on real observations, and keep rollouts short when accuracy matters.` },
+    { kind: "points", title: "How it works", items: [
+      `**Attention can be factored into space, then time.** Full attention over ${n0(V.tokens)} tokens has ${(FULLP / 1e9).toFixed(1)} billion pairs. Attending within each of ${FR} frames (${n0(SP)} tokens), then across the ${FR} frames at each position, gives ${FR} × ${n0(SP)}² + ${n0(SP)} × ${FR}² = ${(FACT / 1e6).toFixed(0)} million, ${n0(FULLP / FACT)} times fewer. Distant space-time pairs then meet only through two hops.`,
+      `**One latent position stands for many pixels.** It covers ${VID.space} × ${VID.space} pixels over ${VID.time} frames, ${PIX} values per colour channel, and a ${VID.patch} × ${VID.patch} patch groups ${VID.patch ** 2} positions into one token: ${n0(PIX * VID.patch ** 2)} per channel. Fine motion inside a token is left to the autoencoder, and the transformer sees only its summary.`,
+      `**Training sees real frames; running sees its own.** In training the model predicts the next latent frame from real past ones. At run time the past is its own output, with flaws it never practised on. Fixes: noise the past frames during training so it learns to cope, and train on short rollouts of its own.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**What leaves the context is forgotten.** A world model that sees the last ${CTXF} latent frames covers ${CTXF} × ${VID.time} ÷ ${fps} = ${memS.toFixed(1)} s. An object out of view for longer can come back changed. Fixes are a longer window, which costs attention, or an explicit memory of the scene.`,
+      `**Interactive play leaves little time per step.** At ${fps} frames a second, a latent frame covering ${VID.time} frames must appear every ${budgetMs.toFixed(0)} ms. With ${STEPS_RT} denoising passes, each gets about ${(budgetMs / STEPS_RT).toFixed(0)} ms, and the decoder shares that time. Fitting means few steps and a small context.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**What is the cheapest lever on video cost?** Cut tokens, since attention follows their square. Halving both sides gives ${n0(HR.tokens)} tokens instead of ${n0(V.tokens)}, ${(V.tokens / HR.tokens).toFixed(1)} times fewer and about ${n0((V.tokens / HR.tokens) ** 2)} times fewer attention pairs. Halving the frame rate gives ${n0(HF.tokens)} tokens, a quarter of the pairs. Check quality at each cut.`,
+      `**How far ahead can an agent plan inside it?** Convert steps to seconds. With ${Q} per step, the chance of a clean rollout falls below half after ${n0(HALFLIFE)} steps (the chain arithmetic of [[agent-loop-react]]). Each step is one latent frame, ${VID.time} ÷ ${fps} s, so that is about ${((HALFLIFE * VID.time) / fps).toFixed(1)} s of video.`,
+    ] },
   ],
   keyPoints: [
     "Video generation extends image diffusion in time: compress the clip, cut spacetime patches, and denoise them together with one transformer.",

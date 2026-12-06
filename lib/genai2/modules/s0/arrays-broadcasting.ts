@@ -1,6 +1,6 @@
 // Stage 0: NumPy arrays, shapes, axes and broadcasting, the habits every later stage's code leans on. Every number below is computed here.
 import type { GModule } from "../../types.ts";
-import { broadcastShape, fmt, matmulShape, n0, pyList, reduceShape, shapeStr } from "../../stages/s0.calc.ts";
+import { broadcastShape, fmt, matmulShape, n0, pyList, reduceShape, shapeStr, size } from "../../stages/s0.calc.ts";
 
 const must = <T,>(x: T | null): T => { if (x === null) throw new Error("these shapes were meant to broadcast"); return x; };
 
@@ -37,6 +37,12 @@ export const ARRAYS_BROADCASTING: GModule = {
     { kind: "figure", id: "s0-stretch", caption: "A column plus a row. Each is reused along its size 1 axis (dashed), so the sum is a full grid that neither input had." },
     { kind: "text", md: `**An array is one block of numbers with a shape.** Every element has the same type (the dtype), and the shape says how to read the block. A batch of text inside a model is usually (batch, tokens, features): here x is ${shapeStr(X)}, ${B} sequences of ${T} tokens, ${D} numbers per token.\n\nOne line of NumPy acts on the whole block at once.` },
     { kind: "flow", id: "s0-broadcast" },
+    { kind: "points", title: "How it works", items: [
+      `**Right-align the shapes.** Write both shapes, pad the shorter one with 1s on the left. Then go axis by axis: equal sizes stay, a 1 takes the other size, anything else is an error. For ${shapeStr(PA)} and ${shapeStr(PB)} the second becomes ${shapeStr([1, ...PB])}, and the result is ${shapeStr(PR)}.`,
+      `**The result can be bigger than the inputs.** That result holds ${size(PR)} entries, though the inputs hold only ${size(PA)} and ${size(PB)}. The stretch costs no copy.`,
+      `**A shape is a recipe for reading memory.** Each axis has a stride, the bytes to step to the next entry. Broadcasting sets that stride to 0 on the stretched axis, so the same numbers are read again. This is why it costs no memory.`,
+      `**A reduction removes the axis you name.** sum(axis=1) walks along axis 1 and adds, so that axis is gone from the shape. keepdims=True leaves a size 1 axis so the result broadcasts back against the input.`,
+    ] },
     {
       kind: "predict",
       q: `What shape does an array of shape ${shapeStr(PA)} plus one of shape ${shapeStr(PB)} give?`,
@@ -76,6 +82,15 @@ assert big.strides[0] == 0    # step 0 bytes to reach the next row: the same row
 `,
     },
     { kind: "text", md: `**Memory is elements times bytes per element.** float64 takes 8 bytes, float32 4, float16 2. A table of ${n0(VOCAB)} token vectors, ${WIDTH} wide, is ${mbOf(8)} MB in float64, NumPy's default, but ${mbOf(4)} MB in float32 and ${mbOf(2)} MB in float16.\n\nPass dtype=np.float32 when you build arrays for model work, and check x.dtype when memory looks too high.` },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Silent shape bugs.** ${shapeStr([3])} plus ${shapeStr([3, 1])} gives ${shapeStr(SILENT)}, not ${shapeStr([3])}, with no error. Test with a different size on every axis and assert shapes after each step.`,
+      "**Wrong axis, square data.** A mean over axis 1 subtracted from a square array runs and is wrong. Use keepdims=True so the shapes cannot line up by accident.",
+      "**Views and dtypes.** Editing a slice edits the original; call .copy(). Assigning a float into an integer array drops the fraction, and the default float64 doubles memory.",
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      "**\"What shape comes out of this line?\"** First answer: shapes match from the right, and each pair of sizes must be equal or contain a 1. Then work the example axis by axis.",
+      "**\"View or copy?\"** Slices and most reshapes are views; a reshape after a transpose usually copies, since the data is no longer contiguous. Fancy and boolean indexing also return copies. Say you call .copy() when you need independent data.",
+    ] },
   ],
   keyPoints: [
     "An array has one dtype and a shape; model data is usually (batch, tokens, features).",

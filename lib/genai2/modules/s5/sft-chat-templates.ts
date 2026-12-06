@@ -18,6 +18,16 @@ const masked = NLL.reduce((s, x, i) => s + x * MASK[i], 0) / MASK.reduce((a, b) 
 const rendered = CHAT.map(([r, c]) => `${tag(r)} ${c} ${END}`).join(" ");
 const answerToks = toks(CHAT[2][1]).length + 1;
 
+// points: which positions carry loss, how little SFT trains, how the mean is taken, noisy demos, truncation, few-shot cost
+const seqToks = CHAT.flatMap(([r, c]) => [tag(r), ...toks(c), END]);
+const isReply = CHAT.flatMap(([r, c]) => [false, ...toks(c).map(() => r === "assistant"), r === "assistant"]);
+const lossPos = seqToks.map((_, i) => i).filter((i) => i + 1 < seqToks.length && isReply[i + 1]);
+const sftTokens = EX * SEQ * EP, PRE_TOKENS = 2e12;
+const EXS = [{ n: 2, loss: 1.0 }, { n: 20, loss: 2.0 }];
+const tokMean = EXS.reduce((s, e) => s + e.n * e.loss, 0) / EXS.reduce((s, e) => s + e.n, 0), exMean = EXS.reduce((s, e) => s + e.loss, 0) / EXS.length;
+const [BAD, MAXLEN, LONG] = [0.01, 4096, 5000], badSeen = BAD * EX * EP;
+const [SHOT, REQS] = [1000, 1_000_000];
+
 export const SFT_CHAT_TEMPLATES: GModule = {
   id: "sft-chat-templates",
   stage: 5,
@@ -69,6 +79,20 @@ assert train.sum() == 2
 `,
     },
     { kind: "text", md: `**The template is part of the model.** The rendered chat above is \`${rendered}\`. A fine-tuned model has learned its own exact markers, so the serving code must render chats the same way.\n\nLibraries store the template with the tokenizer, so \`apply_chat_template\` in Hugging Face Transformers renders it for you.` },
+    { kind: "points", title: "How it works", items: [
+      `**The loss is read one position early.** The label at position i is the token at i + 1. In the example chat of ${seqToks.length} tokens, positions ${lossPos.join(" and ")} (counting from 0) carry loss: the model reads \`${seqToks[lossPos[0]]}\` and must write \`${seqToks[lossPos[0] + 1]}\`, then writes \`${seqToks[lossPos[1] + 1]}\`. The header is an input, never a target.`,
+      `**SFT moves the weights with very little data.** ${n0(EX)} examples of ${SEQ} tokens for ${EP} epochs is ${n0(sftTokens)} tokens, about one for every ${n0(Math.round(PRE_TOKENS / sftTokens))} a ${(PRE_TOKENS / 1e12).toFixed(0)}T-token pretraining run reads, so it nudges the model rather than rewriting it.`,
+      `**The average is a choice.** Take two replies, ${EXS[0].n} tokens at loss ${EXS[0].loss.toFixed(1)} and ${EXS[1].n} tokens at loss ${EXS[1].loss.toFixed(1)}. Averaging over tokens gives ${tokMean.toFixed(2)}; averaging over examples gives ${exMean.toFixed(2)}. The token mean lets long replies dominate; the example mean weighs short and long replies the same.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Wrong demonstrations are copied as readily as right ones.** If ${BAD * 100}% of ${n0(EX)} examples hold a mistake, that is ${BAD * EX} bad examples, seen ${badSeen} times in all over ${EP} epochs, and the loss falls just the same. Review a sample by hand, and drop duplicates.`,
+      `**Truncation can cut off the stop signal.** An example of ${n0(LONG)} tokens in a ${n0(MAXLEN)}-token window loses its last ${LONG - MAXLEN} tokens, including \`${END}\`. Drop such examples or raise the limit rather than cut them.`,
+      `**Special tokens typed by a user.** If the tokenizer turns the text \`${END}\` inside a user message into the real special token, a user can fake the end of a turn. Serving code should treat user text as plain text.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**SFT or a longer prompt?** Try the prompt first. A ${n0(SHOT)}-token few-shot prefix on ${n0(REQS)} requests is ${n0(SHOT * REQS)} extra input tokens. If you need that format every time, SFT moves the cost from every request into one training run.`,
+      `**The model ignores the system prompt. Where do you look?** At the data. If every training example shares one system prompt, it never changes, and the model learns nothing from it. Vary the system prompts and add cases where they decide the answer.`,
+    ] },
   ],
   keyPoints: [
     "SFT trains a base model on prompt and ideal-reply pairs with the usual next-token cross-entropy.",

@@ -1,7 +1,7 @@
 // Stage 7: embedding models. How a text becomes one vector, how the encoder is trained, and what the vectors cost.
 // Every number below is computed here or in s7.calc.ts.
 import type { GModule } from "../../types.ts";
-import { cosine, indexBytes, infoNCE, trainPairs } from "../../stages/s7.calc.ts";
+import { cosine, dot, indexBytes, infoNCE, norm, trainPairs } from "../../stages/s7.calc.ts";
 
 const r2 = (x: number) => x.toFixed(2);
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
@@ -18,6 +18,17 @@ const VA = [3, 4], VB = [4, 3], cosAB = cosine(VA, VB);
 const flatLoss = Math.log(4);
 const flat = infoNCE([[1, 0]], [[1, 0]], 1).loss;
 if (Math.abs(flat) > 1e-12) throw new Error("one-pair InfoNCE must be 0");
+// points: who gets pushed, cutting and renormalising, negation, false negatives, synthetic pairs, scores across models
+const SIMS = [0.8, 0.7, 0.1, -0.2], TAU = 0.1;
+const sm = (() => { const e = SIMS.map((x) => Math.exp(x / TAU)), z = e.reduce((a, b) => a + b, 0); return e.map((x) => x / z); })();
+if (!(sm[2] < 0.001 && sm[3] < 0.001)) throw new Error("embedding-models: the easy negatives must be under 0.001");
+const push = sm.map((p, i) => (p - (i === 0 ? 1 : 0)) / TAU);   // d loss / d similarity for the question
+const MA = [5, 4, 3, 2, 1, 1, 1, 1], MB = [5, 3, 4, 2, 1, 1, 1, 1], CUT = 4;
+const cutA = MA.slice(0, CUT), cutB = MB.slice(0, CUT), unitA = MA.map((x) => x / norm(MA)), unitB = MB.map((x) => x / norm(MB));
+const cutLen = norm(unitA.slice(0, CUT)), rawDot = dot(unitA.slice(0, CUT), unitB.slice(0, CUT)), cutCos = cosine(cutA, cutB), fullCos = cosine(MA, MB);
+const NEG_A = [1, 1, 1, 0], NEG_B = [1, 1, 1, 1], negCos = cosine(NEG_A, NEG_B);   // counts of: refunds, are, allowed, not
+const [SCH, SQ, SHOLD] = [10_000, 3, 200], synth = SCH * SQ;
+const DIM = 768, rand = 1 / Math.sqrt(DIM);
 
 export const EMBEDDING_MODELS: GModule = {
   id: "embedding-models",
@@ -68,6 +79,19 @@ lo, hi = info_nce(q, good, 0.1), info_nce(q, bad, 0.1)
 print(f"aligned pairs {lo:.3f}, random pairs {hi:.3f}")
 assert lo < 0.1 < hi`,
     },
+    { kind: "points", title: "How it works", items: [
+      `**The loss pushes hardest on the near miss.** The gradient on a similarity is (probability − target) ÷ temperature. For similarities ${SIMS.join(", ")} at temperature ${TAU} (the first is right), probabilities are ${sm[0].toFixed(3)} and ${sm[1].toFixed(3)}, then under 0.001. Gradients: ${push[0].toFixed(2)} (pull up) and ${push[1].toFixed(2)} (push down), then about 0: the near miss is pushed as hard.`,
+      `**Cut a vector, then renormalise.** For a Matryoshka-style model, keeping the first ${CUT} of ${MA.length} numbers of a unit vector leaves length ${cutLen.toFixed(2)}, so the dot product of two cut vectors is ${rawDot.toFixed(2)}. Divide by the lengths and the cosine is ${cutCos.toFixed(3)}, close to the full ${fullCos.toFixed(3)}. Renormalise after cutting, or scores shrink.`,
+      `**Questions and passages are different kinds of text.** A query is a few words stating a need; a passage is a stretch of facts. Some models want a prefix or instruction on each side, or use two encoders. Follow the model's documented form for both, because leaving it out can cost recall.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Vectors often keep the topic and lose the polarity.** A crude word-count vector scores "refunds are allowed" against "refunds are not allowed" at ${negCos.toFixed(2)}, and trained models can place such pairs near each other too. Do not trust similarity alone for yes or no questions; let the answering model read the passage.`,
+      `**In-batch negatives can be wrong.** If two chunks of one page both answer a question, one of them sits in the batch as a "negative" and is pushed away. With ${BATCH - 1} negatives, one false one is small, but duplicate-heavy data does it often. Deduplicate pairs and drop negatives from the same source page.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**You have no labelled pairs. How do you fine-tune?** Have a model write ${SQ} questions per chunk: ${n0(SCH)} chunks give ${n0(synth)} pairs. Mine hard negatives with the current model, and hold out ${SHOLD} real user questions to test on, since synthetic ones flatter the result.`,
+      `**Model B gives higher scores than model A. Is it better?** Not on that evidence. Two random directions in ${DIM} dimensions (see [[embeddings-positions]]) have a cosine near 0 with spread ${rand.toFixed(3)}, but trained models' unrelated pairs often sit well above that, and how far above differs by model. Compare recall@k on your questions.`,
+    ] },
   ],
   keyPoints: [
     "An embedding model is an encoder plus pooling: one vector for a whole text, usually normalised so dot product equals cosine.",

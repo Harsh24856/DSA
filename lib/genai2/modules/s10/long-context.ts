@@ -1,6 +1,6 @@
 // Stage 10: long context. Every number below is computed here or in s10.calc.ts.
 import type { GModule } from "../../types.ts";
-import { kvBytesPerToken, kvGB, LC, n0, r1, r2, ropeAngle, turns } from "../../stages/s10.calc.ts";
+import { pct, kvBytesPerToken, kvGB, LC, n0, r1, r2, ropeAngle, turns } from "../../stages/s10.calc.ts";
 import { ROPE_EX } from "../../stages/s10.flows.ts";
 
 const PER = kvBytesPerToken(), K128 = 131072, G128 = kvGB(K128), MHA = kvGB(K128, { ...LC, kvHeads: 32 });
@@ -10,6 +10,14 @@ const [C1, C2] = [32768, 131072], SC = (C2 / C1) ** 2;
 // numeric: users at 128K on an 80 GB GPU
 const ROOM = 80 * 0.9 - LC.weightsGB, USERS = Math.floor(ROOM / G128);
 const stretch = ROPE_EX.target / ROPE_EX.train;
+
+// points: interpolation and fast pairs, attention against weights FLOPs, the score matrix, dilution, decode bandwidth, prefill cost
+const [WIDTH, PARAMS, BW] = [4096, 8e9, 2000];
+const crossN = PARAMS / (WIDTH * LC.layers), atWork = (WIDTH * LC.layers * K128) / PARAMS, SCOREB = K128 ** 2 * 2;
+const DELTA = 8, dil = (n: number) => Math.exp(DELTA) / (Math.exp(DELTA) + n - 1);
+const stepMs = (gb: number) => (gb / BW) * 1000;
+const FLOPS = 400e12;
+const prefill = (n: number) => 2 * PARAMS * n + 2 * WIDTH * LC.layers * n * n, SHORT = 4096, preRatio = prefill(K128) / prefill(SHORT);
 
 export const LONG_CONTEXT: GModule = {
   id: "long-context",
@@ -77,6 +85,19 @@ assert np.isclose(near, far)               # the score depends only on the offse
       caption: "Long context and retrieval are tools for different jobs, and often work together.",
     },
     { kind: "text", md: `**Test what you use.** Finding one planted sentence (a needle in a haystack) is easy for most models. Tracing a chain of facts, or counting across the whole input, is much harder, and scores drop as the input grows. Measure your own task at the lengths you will really send.` },
+    { kind: "points", title: "How it works", items: [
+      `**Time to first token grows faster than length.** Prefill is about ${(prefill(K128) / 1e15).toFixed(1)} × 10^15 FLOPs at ${n0(K128)} tokens, weights plus attention. On a GPU sustaining ${FLOPS / 1e12} TFLOPs (an example figure) that is ${(prefill(K128) / FLOPS).toFixed(0)} s before the first token, against ${n0((prefill(SHORT) / FLOPS) * 1000)} ms at ${n0(SHORT)}. Caching a reused prefix removes it; see [[context-caching]].`,
+      `**Attention work overtakes the weights' work near ${n0(crossN)} tokens.** Per token, the weights cost about 2 × ${PARAMS / 1e9}B FLOPs. Averaged over a prompt of n tokens, attention costs 2 × ${n0(WIDTH)} × ${LC.layers} × n. They match at n = params ÷ (width × layers) = ${n0(crossN)}. At ${n0(K128)}, attention does ${r1(atWork)} times the weights' work.`,
+      `**The score matrix is never stored, but its work remains.** At ${n0(K128)} tokens one head's n × n scores would be ${(SCOREB / 1e9).toFixed(1)} GB in 16-bit per layer; tiling avoids storing them, as in [[self-attention]]. The arithmetic is unchanged, so the prefill time above still grows with n squared.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Long inputs need sharper attention.** The dilution argument in [[self-attention]] says a key needs a lead of about ln(n - 1) to keep half the weight: ${r1(Math.log(1023))} at ${n0(1024)} tokens, ${r1(Math.log(K128 - 1))} at ${n0(K128)}. Training on long inputs, not just a longer position range, is what teaches that sharpness.`,
+      `**Every decoded token rereads the whole cache.** At ${n0(K128)} tokens the cache is ${r1(G128)} GB beside ${LC.weightsGB} GB of weights. On a GPU reading ${n0(BW)} GB a second (an example figure), one token takes about ${stepMs(LC.weightsGB).toFixed(0)} ms with no cache and ${stepMs(LC.weightsGB + G128).toFixed(0)} ms with it, before other users' caches. See [[time-memory]].`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**You say retrieval; they ask what sending everything costs.** Weights cost 2 × params a token and attention adds 2 × width × layers × n² in total, so ${n0(K128)} tokens cost ${n0(preRatio)} times the FLOPs of ${n0(SHORT)} tokens in this example, not ${K128 / SHORT}. Pay it once per document with caching, or not at all with retrieval.`,
+      `**Short-task scores fell after extending the window. What do you tune?** Mix short and long documents in the fine-tune, raising the short share until short scores recover while the multi-hop test at length holds. Position scaling itself is in [[embeddings-positions]].`,
+    ] },
   ],
   keyPoints: [
     "RoPE encodes position as rotation angles; positions past the trained length give unseen angles, so models are extended with interpolation (as in YaRN) and a short fine-tune.",

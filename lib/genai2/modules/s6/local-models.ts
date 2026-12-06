@@ -1,5 +1,6 @@
 // Stage 6: running open-weight models on your own machine: memory, quantisation, speed and when it is worth it. Every number below is computed here.
 import type { GModule } from "../../types.ts";
+import { KV_SHAPE, kvGB } from "../../stages/s4.play.ts";
 
 const r1 = (x: number) => x.toFixed(1);
 const gb = (billions: number, bits: number) => (billions * bits) / 8;
@@ -12,6 +13,17 @@ const [WGB, BW] = [4, 100];
 const [P8, B4] = [8, 4];
 // compare: one 8B model
 const P = 8;
+// points: arithmetic intensity, the context that fits, a long system prompt, speed as the context grows, streaming from disk, a 70B model, two example machines
+const n0 = (x: number) => x.toLocaleString("en-US");
+const [FLOPS, BWX] = [10e12, 100e9], ridge = FLOPS / BWX, flopsPerByte = 2 / (4 / 8), utilB1 = flopsPerByte / ridge;   // an example chip: 10 TFLOPS, 100 GB/s
+const KVH = 8, perTokB = kvGB(KVH, 1) * 1e9, ctx20 = Math.floor((0.2 * gb(P, 4) * 1e9) / perTokB);
+const [PROMPT, PRE_TPS] = [2000, FLOPS / (2 * P * 1e9)], ttft = PROMPT / PRE_TPS;
+const W4 = gb(P, 4), speedAt = (ctx: number) => BW / (W4 + kvGB(KVH, ctx)), [C8, C32, C128] = [8192, 32768, 131072];
+const [DISK] = [3], diskTps = DISK / W4, laptopTps = BW / W4;
+const [L70, W70] = [80, gb(70, 4)], kv70 = (2 * L70 * KVH * KV_SHAPE.headDim * KV_SHAPE.bytes * C8) / 1e9;
+const [MEM, RUNTIME] = [16, 1], maxCtx = Math.floor(((MEM - W4 - RUNTIME) * 1e9) / perTokB);   // a 16 GB laptop; 1 GB for the runtime (an assumption)
+const [CAPA, BWA, CAPB, BWB, P34] = [24, 1000, 64, 400, 34], w34 = gb(P34, 4);
+
 
 export const LOCAL_MODELS: GModule = {
   id: "local-models",
@@ -80,6 +92,19 @@ assert weight_gb(8, 4) == 4.0 and max_tokens_per_s(8, 4, 100) == 25.0
 assert weight_gb(8, 16) * 1.2 > laptop["memory_gb"]     # 16-bit does not fit on this laptop
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**How far from compute-bound?** Decoding is memory-bound (see [[decoding]]). Each weight does 2 operations per token and is read once: at 4-bit, 2 / 0.5 = ${flopsPerByte} per byte. An example chip with ${FLOPS / 1e12} TFLOPS and ${BWX / 1e9} GB/s needs ${ridge} per byte to stay busy, so it uses about ${(utilB1 * 100).toFixed(0)}% of its compute. Batching raises the ratio (Stage 9, later).`,
+      `**Set the context length from what is left over.** Weights come first, then the cache, sized per token in [[decoding]] (${n0(perTokB)} bytes at the example shape). On a ${MEM} GB machine with a ${W4} GB model and ${RUNTIME} GB for the runtime (assumed), ${MEM - W4 - RUNTIME} GB remains: at most about ${n0(maxCtx)} tokens of context. Set the context below that.`,
+      `**Pay for a long system prompt once, not per chat.** Reading a prompt is compute-bound (see [[decoding]]): at the example ${FLOPS / 1e12} TFLOPS, ${2 * P} billion operations a token gives at best ${n0(Math.round(PRE_TPS))} tokens a second. A ${n0(PROMPT)} token system prompt costs at least ${r1(ttft)} s per chat. A runner that keeps its cache between requests ([[context-caching]]) pays it once.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Speed falls as the context grows.** Each token reads the weights and the whole cache: ${W4} GB + ${kvGB(KVH, C8).toFixed(2)} GB at ${n0(C8)} tokens. At ${BW} GB/s the ceiling drops from ${laptopTps} to ${r1(speedAt(C8))} tokens per second, and to ${r1(speedAt(C32))} at ${n0(C32)}. At ${n0(C128)} tokens the cache alone is ${kvGB(KVH, C128).toFixed(1)} GB, more than a 16 GB laptop holds.`,
+      `**A model that does not fit runs, but crawls.** If the weights must be streamed from disk at an example ${DISK} GB/s, the ceiling is ${DISK} / ${W4} = ${diskTps} tokens per second, ${Math.round(laptopTps / diskTps)} times slower than from memory. Pick a smaller model or fewer bits rather than relying on swap.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Will a 70B model run on a 64 GB machine?** Check memory first: weights about ${W70} GB at 4-bit, plus a cache. With the example shape and ${L70} layers, ${n0(C8)} tokens need ${kv70.toFixed(1)} GB: ${(W70 + kv70).toFixed(1)} GB in all, so it fits. Then speed, from bandwidth. Then quality, with your own evals.`,
+      `**When does the slower machine win?** Capacity decides what runs at all, and bandwidth decides how fast. Take two example machines: ${CAPA} GB at ${n0(BWA)} GB/s and ${CAPB} GB at ${BWB} GB/s. A ${P34}B model at 4-bit (${w34} GB) fits both, at ${r1(BWA / w34)} against ${r1(BWB / w34)} tokens per second. A 70B model (${W70} GB) fits only the larger.`,
+    ] },
   ],
   keyPoints: [
     "Weight memory in GB is about billions of parameters × bits per weight ÷ 8; the KV cache and runtime need more on top.",

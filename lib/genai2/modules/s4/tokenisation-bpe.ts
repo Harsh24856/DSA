@@ -19,6 +19,13 @@ const [bestPair, bestN] = [...pairCount].reduce((m, x) => (x[1] > m[1] ? x : m))
 // numeric: merges needed, embedding table size
 const [BYTES, VOCAB, DM] = [256, 32000, 4096];
 
+// points: what each merge saves, the case trap, why tokenizers cannot be swapped
+const savings = frames.slice(1).map((f, i) => corpusTokens(frames[i]) - corpusTokens(f));
+if (savings.some((x, i) => x !== merges[i].count) || merges.some((m, i) => i > 0 && m.count > merges[i - 1].count)) throw new Error("merge counts");
+const savedAll = nChars - nBpe, LOWER = "newest", UPPER = "Newest", lowToks = bpeEncode(LOWER, frames), upToks = bpeEncode(UPPER, frames);
+const newRows = 2 * VOCAB * DM;
+const NUM = "1234567", chunkL = (s: string) => s.match(/\d{1,3}/g)!, chunkR = (s: string) => s.match(/\d{1,3}(?=(\d{3})*$)/g)!;
+
 const py = (toks: string[]) => `[${toks.map((t) => `'${t}'`).join(", ")}]`;
 
 export const TOKENISATION_BPE: GModule = {
@@ -89,6 +96,19 @@ assert encode("${NEW}") == ${py(newToks)}
 `,
     },
     { kind: "text", md: "**Tokens explain odd failures.** A model asked to count the r's in \"strawberry\" sees a few multi-letter tokens, not ten letters. Long numbers split into uneven chunks, which hurts arithmetic. Text in a language the tokenizer saw little of needs more tokens per word, so it costs more and fills the context faster. Prices and context limits are counted in tokens, never characters." },
+    { kind: "points", title: "How it works", items: [
+      `**Each merge saves exactly as many tokens as its pair count.** Replacing a pair that occurs c times removes c tokens. Here the ${merges.length} merges save ${savings.join(", ")}, and the corpus shrinks from ${nChars} to ${nBpe} tokens, ${savedAll} fewer. This holds when pairs cannot overlap, as in this corpus.`,
+      `**Returns diminish, so training can stop.** A merged token can only form new pairs that are no more frequent than the pair that made it, so the best count never rises: ${merges.map((m) => m.count).join(", ")}. So the last merges of a large vocabulary each save little text.`,
+      `**The end marker keeps word edges.** The token "${merges[merges.length - 1].a}${merges[merges.length - 1].b}" means "${merges[merges.length - 1].a}" at the end of a word, a different token from "${merges[merges.length - 1].a}" inside one. Without a marker, this tokenizer could not tell them apart.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**The learned merges are tied to the training text.** "${LOWER}" costs ${lowToks.length} tokens, but "${UPPER}" costs ${upToks.length}: no merge starts with a capital N, so its pieces stay separate. Capitals, odd spacing and other scripts get long splits when the tokenizer saw little of them.`,
+      `**Splitting digits left to right breaks place value.** A splitter that cuts digit runs into groups of three from the left turns ${NUM} into ${chunkL(NUM).join(" ")}; from the right it is ${chunkR(NUM).join(" ")}. The same digit lands in a different group, so how numbers split depends on the rule set before merging, and it shapes arithmetic.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Why can you not just swap the tokenizer on a trained model?** Every id is a row in the input table and a column in the output layer, so a new tokenizer remaps them all. Even resizing an untied input table and output layer of ${n0(VOCAB)} by ${n0(DM)} touches ${n0(newRows)} numbers. In practice you retrain, or add tokens and fine-tune.`,
+      `**How does BPE differ from WordPiece and unigram?** Same goal, different rule. WordPiece merges the pair that most improves a likelihood score, not the most frequent one. Unigram starts with a large vocabulary and prunes the pieces that matter least. All three cut text into subwords from a fixed list.`,
+    ] },
   ],
   keyPoints: [
     "A tokenizer maps text to ids from a fixed vocabulary; the model only ever sees those ids.",

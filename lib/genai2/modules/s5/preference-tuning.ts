@@ -15,6 +15,18 @@ const start = Math.log(2);
 const [RATIO, EPS, ADV] = [1.5, 0.2, 2], clipped = Math.min(RATIO * ADV, Math.min(Math.max(RATIO, 1 - EPS), 1 + EPS) * ADV);
 const [OB, PIC, REFC, PIR, REFR] = [0.5, -10, -12, -14, -13], om = (PIC - REFC) - (PIR - REFR), oLoss = -Math.log(sigmoid(OB * om));
 
+// points: the push of a pairwise loss, the KL-optimal policy, memory, label noise, margins over tokens, clip against KL, win-rate error
+const n0 = (x: number) => x.toLocaleString("en-US");
+const MS = [-2, 0, 2], pushOf = (m: number) => 1 - sigmoid(m);
+const [REFP, RWD] = [[0.5, 0.3, 0.2], [0, 1, 2]];
+const optPol = (b: number) => { const w = REFP.map((p, i) => p * Math.exp(RWD[i] / b)), s = w.reduce((a, c) => a + c, 0); return w.map((x) => x / s); };
+const [pol1, pol01] = [optPol(1), optPol(0.1)];
+const [TRAIN_B, FROZEN_B] = [16, 2], gb7 = (bytes: number) => bytes * 7, ppoGB = gb7(2 * TRAIN_B + 2 * FROZEN_B), dpoGB = gb7(TRAIN_B + FROZEN_B);
+const AGREE = 0.7, noiseFloor = -(AGREE * Math.log(AGREE) + (1 - AGREE) * Math.log(1 - AGREE));
+const [LONGT, SHORTT, PERTOK, BETA] = [300, 30, 0.02, 0.1];
+const upd = 10, compound = (1 + EPS) ** upd;
+const [NPROMPT, WINRATE] = [200, 0.55], seWin = Math.sqrt((WINRATE * (1 - WINRATE)) / NPROMPT);
+
 export const PREFERENCE_TUNING: GModule = {
   id: "preference-tuning",
   stage: 5,
@@ -75,6 +87,20 @@ print("at the start, policy = reference:", round(float(dpo_loss(ref_c, ref_r, re
 assert np.isclose(dpo_loss(ref_c, ref_r, ref_c, ref_r), np.log(2))
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Both losses push in proportion to the mistake.** Each is \`-ln σ(m)\` for a margin m, the log loss of [[loss-gradient-descent]], so its gradient size is \`1 - σ(m)\`. A pair ranked wrongly at m = ${MS[0]} gets a push of ${pushOf(MS[0]).toFixed(2)}, an undecided pair at ${MS[1]} gets ${pushOf(MS[1]).toFixed(2)}, and one already right at ${MS[2]} gets ${pushOf(MS[2]).toFixed(2)}.`,
+      `**The KL-penalised goal has a closed form.** Over all policies, the best reward minus β × KL to the reference is \`π* ∝ π_ref × exp(r / β)\`. For reference ${REFP.join(", ")} and rewards ${RWD.join(", ")}: β = 1 gives ${pol1.map(r2).join(", ")}; β = 0.1 puts ${r2(pol01[2])} on the last answer. DPO turns it into a loss.`,
+      `**DPO needs half the memory.** Counting 7B models at ${TRAIN_B} bytes per parameter for each that trains (see [[pretraining-scaling]]) and ${FROZEN_B} for each frozen one: PPO holds a policy and a value model, plus a reference and a reward model, ${ppoGB} GB. DPO holds a policy and a reference, ${dpoGB} GB. Reference log-probs can also be precomputed.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Labels are noisy, so the loss has a floor.** If each label matches the true preference ${AGREE * 100}% of the time, the best loss a calibrated reward model can reach is ${noiseFloor.toFixed(3)}, from a start of ${r2(start)}. A training loss far below that means it is memorising the labels.`,
+      `**Margins grow with length.** Answer log-probabilities are sums over tokens. A shift of ${PERTOK} nats per token is ${(LONGT * PERTOK).toFixed(1)} nats on a ${LONGT}-token answer and ${(SHORTT * PERTOK).toFixed(1)} on a ${SHORTT}-token one. At β = ${BETA} the implied win probabilities are ${r2(sigmoid(BETA * LONGT * PERTOK))} and ${r2(sigmoid(BETA * SHORTT * PERTOK))}, so long pairs dominate.`,
+      `**Fixed pairs go stale.** DPO learns from pairs written by an older model. As the policy moves, those pairs stop reflecting its own mistakes. Sampling fresh pairs from the current policy and labelling them again is the usual fix.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**If PPO clips, why also use KL?** The clip bounds one update; KL bounds the distance travelled in total. If ${upd} updates each stop at the clip edge, a token's probability ratio compounds to about ${compound.toFixed(2)} (\`${1 + EPS}^${upd}\`), possible only for tokens below ${(1 / compound).toFixed(2)}. The clip is no hard cap, so one update can overshoot. KL keeps the sum in check.`,
+      `**How do you tell that a tuned model is better?** Compare it with the old model on held-out prompts. A ${Math.round(WINRATE * 100)}% win rate over ${NPROMPT} prompts has a standard error of ${(seWin * 100).toFixed(1)} points, so it cannot be told from 50%. Quote the count with the rate.`,
+    ] },
   ],
   keyPoints: [
     "Preference data is a prompt with a chosen and a rejected answer; judging is easier than writing the perfect answer.",

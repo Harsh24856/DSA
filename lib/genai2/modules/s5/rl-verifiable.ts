@@ -18,6 +18,16 @@ const outLine = `[${R.map((r) => { const v = r ? oa.right : oa.wrong; return `${
 // clip range used in the text and a question
 const EPS = 0.2;
 
+// points: partial credit, rare outcomes, tokens per step, sparse rewards, lucky guesses, group size, critic memory
+const n0 = (x: number) => x.toLocaleString("en-US");
+const [TESTS, PASSED] = [10, 7];
+const rare = [1, 4, 7].map((k) => ({ k, ...grpoAdv(GROUP, k) }));
+const LEN = 500, genTokens = PROMPTS * GROUP * LEN;
+const P0 = 0.001, empty0 = (1 - P0) ** GROUP;
+const [CHOICES, lucky] = [4, 1 - (1 - 1 / 4) ** GROUP];
+const P1 = 0.1, hasSignal = (g: number) => 1 - (1 - P1) ** g, [G1, G2] = [8, 32];
+const criticGB = 16 * 7;
+
 export const RL_VERIFIABLE: GModule = {
   id: "rl-verifiable",
   stage: 5,
@@ -65,6 +75,19 @@ assert abs(adv.sum()) < 1e-5          # pushes up and down cancel
 assert obj[0] <= 1.2 * adv[0] + 1e-9  # a big jump on a good answer earns no extra credit
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**The reward is a function you write.** Run the answer through a checker and return a number. All-or-nothing gives an answer that passes ${PASSED} of ${TESTS} tests a reward of 0. Partial credit gives ${PASSED / TESTS}. Partial credit is a richer signal but easier to game, since the model can aim for the easy tests.`,
+      `**The rarer outcome gets the bigger push.** With ${GROUP} answers: ${rare.map((x) => `${x.k} right gives the right ones ${x.right.toFixed(2)} and the wrong ones ${x.wrong.toFixed(2)}`).join("; ")}. A lone success is rewarded strongly, a lone failure punished strongly.`,
+      `**One advantage covers every token.** The reward arrives once, at the end, so all ${LEN} tokens of an answer share its advantage, including tokens that did not matter. Tokens that matter recur in right answers, so they gain over many steps. One step of ${PROMPTS} prompts and ${GROUP} answers each generates ${n0(genTokens)} tokens.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**A rare success may never be sampled.** If the pass rate is ${P0}, a group of ${GROUP} is all wrong with probability \`(1 - p)^G\` = ${empty0.toFixed(3)}, so nearly every group is empty. Start from an SFT model, add easier problems or partial credit, so some answers pass.`,
+      `**Guessing passes the check.** On a ${CHOICES}-choice question a random pick is right 1 time in ${CHOICES}, so a group of ${GROUP} holds a lucky right answer with probability ${lucky.toFixed(2)}. The model is then rewarded for a guess. Prefer answers that cannot be guessed, such as numbers or tests.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How do you choose the group size?** Bigger groups give a steadier baseline and more chance of mixed rewards, at linear cost. At a ${P1} pass rate, a group of ${G1} has a signal with probability ${hasSignal(G1).toFixed(2)} and ${G2} has ${hasSignal(G2).toFixed(2)}, for ${G2 / G1} times the generation.`,
+      `**What does the critic give that the group mean does not?** A value per token, so credit can differ along an answer, while GRPO gives all ${LEN} tokens one advantage. Dropping it saves the memory counted in [[preference-tuning]], but PPO commonly samples one answer per prompt and GRPO ${GROUP}: ${GROUP} times the generation, ${n0(PROMPTS * LEN)} against ${n0(genTokens)} tokens per step.`,
+    ] },
   ],
   keyPoints: [
     "A verifiable reward comes from a program that checks the answer (exact match, unit tests, a valid format), not from a learned model.",

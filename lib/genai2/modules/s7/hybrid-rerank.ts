@@ -1,9 +1,10 @@
 // Stage 7: keyword search and vector search together, fused by rank, then reranked. Every number below is computed here or in s7.calc.ts.
 import type { GModule } from "../../types.ts";
-import { bm25, cosine, DOC_TOKENS, DOCS, idf, recallAt, rrf, tok } from "../../stages/s7.calc.ts";
+import { B, bm25, cosine, DOC_TOKENS, DOCS, idf, K1, recallAt, rrf, tok } from "../../stages/s7.calc.ts";
 
 const f4 = (x: number) => x.toFixed(4);
 const r2 = (x: number) => x.toFixed(2);
+const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 
 // the hybrid demo (the same numbers as the Python block): a query with a code and a paraphrase
 const HQ = "refund after error E-4021", QV = [0.4, 0.9, 0.0];
@@ -23,6 +24,14 @@ const [IN, In] = [DOCS.length, 1], idf1 = idf(IN, In);
 const both3 = 2 / (K + 3), one1 = 1 / (K + 1);
 // output: fusion of two short lists
 const OL = [["A", "B", "C"], ["C", "D", "A"]], oFused = rrf(OL).map(([id]) => id);
+// points: term-frequency saturation, length normalisation, reranker cost, plural mismatch, rank gaps, depth
+const tfPart = (f: number, len = 1) => (f * (K1 + 1)) / (f + K1 * (1 - B + B * len));   // len = document length / average length
+const [TF1, TF2, TF10] = [1, 2, 10].map((f) => tfPart(f)), TFMAX = K1 + 1;
+const [TFS, TFL] = [tfPart(2, 0.5), tfPart(2, 2)];
+const [RQ, RC, RD1, RD2, RD3] = [16, 300, 50, 200, 20], rerankTok = (d: number) => d * (RQ + RC);
+const exactRefund = DOC_TOKENS.filter((t) => t.includes("refund")).length, stemRefund = DOC_TOKENS.filter((t) => t.map((w) => w.replace(/s$/, "")).includes("refund")).length;
+const gap12 = 1 / (K + 1) - 1 / (K + 2);
+const POOLREC = 0.92;
 
 export const HYBRID_RERANK: GModule = {
   id: "hybrid-rerank",
@@ -102,6 +111,19 @@ assert (recall2(kw), recall2(vec), recall2(hy)) == (${rKw}, ${rVec}, ${rHy})
 `,
     },
     { kind: "text", md: `In this toy run, keyword search alone finds ${kw.join(", ")}, and vector search ranks ${vec.join(", ")}. Each gets recall@2 of ${r2(rKw)}. Fused, the top two are ${fused.slice(0, 2).join(" and ")}: recall@2 of ${r2(rHy)}. A reranker would then order those few by reading each one against the question.` },
+    { kind: "points", title: "How it works", items: [
+      `**Repeats count, with a ceiling.** BM25's term part is f × (k1 + 1) ÷ (f + k1 × length factor). For a document of average length with k1 = ${K1}, a word seen once scores ${TF1.toFixed(2)}, twice ${TF2.toFixed(2)}, ten times ${TF10.toFixed(2)}. It can never pass k1 + 1 = ${TFMAX.toFixed(1)}, so repeats gain little after the first few.`,
+      `**Long documents are discounted.** The length factor is 1 − b + b × (length ÷ average). Two mentions give ${TFS.toFixed(2)} in a document half the average length, ${TF2.toFixed(2)} at the average and ${TFL.toFixed(2)} in one twice as long (b = ${B}). A short page saying it twice is more about it.`,
+      `**A cross-encoder pays per pair.** Each candidate is a question (${RQ} tokens) plus a chunk (${RC}) read together. Reranking ${RD1} candidates pushes ${n0(rerankTok(RD1))} tokens through the model for one question; ${RD2} candidates push ${n0(rerankTok(RD2))}. Cost grows in a straight line with depth.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Exact words miss word forms.** In the toy corpus the query word "refund" matches ${exactRefund} of ${DOCS.length} documents, because D1 says "refunds". After removing a trailing "s" it matches ${stemRefund}. Use a stemmer or lemmatiser on both sides, and test with real queries.`,
+      `**Ranks hide how big a gap was.** With k = ${K}, rank 1 against rank 2 differs by ${gap12.toFixed(5)}, ${((gap12 / (1 / (K + 1))) * 100).toFixed(1)}% of the top score, whether the cosines were 0.92 and 0.55 or 0.92 and 0.91. If you trust one list's scores, add a weight or use a score-aware fusion.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**The reranker is too slow. What do you change first?** Cut the depth. Going from ${RD1} to ${RD3} candidates drops ${n0(rerankTok(RD1))} tokens to ${n0(rerankTok(RD3))}, ${Math.round((1 - RD3 / RD1) * 100)}% less, then check recall@5 on your eval set. After that, try a smaller reranker.`,
+      `**Can a reranker fix a search that missed?** No: it only reorders its candidates. If the right chunk is in the pool for ${Math.round(POOLREC * 100)}% of questions, no reranker can lift recall above ${POOLREC.toFixed(2)}. Widen the pool with both searches first, then rerank.`,
+    ] },
   ],
   keyPoints: [
     "BM25 scores exact words, weighting rare terms most: strong on codes, names and IDs, blind to paraphrase.",

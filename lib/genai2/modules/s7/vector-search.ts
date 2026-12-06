@@ -1,9 +1,10 @@
 // Stage 7: finding the nearest chunks to a question, exactly and then approximately. Every number below is computed here or in s7.calc.ts.
 import type { GModule } from "../../types.ts";
-import { cosine, hnswLayers } from "../../stages/s7.calc.ts";
+import { cosine, dot, hnswLayers } from "../../stages/s7.calc.ts";
 
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 const r2 = (x: number) => x.toFixed(2);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 // output: cosine of two short vectors
 const [VA, VB] = [[3, 4], [4, 3]], cos34 = cosine(VA, VB);
@@ -13,6 +14,15 @@ const [HN, HM] = [1_000_000, 16], layers = hnswLayers(HN, HM);
 const [MN, MD] = [10_000_000, 1024], f32 = (MN * MD * 4) / 1e9, bin = (MN * MD) / 8 / 1e9;
 // trap: unit vectors, squared distance against cosine
 const u = [0.6, 0.8], w = [1, 0], dist2 = (u[0] - w[0]) ** 2 + (u[1] - w[1]) ** 2, cuw = cosine(u, w);
+// points: IVF work per query, HNSW link memory, re-scoring, ANN recall on top of retrieval recall, filtered search, unnormalised vectors, exact-search budget, evaluating an index
+const [IVN, IVC, IVP] = [10_000_000, 4096, 8], ivScan = (IVP * IVN) / IVC, ivWork = ivScan + IVC, ivGain = IVN / ivWork;
+const [LM, LD] = [16, 1024], linkB = LM * 2 * 4, upperB = (1 / (LM - 1)) * LM * 4, linkShare = (linkB + upperB) / (LD * 4), shortShare = (linkB + upperB) / (128 * 4);
+const [RSC, RSB] = [200, LD * 4], rsRead = RSC * RSB, rsFull = MN * MD * 4, rsGain = rsFull / rsRead;
+const [PEX, PREC] = [0.9, 0.95], pBoth = PEX * PREC;
+const [SEL, EFV] = [0.01, 100], visits = EFV / SEL;
+const UN = [1, 0], VN3 = [3, 4], QN = [1, 0];
+const [BW, BUDMS] = [100e9, 50], scanBytes = (BW * BUDMS) / 1000, scanN = scanBytes / (LD * 4), scanN8 = scanBytes / LD;
+const [EQ, EK] = [200, 10], eSlots = EQ * EK, eHit = Math.round(0.95 * eSlots);
 
 export const VECTOR_SEARCH: GModule = {
   id: "vector-search",
@@ -78,6 +88,20 @@ assert all(a <= b for a, b in zip(recalls, recalls[1:]))   # more cells, never w
 assert recalls[-1] == 1.0                                  # every cell: exact again
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**IVF scores a few cells, not everything.** With ${n0(IVN)} vectors in ${n0(IVC)} cells of similar size, a query compares itself with ${n0(IVC)} cell centres, then reads the ${IVP} nearest cells: ${n0(ivScan)} vectors. That is ${n0(ivWork)} distance computations instead of ${n0(IVN)}, about ${n0(ivGain)} times fewer. The cost is the neighbours sitting in cells it skipped.`,
+      `**The HNSW graph is small next to the vectors.** At M = ${LM}, suppose the bottom layer allows 2M = ${2 * LM} links of 4 bytes: ${linkB} bytes a node, and upper layers add about ${upperB.toFixed(1)} bytes on average. Against ${n0(LD * 4)} bytes for a ${LD} number float32 vector that is ${(linkShare * 100).toFixed(1)}%. For ${128} numbers it is ${(shortShare * 100).toFixed(0)}%.`,
+      `**Search compressed, then re-score.** Take ${RSC} candidates from compressed codes and read their full vectors: ${RSC} × ${n0(RSB)} = ${n0(rsRead)} bytes. Reading every full vector of ${n0(MN)} would take ${(rsFull / 1e9).toFixed(1)} GB, ${n0(rsGain)} times more; the compressed scan before it still reads its codes. The small read usually repairs most of the ordering damage from compression.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Index misses add to retrieval misses.** If exact search puts the right chunk in the top k for ${pct(PEX)} of questions and the index returns ${pct(PREC)} of the exact top k, both must succeed: ${PEX} × ${PREC} = ${pBoth.toFixed(3)}, a loss of ${((PEX - pBoth) * 100).toFixed(1)} points. This assumes misses do not depend on the chunk.`,
+      `**Strict filters make the graph walk long.** If ${pct(SEL)} of vectors pass a filter, spread evenly, then finding ${EFV} passing candidates means visiting about ${EFV} ÷ ${SEL} = ${n0(visits)} nodes, about ${n0(1 / SEL)} times more than without the filter. Pre-partition by the common filter, or switch to exact search over the matching subset.`,
+      `**Unnormalised vectors change the winner.** Query (${QN.join(", ")}) against (${UN.join(", ")}) and (${VN3.join(", ")}): the dot products are ${dot(QN, UN)} and ${dot(QN, VN3)}, so the long vector wins. The cosines are ${cosine(QN, UN).toFixed(1)} and ${cosine(QN, VN3).toFixed(1)}, so the short one wins. This is why normalising is the safe answer.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**When is exact search enough?** When a scan fits the latency budget. For one query at a time, at an example ${BW / 1e9} GB/s, ${BUDMS} ms reads ${(scanBytes / 1e9).toFixed(0)} GB: about ${(scanN / 1e6).toFixed(1)} million ${LD} number float32 vectors, or ${(scanN8 / 1e6).toFixed(1)} million at 1 byte a number. Beyond that, use an index.`,
+      `**How do you evaluate an index?** Run ${EQ} real queries on it and on exact search. With k = ${EK} that is ${n0(eSlots)} neighbour slots; ${n0(eHit)} found is a recall@${EK} of ${(eHit / eSlots).toFixed(2)}. Report it with p95 latency, and sweep ef or the number of cells to find the cheapest setting that meets your recall target.`,
+    ] },
   ],
   keyPoints: [
     "Cosine similarity compares direction, not length; with unit-length vectors, dot product and distance give the same order.",

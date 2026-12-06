@@ -19,7 +19,7 @@ export function Receptive() {
       </div>
       <svg viewBox={`0 0 ${W} 250`} className="w-full" role="img" aria-labelledby={titleId}>
         <title id={titleId}>{`After ${layers} stacked 3 by 3 convolutions, one output pixel depends on a ${rf} by ${rf} patch of the input. A dense layer from a 28 by 28 image to 8 maps of 26 by 26 needs ${n0(dense)} parameters; a 3 by 3 convolution with 8 filters needs ${conv}, about ${n0(ratio)} times fewer.`}</title>
-        <text x={X0} y={18} fontSize={14} fill="var(--muted)">input pixels one output sees</text>
+        <text x={X0} y={18} fontSize={14} fill="var(--muted)">what one output sees</text>
         {Array.from({ length: N * N }, (_, k) => {
           const r = Math.floor(k / N), c = k % N, inside = r >= lo && r < lo + rf && c >= lo && c < lo + rf, centre = r === (N - 1) / 2 && c === (N - 1) / 2;
           return <rect key={k} x={X0 + c * C} y={Y0 + r * C} width={C - 2} height={C - 2} rx={3}
@@ -28,7 +28,7 @@ export function Receptive() {
         })}
         <text x={X0} y={Y0 + N * C + 18} fontSize={15} fontWeight={650} fill="var(--ink)">{`${rf}×${rf} after ${layers}`}</text>
         <g transform="translate(178 0)">
-          <text x={0} y={18} fontSize={14} fill="var(--muted)">params for one layer</text>
+          <text x={0} y={18} fontSize={14} fill="var(--muted)">parameters</text>
           <text x={0} y={52} fontSize={14} fill="var(--ink)">dense</text>
           <rect x={0} y={60} width={150} height={16} rx={4} fill="var(--hard)" />
           <text x={0} y={94} fontSize={14} fill="var(--ink)" style={{ fontVariantNumeric: "tabular-nums" }}>{n0(dense)}</text>

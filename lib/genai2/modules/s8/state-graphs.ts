@@ -1,5 +1,6 @@
 // Stage 8: agents as state graphs (LangGraph): typed state, reducers, conditional edges, checkpoints and interrupts. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
+import { n0 } from "../../stages/s8.calc.ts";
 import { applyStep, START_STATE, SUPER_STEPS } from "../../stages/s8.flows.ts";
 
 // predict: two parallel writes to an append key
@@ -12,6 +13,12 @@ const finalNotes = (st.notes as string[]).length, superSteps = SUPER_STEPS.lengt
 const [RN, RK] = [12, 9];
 // output: replace against add
 const [C0, C1] = [1, 5];
+
+// points: a router as a pure function, snapshot storage, message growth, order-free parallel writes
+const LIM = 100, AMOUNTS = [50, 100, 250], routed = AMOUNTS.map((a) => (a > LIM ? "approve" : "refund"));
+const [SG_STEPS, SG_BASE, SG_PER] = [20, 2, 0.5], snapTotal = Array.from({ length: SG_STEPS }, (_, i) => SG_BASE + SG_PER * (i + 1)).reduce((a, b) => a + b, 0);
+const [GM, GT] = [200, 300], grown = GM * GT;
+const [PA, PB] = [2, 3];
 
 export const STATE_GRAPHS: GModule = {
   id: "state-graphs",
@@ -90,6 +97,20 @@ print(log)
 assert saved["t1"]["state"]["done"] is True and log.count("approve started") == 2
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      "**A super-step has three phases.** The LangGraph docs name them plan (pick the nodes to run), execution (run them in parallel, updates hidden from each other) and update (write the values into the state). Nodes in one step never see each other's writes. That is why parallel nodes need reducers.",
+      `**Pick the reducer by how updates combine.** Across steps, replace keeps the latest value. Two writes to a key with no reducer in the same step raise INVALID_CONCURRENT_GRAPH_UPDATE, so parallel branches need an order-free reducer or their own keys. Add is order-free: branches adding ${PA} and ${PB} give ${PA + PB} either way.`,
+      `**A router is a function you can test.** It reads the state and returns a node name. With a limit of ${LIM}, amounts ${AMOUNTS.join(", ")} route to ${routed.join(", ")}. A table of cases tests every branch, the boundary included (${LIM} is not over ${LIM}). Keep the rule here, not in a prompt.`,
+      "**Keep the state small and typed.** Each checkpoint stores the state, so a large value is copied again at every step. Store a document once and keep its id in the state. Messages, a plan, a status flag and a few ids are typical.",
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      "**Changing the state shape strands saved runs.** A paused thread saved last week has the old keys. Rename or remove one and the resume can fail or read nothing. Add keys with defaults, keep old ones for a while, and finish or migrate old threads before you remove anything.",
+      `**A saved history only grows.** An append reducer on messages never trims. After ${GM} messages of ${GT} tokens, every model call reads ${n0(grown)} tokens. Trim or summarise in a node before the model call; [[agent-memory]] later in this stage covers how.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      "**How do you test a graph?** Unit-test each node and the router as plain functions. Then run the whole graph with a fake model that returns scripted replies and an in-memory checkpointer, and assert the path taken and the final state. Add a resume test: pause, reload from the saved checkpoint, and check the side effect ran once.",
+      `**What does checkpointing cost?** A snapshot per step. If the state starts at ${SG_BASE} KB and grows ${SG_PER} KB per step, ${SG_STEPS} steps with a full copy each store ${snapTotal} KB for one thread. Ids instead of blobs, and deleting finished threads, keep that small.`,
+    ] },
   ],
   keyPoints: [
     "A state graph has a typed state, nodes that return partial updates, and edges; conditional edges choose the next node from the state.",

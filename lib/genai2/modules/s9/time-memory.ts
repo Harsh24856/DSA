@@ -16,6 +16,14 @@ const msx = (s: number) => `${(s * 1000).toFixed(1)} ms`;
 const [OP, OL, OH, OD, OT, OU] = [8, 32, 8, 128, 4096, 10];
 const outGB = Math.round(OP * 2 + (2 * OL * OH * OD * 2 * OT * OU) / 1e9);
 
+// points: break-even users, prefill vs TTFT growth, heavy-tail sizing, memory vs bandwidth
+const kvOne = kvGB(CTX, 1), kvReadMs = (kvOne * 1e9) / (GPU.bw * 1e12) * 1000, wReadMs = (weightsGB(MODEL.params, BF16) * 1e9) / (GPU.bw * 1e12) * 1000;
+const breakUsers = weightsGB(MODEL.params, BF16) / kvOne;
+const [P1, P2] = [500, 8000], pre1 = prefillS(P1), pre2 = prefillS(P2), tp1 = decodeStep(1, P1).stepS, tp2 = decodeStep(1, P2).stepS;
+const [MIXN, SHORT, LONGC, NLONG] = [16, 1000, 32000, 4], meanCtx = (0.9 * SHORT + 0.1 * LONGC), sizedMean = kvGB(meanCtx, MIXN), peakKv = kvGB(LONGC, NLONG) + kvGB(SHORT, MIXN - NLONG);
+const roomGB = (mem: number) => mem * 0.9 - weightsGB(MODEL.params, BF16), fits = (mem: number) => Math.floor(roomGB(mem) / kvGB(4096, 1));
+const ms1 = (s: number) => `${s.toFixed(1)} ms`;
+
 export const TIME_MEMORY: GModule = {
   id: "time-memory",
   stage: 9,
@@ -63,6 +71,19 @@ for b in (1, 32):
 assert step(1, 2048)[1] == "memory"
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Step time is a maximum, not a sum.** Moving bytes and doing maths overlap, so a step takes the longer of the two. That is why one number, the bound, tells you what to fix: when memory time wins, more FLOPs change nothing, and when compute wins, more bandwidth changes nothing.`,
+      `**Each user adds KV traffic, and the weights are paid once.** In the example, reading the ${weightsGB(MODEL.params, BF16)} GB of weights takes ${ms1(wReadMs)} a step. One user's ${n0(CTX)} token cache adds ${ms1(kvReadMs)}. They are equal at ${r1(breakUsers)} users, so beyond about ${Math.round(breakUsers)} users the cache, not the weights, is most of what a step reads.`,
+      `**Prefill time grows with the prompt, TPOT hardly does.** A prompt of ${n0(P1)} tokens takes about ${ms1(pre1 * 1000)} to prefill and one of ${n0(P2)} tokens ${ms1(pre2 * 1000)}, because the maths is about 2 FLOPs per parameter per token. One decode step at those contexts takes ${ms1(tp1 * 1000)} and ${ms1(tp2 * 1000)}: only the cache read grew.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**The ceiling is an upper bound.** Real engines lose time to kernel launches, sampling, and traffic between GPUs, so measured speed sits below bandwidth divided by bytes. Use the formula to see which resource limits you, then measure the real number before you promise it.`,
+      `**Sizing for the average context fails at the peak.** If 90% of users hold ${n0(SHORT)} tokens and 10% hold ${n0(LONGC)}, the mean is ${n0(meanCtx)}, and ${MIXN} users would seem to need ${r1(sizedMean)} GB of cache. A moment with ${NLONG} long users needs ${r1(peakKv)} GB. Size for the tail.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Would a GPU with twice the memory but the same bandwidth speed up one user?** No: that user's ceiling is bandwidth over weight bytes, unchanged. It lets more users share the GPU: at ${n0(4096)} tokens each, ${fits(GPU.mem)} users fit in ${GPU.mem} GB and ${fits(GPU.mem * 2)} in ${GPU.mem * 2} GB, so total throughput rises.`,
+      `**How many GPUs for a 70B model in bf16?** Start from weights: ${w70} GB. With ${Math.round(GPU.mem * 0.9)} GB usable on each ${GPU.mem} GB GPU, two hold them with ${r1(2 * GPU.mem * 0.9 - w70)} GB spare, too little for cache; four leave ${r1(4 * GPU.mem * 0.9 - w70)} GB. Then check the cache for your users.`,
+    ] },
   ],
   keyPoints: [
     "A request has two phases: prefill reads the prompt in one compute-bound pass and sets time to first token; decode makes one token per step and sets time per output token.",

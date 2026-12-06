@@ -25,6 +25,21 @@ const cross = (d: number) => projF(d) / (4 * d);
 const [DT, DQ] = [4096, 1024];
 if (attnF(cross(DT), DT) !== projF(DT)) throw new Error("crossover");
 
+// points: a convex mix, the rank of the score map, weights that ignore n, dilution, repeated averaging, one query row per step
+const XS = [[1, 0, 1, 0], [0, 2, 0, 1], [1, 1, 1, 1], [0, 1, 2, 0]];
+const attend = (X: number[][], causal: boolean) => X.map((q, i) => {
+  const sc = X.map((k, j) => (causal && j > i ? -Infinity : q.reduce((a, v, t) => a + v * k[t], 0) / Math.sqrt(q.length))), w = softmax(sc.map((x) => (x === -Infinity ? -1e9 : x)));
+  return q.map((_, t) => X.reduce((a, v, j) => a + w[j] * v[t], 0));
+});
+const last = attend(XS, true)[3], colMin = XS[0].map((_, t) => Math.min(...XS.map((r) => r[t]))), colMax = XS[0].map((_, t) => Math.max(...XS.map((r) => r[t])));
+if (!last.every((v, t) => v >= colMin[t] - 1e-12 && v <= colMax[t] + 1e-12)) throw new Error("convex mix");
+const [RD, RK] = [512, 64];
+const dil = (margin: number, n: number) => Math.exp(margin) / (Math.exp(margin) + n - 1), [DM2, DN1, DN2, WANT, NCOMP] = [5, 100, 10_000, 0.99, 1000];
+const needLead = Math.log((WANT / (1 - WANT)) * (NCOMP - 1));
+const spread = (X: number[][]) => Math.max(...X[0].map((_, t) => Math.max(...X.map((r) => r[t])) - Math.min(...X.map((r) => r[t]))));
+const passes = [XS]; for (let i = 0; i < 3; i++) passes.push(attend(passes[i], false));
+if (spread(passes[3]) >= 1e-3) throw new Error("averaging");
+
 export const SELF_ATTENTION: GModule = {
   id: "self-attention",
   stage: 4,
@@ -127,6 +142,19 @@ x2[:, -1] += 1.0                                    # change only the last token
 assert torch.allclose(layer(x2)[:, :-1], y[:, :-1], atol=1e-6)   # causal: earlier outputs do not move
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**An output is a mix, so it stays inside the values.** Weights are not negative and sum to 1, so every output number lies between the smallest and largest value in its column. With Q = K = V = [${XS.map((r) => `[${r.join(",")}]`).join(",")}] and a causal mask, token 4 gets [${last.map(r2).join(", ")}], inside the column peaks [${colMax.join(", ")}].`,
+      `**Only the product W_Q W_Kᵀ matters for scores.** The score is \`x_i W_Q W_Kᵀ x_jᵀ\`, so the two matrices act as one d × d map of rank at most the head size. At d = ${RD} and head size ${RK} it has ${n0(RD * RD)} entries but only ${n0(2 * RD * RK)} weights, a quarter.`,
+      `**One layer, any length.** The ${n0(4 * RD * RD)} weights at d = ${RD} do not depend on n ([[attention-fix]] shows why). So one trained layer accepts any length, and its output for a token depends on the others only through the softmax weights. The position scheme, not these weights, sets the practical limit.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Weight dilutes as the context grows.** A key that leads the others by ${DM2} in score holds e^${DM2} / (e^${DM2} + n - 1) of the weight, the formula from [[attention-fix]]: ${r2(dil(DM2, DN1))} at n = ${n0(DN1)}, ${dil(DM2, DN2).toFixed(3)} at n = ${n0(DN2)}. To hold ${WANT} against ${n0(NCOMP - 1)} rivals the lead must be ${needLead.toFixed(1)}: long inputs need sharper scores.`,
+      `**Pure averaging erases differences.** With no learned weights, no residual and no FFN, applying plain attention (no mask) again and again shrinks the largest spread between tokens from ${spread(passes[0]).toFixed(2)} to ${spread(passes[1]).toFixed(2)}, ${spread(passes[2]).toFixed(2)}, then below 0.001 at pass 3. Real stacks avoid this with residuals and FFNs ([[transformer-block]], next).`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Why separate W_Q and W_K, not one matrix?** One map would give the same scores, but the factors are cheaper (${n0(2 * RD * RK)} against ${n0(RD * RD)} weights above). Different matrices also make scores asymmetric: "it" can look hard at "animal" without "animal" looking as hard back. With W_Q = W_K the score matrix would be symmetric.`,
+      `**What does one generation step cost?** Only the newest token needs a query row. It scores ${n0(N)} keys, not ${n0(N * N)}, at n = ${n0(N)}. Keeping the earlier keys and values makes that possible; the cache is built in [[decoding]], later in this stage.`,
+    ] },
   ],
   keyPoints: [
     "Each token makes a query (what it looks for), a key (what it offers) and a value (what it passes on), each a learned projection of its vector.",

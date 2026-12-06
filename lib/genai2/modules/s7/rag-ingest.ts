@@ -14,6 +14,20 @@ const [VN, VD] = [200_000, 768], vMB = (VN * VD * 4) / 1e6;
 const [ON, OS, OO] = [5000, 500, 100], oCount = chunkStarts(ON, OS, OO).length;
 // trap: what overlap costs
 const extra = Math.round((pStored / PN - 1) * 100);
+// points: chunk size sets the vector count; structure-aware against fixed splits; incremental ingest; truncation; orphans; boilerplate; re-embed cost; prompt budget
+const [SD, SL, SDIM] = [100_000, 2000, 768];
+const sizes = [[128, 16], [512, 64]].map(([s, o]) => { const c = chunkStarts(SL, s, o).length; return { s, o, c, vecs: c * SD, gb: (c * SD * SDIM * 4) / 1e9 }; });
+const [SECS, SMAX, SOV] = [[150, 900, 300, 60], 400, 40];
+const perSection = SECS.map((n) => chunkStarts(n, SMAX, SOV).length), secTotal = perSection.reduce((a, b) => a + b, 0);
+const SUM = SECS.reduce((a, b) => a + b, 0), fixedStarts = chunkStarts(SUM, SMAX, SOV);
+const bounds = SECS.slice(0, -1).map((_, i) => SECS.slice(0, i + 1).reduce((a, b) => a + b, 0));
+const crossing = fixedStarts.filter((st) => bounds.some((b) => st < b && b < Math.min(st + SMAX, SUM))).length;
+const [IDOCS, ICHG, IBATCH] = [20_000, 0.02, 64], iChunks = IDOCS * ICHG * cCount, iBatches = Math.ceil(iChunks / IBATCH), fullChunks = IDOCS * cCount, fullBatches = Math.ceil(fullChunks / IBATCH);
+const [TCH, TLIM] = [600, 512], lostTok = TCH - TLIM;
+const [OSZ, ONEW] = [CN, 1400], oldIds = cCount, newIds = chunkStarts(ONEW, CS, CO).length;
+const [DUP, TOTCH] = [300, 12_000];
+const [RCH, RTOK, RPRICE] = [10_000_000, 400, 0.1], reTok = RCH * RTOK, reCost = (reTok / 1e6) * RPRICE;
+const [BUD, BCH] = [3000, 512], kMax = Math.floor(BUD / BCH);
 
 export const RAG_INGEST: GModule = {
   id: "rag-ingest",
@@ -90,6 +104,20 @@ assert a @ b > a @ c                          # shared words, closer vectors
 assert abs(np.linalg.norm(a) - 1) < 1e-9      # unit length: dot product is the cosine
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Chunk size sets how many vectors you store.** A ${n0(SL)} token document makes ${sizes[0].c} chunks at size ${sizes[0].s} (overlap ${sizes[0].o}) and ${sizes[1].c} at size ${sizes[1].s} (overlap ${sizes[1].o}). Over ${n0(SD)} documents that is ${n0(sizes[0].vecs)} against ${n0(sizes[1].vecs)} vectors: ${sizes[0].gb.toFixed(1)} GB against ${sizes[1].gb.toFixed(1)} GB at ${SDIM} float32 numbers each, before any index. Small chunks match sharply but cost more.`,
+      `**A fixed split mixes topics across headings.** Sections of ${SECS.join(", ")} tokens, capped at ${SMAX} with ${SOV} overlap, give ${perSection.join(" + ")} = ${secTotal} chunks, none crossing a heading. A fixed split of the same ${n0(SUM)} tokens gives ${fixedStarts.length} chunks, ${crossing} of which straddle a heading and mix two topics in one vector.`,
+      `**Incremental ingest cuts the daily bill.** Take documents of ${n0(CN)} tokens, ${cCount} chunks each at ${CS}/${CO}. If ${Math.round(ICHG * 100)}% of ${n0(IDOCS)} documents change in a day, that is ${n0(IDOCS * ICHG)} documents, ${n0(iChunks)} chunks and ${iBatches} embedding batches of ${IBATCH}, against ${n0(fullChunks)} chunks and ${n0(fullBatches)} batches for a full rebuild. Stable chunk ids let an update replace, not duplicate.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Chunks longer than the model's input limit are often cut silently.** With a limit of ${TLIM} tokens (check yours), a ${TCH} token chunk is embedded from its first ${TLIM}. The last ${lostTok} tokens, ${((lostTok / TCH) * 100).toFixed(1)}% of the chunk, are stored and shown to the model but are not in its vector. Keep chunks under the limit.`,
+      `**A document that shrinks leaves orphans.** Chunk ids of the form doc-0, doc-1 and so on: a ${n0(OSZ)} token document had ${oldIds} chunks, and after an edit to ${n0(ONEW)} tokens it has ${newIds}. Upserting leaves ${oldIds - newIds} stale chunks with the old text, still searchable. Delete by document id first, then insert.`,
+      `**A footer inside chunks needs stripping at parse time.** If a footer sits in ${n0(DUP)} of ${n0(TOTCH)} chunks (${((DUP / TOTCH) * 100).toFixed(1)}%), those chunks share text, so a query that matches it pulls them all and can fill 5 results. Strip headers, footers and boilerplate while parsing; chunks that are exact copies can also be dropped by content hash.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How do you switch embedding models safely?** Re-embedding is the cost: ${n0(RCH)} chunks of ${RTOK} tokens is ${(reTok / 1e9).toFixed(0)} billion tokens, ${n0(reCost)} dollars at an example price of ${RPRICE} dollars per million tokens. Build a second index, compare recall on your eval set, then switch over.`,
+      `**How many chunks go in the prompt?** Start from the budget: ${n0(BUD)} tokens of context at ${BCH} tokens a chunk allows ${kMax} chunks, since ${kMax} × ${BCH} = ${n0(kMax * BCH)}. Smaller chunks allow more, but each carries less context.`,
+    ] },
   ],
   keyPoints: [
     "RAG has two halves: ingest runs offline (parse, chunk, embed, store); retrieval runs per question.",

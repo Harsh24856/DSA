@@ -1,7 +1,8 @@
 // Stage 1: the five classic models interviews still ask about: logistic regression, k-NN, SVM, k-means and PCA, one walk-through each.
 // Every number below is computed here or in stages/s1.calc.ts.
 import type { GModule } from "../../types.ts";
-import { accuracy, BLOBS, ELBOW, fmt, kmeans, knn, LOGIT_RUN, maxMargin, pca2d, perceptron, margin, sigmoid, SVM_PTS, trainLogit, TREE_TEST } from "../../stages/s1.calc.ts";
+import { seededRng } from "../../rng.ts";
+import { accuracy, BLOBS, ELBOW, fmt, kmeans, knn, LOGIT, LOGIT_RUN, mean, maxMargin, pca2d, perceptron, margin, sigmoid, SVM_PTS, trainLogit, TREE_TEST } from "../../stages/s1.calc.ts";
 
 const pct = (x: number) => `${Math.round(100 * x)}%`;
 // text: the trained logistic model's odds ratio
@@ -28,6 +29,19 @@ const k4 = [1, 2, 3, 4, 5].map((s) => kmeans(4, s).at(-1)!.inertia), k4lo = Math
 if (k4hi - k4lo < 1) throw new Error("every k = 4 start now reaches the same inertia: fix the k-means text and trap");
 const pca = pca2d();
 
+// points: logistic gradient at the start, saturated gradients, hinge, k-means cost, distances in high dimensions
+const gStart = mean(LOGIT.xs.map((x, i) => (0.5 - LOGIT.ys[i]) * x));
+const [ZP, ZY] = [0.01, 1], gSq = 2 * (ZP - ZY) * ZP * (1 - ZP), gLog = ZP - ZY;
+const [HM, DIMS, KC3] = [0.4, 2, 3], hinge = Math.max(0, 1 - HM), kOps = BLOBS.length * KC3 * DIMS;
+const NPTS = 100;
+const spread = (d: number) => {
+  const r = seededRng(`s1-curse-${d}`), P = Array.from({ length: NPTS }, () => Array.from({ length: d }, () => r())), q = Array.from({ length: d }, () => r());
+  const dist = P.map((p) => Math.hypot(...p.map((v, k) => v - q[k])));
+  return Math.min(...dist) / Math.max(...dist);
+};
+const [spread2, spread1000] = [spread(2), spread(1000)];
+if (!(spread2 < 0.2 && spread1000 > 0.5)) throw new Error("the distance spread no longer shows the effect: fix the k-NN point");
+
 export const CLASSIC_MODELS: GModule = {
   id: "classic-models",
   stage: 1,
@@ -51,6 +65,12 @@ export const CLASSIC_MODELS: GModule = {
     { kind: "text", md: `**k-means** groups unlabelled points: pick k centres, assign every point to the nearest, move each centre to its points' mean, repeat until nothing changes. Inertia never rises, but it can settle in a poor local optimum: with k = 4 the five starts end between ${fmt(k4lo)} and ${fmt(k4hi)}. So run several starts, or spread them with **k-means++**, and keep the lowest. Pick k at the elbow, or by silhouette score.` },
     { kind: "play", id: "s1-pca" },
     { kind: "text", md: `**PCA** finds the directions along which the data varies most: the eigenvectors of the covariance matrix, ordered by eigenvalue. Keeping the top few stores each point in fewer numbers while losing the least variance; here one direction keeps ${pct(pca.l1 / pca.total)}. Centre the data first and standardise features in different units. PCA ignores labels, so the direction of most variance need not separate the classes.` },
+    { kind: "points", title: "How it works", items: [
+      `**The gradient is familiar.** For sigmoid plus log loss, dL/dw = mean((p - y) x) and dL/db = mean(p - y): the line's "error times input" again. At w = 0, b = 0 every p is 0.5, and on the revision data dL/dw is ${fmt(gStart)}, so w rises first.`,
+      `**Why not squared error on p?** Its gradient with respect to the score z has a factor p (1 - p), which is near 0 when the model is confident. For a true yes with p = ${ZP}, squared error gives ${fmt(gSq)} and log loss ${fmt(gLog)}, so log loss corrects the mistake much faster.`,
+      `**The SVM objective.** Minimise ½‖w‖² + C Σ max(0, 1 - y (w·x + b)), with labels y = ±1. A point at margin 1 or more costs 0; one at margin ${HM} costs ${fmt(hinge)}. A small ‖w‖ means a wide street, 2 / ‖w‖, and C sets how much the hinge costs weigh against it.`,
+      `**k-means only goes down.** Inertia is Σ ‖x - centre‖². Assigning each point to its nearest centre cannot raise it, and neither can moving a centre to its points' mean, so it stops. One pass costs about n × k × d terms: ${BLOBS.length} × ${KC3} × ${DIMS} = ${kOps} here.`,
+    ] },
     {
       kind: "compare",
       head: ["Model", "Learns", "Output", "Main knob", "Watch out"],
@@ -89,6 +109,16 @@ C = np.array([Xc[assign == j].mean(axis=0) for j in range(2)])
 print("centres after one step:", C.round(2).tolist())
 `,
     },
+    { kind: "points", title: "Where it breaks", items: [
+      `**k-NN in many dimensions.** With many features all points look about equally far. For ${NPTS} random points, the nearest is ${fmt(spread2)} as far as the farthest in 2 dimensions and ${fmt(spread1000)} in 1000. "Nearest" then means little: reduce dimensions first.`,
+      `**Separable data.** If a line splits the classes perfectly, log loss keeps falling as the weights grow, so training never settles on finite weights. An L2 penalty, or stopping early, keeps them bounded.`,
+      `**Round blobs only.** k-means measures distance to a centre, so long, curved or very different sized clusters are cut in the wrong places. PCA likewise sees only straight directions.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**"Why is logistic regression called regression?"** It fits a linear model to the log-odds, ln(p / (1 - p)) = w x + b. The sigmoid turns that score into a probability, and a threshold turns the probability into a class.`,
+      `**"k-NN or k-means?"** k-NN is supervised: it needs labels and votes among neighbours. k-means is unsupervised: no labels, and it finds k centres. The k means neighbours in one and clusters in the other.`,
+      `**"What first, on a labelled table?"** A logistic regression baseline: it trains fast, gives probabilities and its weights can be read. Then a tree ensemble, so you know what to beat. Compare both on the same validation split.`,
+    ] },
   ],
   keyPoints: [
     "Logistic regression is a linear score through a sigmoid, trained on log loss; its boundary is straight and each weight multiplies the odds by e^w.",

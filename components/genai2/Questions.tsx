@@ -5,6 +5,7 @@ import { useId, useMemo, useState } from "react";
 import { Check, X } from "@phosphor-icons/react";
 import { entry, mcqOptions, questionKey, seededRng, type GQuestion, type Level } from "@/lib/genai2/core";
 import { usePatterns } from "@/lib/patternStore";
+import { Bar } from "@/components/ui";
 import { inline, Rich, type LinkFn } from "../other/Rich";
 
 // [[module-id]] and [[module-id|label]] in module text: a link to that module, titled from the client-safe roadmap.
@@ -16,6 +17,7 @@ export const GRich = (p: { text: string; className?: string }) => <Rich {...p} l
 export const ginline = (s: string) => inline(s, moduleLink);
 
 const LEVELS: ("all" | Level)[] = ["all", "easy", "medium", "hard"];
+const KIND: Record<GQuestion["kind"], string> = { concept: "Concept", numeric: "Work it out", output: "What does it print?", explain: "Explain it", trap: "True or false" };
 type Picks = Record<string, string | boolean>;
 type Pick = (id: string, v: string | boolean) => void;
 
@@ -96,9 +98,12 @@ export function Questions({ moduleId, questions, title = "Questions" }: { module
   const explainOnly = questions.every((q) => q.kind === "explain");
   return (
     <section className="card flex flex-col gap-4 p-6" aria-labelledby={titleId}>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={titleId} className="t-h2">{title}</h2>
-        {!explainOnly && <span className="num text-sm text-muted">{score.right} right of {score.tried} tried</span>}
+      <div className="grid gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id={titleId} className="t-h2">{title}</h2>
+          {!explainOnly && <span className="num text-sm text-muted">{score.right} right · {score.tried} of {questions.length} tried</span>}
+        </div>
+        {!explainOnly && <Bar value={score.tried} max={questions.length} />}
       </div>
       {!explainOnly && (
         <div className="flex flex-wrap gap-2" role="group" aria-label="Level">
@@ -108,7 +113,13 @@ export function Questions({ moduleId, questions, title = "Questions" }: { module
       <ol className="grid gap-4">
         {shown.map((q) => (
           <li key={q.id} className="tile grid min-w-0 gap-3 p-4">
-            {!explainOnly && <span className={`pill lv-${q.level} w-fit`}>{q.level}</span>}
+            {!explainOnly && (
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <span className="num font-semibold text-muted">Q{questions.indexOf(q) + 1}</span>
+                <span className="font-semibold text-muted">{KIND[q.kind]}</span>
+                <span className={`pill lv-${q.level} ml-auto`}>{q.level}</span>
+              </div>
+            )}
             {q.kind === "explain" ? <Explain q={q} moduleId={moduleId} /> : q.kind === "trap" ? <Trap q={q} pick={picks[q.id]} onPick={onPick} /> : <Mcq q={q} moduleId={moduleId} pick={picks[q.id]} onPick={onPick} />}
           </li>
         ))}

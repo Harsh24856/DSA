@@ -1,6 +1,6 @@
 // Stage 1: what "learning" means. A model is a function with knobs, and training picks the knobs that fit the examples. Every number below is computed here or in stages/s1.calc.ts.
 import type { GModule } from "../../types.ts";
-import { BEST, fitLine, fmt, LINE, mean, predict } from "../../stages/s1.calc.ts";
+import { BEST, fitLine, fmt, LINE, mean, mse, predict } from "../../stages/s1.calc.ts";
 
 // predict: the best line at the mean input
 const atMean = predict(BEST.w, BEST.b, BEST.mx);
@@ -14,6 +14,9 @@ const D = 10;
 const OX = [1, 2, 3, 4], OY = [3, 5, 7, 9], ofit = fitLine(OX, OY);
 // trap: errors cancel when summed without squaring
 const flat = mean(LINE.ys), signed = LINE.xs.reduce((s, _, i) => s + (flat - LINE.ys[i]), 0);
+
+// points: the loss of a flat zero line, and the fit with one outlier added
+const L0 = mse(0, 0), OUT = fitLine([...LINE.xs, 4.5], [...LINE.ys, 0]);
 
 export const LEARNING_AS_FITTING: GModule = {
   id: "learning-as-fitting",
@@ -30,6 +33,12 @@ export const LEARNING_AS_FITTING: GModule = {
       answer: fmt(atMean), wrong: [fmt(BEST.w * BEST.mx), fmt(BEST.b), fmt(BEST.my + BEST.b)],
       why: `${fmt(BEST.w)} × ${fmt(BEST.mx)} + ${fmt(BEST.b)} = ${fmt(atMean)}, the mean score. A least squares line with an intercept always passes through the mean point, because b is chosen as ȳ - w x̄.`,
     },
+    { kind: "points", title: "How it works", items: [
+      `**One number scores a setting.** The loss is the mean squared error, L(w, b) = mean((w x + b - y)²). Every pair (w, b) gets one height: ${fmt(L0)} for w = 0, b = 0 (always predict 0), ${fmt(BEST.loss)} for the best line. Training is a search for the lowest height.`,
+      `**The loss is a bowl.** The error is linear in w and b, so its square is quadratic: one valley and no other dips. Setting the slope along each parameter to 0 therefore gives the answer directly, with no search.`,
+      `**Many features, one matrix product.** With X of shape (n, d) and weights of shape (d,), X @ w + b scores all n examples at once. A column of 1s folds b into the weights, and the best weights solve (Xᵀ X) w = Xᵀ y. Libraries call lstsq, not an explicit inverse, which is less accurate.`,
+      `**Not every model has a formula.** The one-step answer exists because the loss is quadratic in the parameters. A network's loss is not, so the next module replaces the formula with repeated small steps.`,
+    ] },
     { kind: "flow", id: "s1-lsq" },
     { kind: "flow", id: "s1-loop" },
     {
@@ -62,6 +71,14 @@ assert np.allclose(params[:d], true_w, atol=0.05) and abs(params[d] - true_b) < 
 assert abs(np.mean(A @ params - y)) < 1e-9      # with an intercept, the errors average to 0
 `,
     },
+    { kind: "points", title: "Where it breaks", items: [
+      `**One outlier drags the line.** Squared error charges a miss by its square, so a far point pulls hard. One extra student who practised 4.5 hours and scored 0 moves the slope from ${fmt(BEST.w)} to ${fmt(OUT.w)}. Look at the biggest errors, or use a loss that grows slower.`,
+      `**Duplicate features.** If one column of X copies another, many weight pairs make the same predictions, so the weights are not unique and (Xᵀ X) cannot be inverted. lstsq returns the solution with the smallest weights; a small L2 penalty also makes it unique.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**"How do you train linear regression?"** First answer: take the squared error loss, set its derivative to 0 and solve. One feature gives slope = covariance over variance; many give the normal equations. Then add that gradient descent covers huge data.`,
+      `**"Why squared error?"** It is smooth, it has a one-valley bowl, and it is the maximum likelihood loss when the noise is Gaussian with constant variance. The cost is outlier sensitivity, so say when you would pick absolute error instead.`,
+    ] },
   ],
   keyPoints: [
     "A model is a function with parameters; training chooses the parameters that make its outputs match the labels on the examples.",

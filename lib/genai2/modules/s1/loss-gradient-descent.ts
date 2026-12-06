@@ -1,7 +1,7 @@
 // Stage 1: the loss as a landscape and gradient descent as walking downhill on it. Every number below is computed here or in stages/s1.calc.ts.
 // Optimisers (momentum, Adam, schedules) are stage 2; this module stops at plain gradient descent, batches and the learning rate.
 import type { GModule } from "../../types.ts";
-import { BEST, fmt, GD, gdLine, gradLine, LIMIT, mean, OUTLIER } from "../../stages/s1.calc.ts";
+import { BEST, fmt, GD, gdLine, gradLine, LIMIT, lrLimit, LINE, mean, OUTLIER } from "../../stages/s1.calc.ts";
 
 // predict: one step on L = (w - 3)^2
 const [PW, PC, PLR] = [5, 3, 0.25], pg = 2 * (PW - PC), pw1 = PW - PLR * pg;
@@ -24,6 +24,13 @@ const [KP, KQ] = [[0.8, 0.2], [0.5, 0.5]], [QP, QQ] = [[0.9, 0.1], [0.6, 0.4]];
 const pv = (v: number[]) => `(${v.join(", ")})`;
 if (Math.abs(kl(QP, QQ) - (xent(QP, QQ) - ent(QP))) > 1e-12) throw new Error("KL is not cross-entropy minus entropy");
 
+// points: gradient at the start, step sizes, contraction factor, softmax gradient, scaling
+const g0 = gradLine(0, 0), stepAt = (t: number) => Math.hypot(run[t].w - run[t - 1].w, run[t].b - run[t - 1].b);
+const [CURV, LRBIG] = [2, 1.1];
+const SOFT = [0.7, 0.2, 0.1], gSoft = SOFT.map((p, i) => p - (i === 0 ? 1 : 0));
+const cond = (xs: number[]) => { const l = lrLimit(xs); return l.big / l.small; };
+const condRaw = cond(LINE.xs), condCentred = cond(LINE.xs.map((x) => x - mean(LINE.xs)));
+
 export const LOSS_GRADIENT_DESCENT: GModule = {
   id: "loss-gradient-descent",
   stage: 1,
@@ -40,6 +47,12 @@ export const LOSS_GRADIENT_DESCENT: GModule = {
       answer: `w = ${fmt(pw1)}`, wrong: [`w = ${fmt(PC)}`, `w = ${fmt(PW + PLR * pg)}`, `w = ${fmt(PW - PLR * (PW - PC))}`],
       why: `The gradient is 2(w - ${PC}) = ${fmt(pg)} at w = ${PW}. The step is ${PLR} × ${fmt(pg)} = ${fmt(PLR * pg)}, so w = ${PW} - ${fmt(PLR * pg)} = ${fmt(pw1)}. Jumping straight to ${PC} would need the exact lr = 0.5 for this bowl. Adding the step climbs uphill.`,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Where the gradient comes from.** For the line, e = w x + b - y and the loss is mean(e²). The chain rule gives dL/dw = 2 mean(e x) and dL/db = 2 mean(e). At w = 0, b = 0 on the practice data that is (${fmt(g0.dw)}, ${fmt(g0.db)}): both negative, so both parameters should rise.`,
+      `**Steps shrink by themselves.** The step is lr times the gradient, and the gradient falls toward 0 at the bottom. On the practice run the first step moves the parameters by ${fmt(stepAt(1))} and the 50th by ${fmt(stepAt(50))}, with no schedule.`,
+      `**The learning rate has a limit.** Near a minimum, each step multiplies the distance to it by 1 - lr h (h is the curvature). For L = (w - ${PC})², h = ${CURV}: lr = ${PLR} gives ${fmt(1 - PLR * CURV)}, so it halves; lr = ${LRBIG} gives ${fmt(1 - LRBIG * CURV)}, which grows and flips sign. Stable needs |1 - lr h| < 1.`,
+      `**The cross-entropy gradient is simple.** For softmax probabilities p and a one-hot target y, the gradient of -ln p(correct) with respect to the raw scores is p - y. For p = ${pv(SOFT)} with the first answer right it is ${pv(gSoft.map((g) => Number(fmt(g))))}: the right score is pushed up, the others down in proportion to their probability.`,
+    ] },
     { kind: "play", id: "s1-lr" },
     { kind: "flow", id: "s1-outlier" },
     {
@@ -78,6 +91,16 @@ w_best, b_best = np.polyfit(x, y, 1)
 assert abs(w - w_best) < 0.05 and abs(b - b_best) < 0.1
 `,
     },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Not a bowl.** The practice loss has one valley. A network's loss has many valleys, flat patches and saddle points, so a run ends in some good valley that depends on the start, not necessarily the best. Several seeds often end near the same loss.`,
+      `**Off-centre or badly scaled inputs.** The steepest direction caps the learning rate, and a flat direction then crawls. On the practice data the curvatures differ by ${fmt(condRaw)} times; after subtracting the mean of x they differ by ${fmt(condCentred)}. Centre and standardise features.`,
+      `**log(0).** Cross-entropy is infinite when the right answer gets probability 0, and a very negative score can underflow a probability to exactly 0. Libraries compute log-softmax straight from the raw scores, which stays finite.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**"Why gradient descent, not the closed form?"** Least squares, and ridge, have a closed form for the weights. A network has none, but its gradient is cheap at any point, so we walk downhill.`,
+      `**"The loss became NaN. What do you check?"** In order: a learning rate above the stable limit (the loss grows to inf first), a log of 0 or a division by 0, then input rows with missing or huge values. Print the loss every step to see when it breaks.`,
+      `**"Why train on cross-entropy, not accuracy?"** Accuracy is flat almost everywhere: a small weight change rarely flips a prediction, so its gradient is 0 and points nowhere. Cross-entropy changes smoothly with every probability. Use accuracy to report, not to train.`,
+    ] },
   ],
   keyPoints: [
     "The loss gives every parameter setting a height; training looks for the lowest point.",
