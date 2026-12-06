@@ -1,6 +1,6 @@
 // Stage 8: agent memory: what to keep inside the context, what to store outside it, and how to bring it back. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
-import { MEMORIES, n0, rankMemories, recency } from "../../stages/s8.calc.ts";
+import { MEMORIES, n0, pct, rankMemories, recency } from "../../stages/s8.calc.ts";
 import { MEM_HALF_LIFE, MEM_K } from "../../stages/s8.flows.ts";
 
 // predict: a long chat against the window
@@ -13,6 +13,11 @@ const [KEEP, SUMMARY] = [6, 400], buffer = KEEP * PER + SUMMARY;
 const top = rankMemories(MEM_HALF_LIFE).slice(0, MEM_K).map((m) => m.text.toLowerCase());
 // output: the top memory by score
 const OUT = MEMORIES.slice(0, 3);
+
+// points: recency of an old fact at two half-lives, summaries of summaries, prompt cost of retrieval
+const [HL_FAST, HL_SLOW] = [24, 720], oldAge = MEMORIES[0].age, recFast = recency(oldAge, HL_FAST), recSlow = recency(oldAge, HL_SLOW);
+const [KEEPF, ROUNDS] = [0.9, 5], kept = KEEPF ** ROUNDS;
+const [MK, MTOK, STORE, RUN] = [5, 40, 500, 8];
 
 export const AGENT_MEMORY: GModule = {
   id: "agent-memory",
@@ -77,6 +82,21 @@ assert "Said hello" in top_k(${MEM_HALF_LIFE}, w=(1, 0, 0))
 assert "Nut allergy" in top_k(${MEM_HALF_LIFE})
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**The half-life sets how fast things fade.** The ${MEMORIES[0].text.toLowerCase()} is ${n0(oldAge)} hours old. With a ${HL_FAST} hour half-life its recency is about ${recFast < 0.001 ? "0" : recFast.toFixed(3)}; with a ${HL_SLOW} hour (30 day) half-life it is ${recSlow.toFixed(3)}. Pick the half-life from how fast facts go stale, and let importance carry facts that must never fade.`,
+      `**Summaries of summaries lose more each time.** If each pass keeps ${pct(KEEPF)} of the details that matter, ${ROUNDS} passes keep ${KEEPF}^${ROUNDS} = ${kept.toFixed(2)}. The rate is assumed, but the shape holds. Keep exact values in structured fields so they skip the summary.`,
+      "**A write is a comparison, not an append.** Extract a candidate fact, search the store for similar items, then decide: add, update, delete or ignore. Similarity only finds the candidates. \"Lives in Pune\" and \"lives in Delhi\" are close in meaning and still contradict, so a model call or a rule must decide which wins.",
+      `**Retrieval keeps the prompt small.** ${MK} memories of ${MTOK} tokens add ${MK * MTOK} tokens per call, ${n0(MK * MTOK * RUN)} over an ${RUN} call run (see [[agent-loop-react]]). Loading a whole store of ${STORE} memories would add ${n0(STORE * MTOK)} per call. Place memories after the fixed prefix, so caching ([[context-caching]]) still works.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      "**Facts go stale and still sound sure.** \"Lives in Pune\" stored a year ago comes back as if it were true today. Store the date and source with each fact, show them to the model, and ask the user to confirm facts that are old and matter.",
+      "**Similarity can miss the one fact that matters.** A request to \"book dinner\" has little in common with \"nut allergy\" in meaning, so a pure search can leave it out. Keep a short always-loaded profile for safety-critical facts instead of relying on relevance alone.",
+      "**A wrong key leaks one user's memory to another.** Retrieval not filtered by user id can put someone else's facts in the prompt. Filter in the query by the signed-in user, never by asking the model. [[security-guardrails]] explains why the check belongs in code.",
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      "**Memory, RAG or long context?** RAG ([[advanced-rag]]) searches a shared body of documents that you load. Memory is per user, written by the agent as it works, and changes over time. A long context is capacity for one call. A product often uses all three.",
+      "**How do you test memory?** Seed known facts, run later conversations and score what comes back. Report three rates separately: facts recalled, updated facts where the new one wins, and deleted facts that stay gone. One average hides the update and delete failures.",
+    ] },
   ],
   keyPoints: [
     "The model is stateless: memory is text your code stores and puts back into the context.",

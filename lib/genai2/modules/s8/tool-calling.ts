@@ -1,6 +1,6 @@
 // Stage 8: tool calling, the one mechanism every agent is built on. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
-import { n0 } from "../../stages/s8.calc.ts";
+import { n0, pct } from "../../stages/s8.calc.ts";
 import { FRIDAY } from "../../stages/s8.flows.ts";
 
 // numeric: schema tokens over a task
@@ -11,6 +11,12 @@ const LOOK = 3, seqCalls = LOOK + 1, parCalls = 2;
 const CALLS = [["get_order", "A-1042"], ["get_order", 1042], ["cancel_order", "A-1042"], ["get_order", "B-7"]] as const;
 const KNOWN = new Set(["get_order"]);
 const rejected = CALLS.filter(([n, id]) => !KNOWN.has(n) || typeof id !== "string").length;
+
+// points: a result re-read on later calls, latency of parallel calls, one correction, a cut list
+const [RES, RES_SMALL, RCALLS] = [3000, 200, 6], reread = RCALLS - 1;
+const [MC, TL] = [1.5, 0.4], seqSec = seqCalls * MC + LOOK * TL, parSec = parCalls * MC + TL;
+const [V1, FIX] = [0.9, 0.8], v2 = V1 + (1 - V1) * FIX;
+const [TOTAL, SHOWN] = [50, 10];
 
 export const TOOL_CALLING: GModule = {
   id: "tool-calling",
@@ -80,6 +86,21 @@ assert run_tool('{"name": "get_order", "input": {"order_id": 1042}}')["is_error"
 `,
     },
     { kind: "text", md: "**Several calls in one turn.** When lookups do not depend on each other, a model can ask for several tools at once. Run them, in parallel if you like, and send every result back together before the next model call. That saves round trips. Calls that depend on an earlier result must still wait for it." },
+    { kind: "points", title: "How it works", items: [
+      "**Each call has an id, and each result must carry it.** The model's reply holds a call id with the tool name and arguments. Your result message repeats that id, so with several calls in one turn the model can tell which answer belongs to which, even if they finish out of order.",
+      "**Choosing a tool is reading, not lookup.** The definitions sit in the prompt, so the model picks by matching the request to names and descriptions. Two tools with near-identical descriptions split that choice. Most APIs also let you set a mode: the model decides, some tool is required, one named tool is required, or none is allowed.",
+      `**A result is paid for on every later call.** A result of ${n0(RES)} tokens that arrives after call 1 of ${RCALLS} is read again by the ${reread} calls after it: ${reread} × ${n0(RES)} = ${n0(reread * RES)} tokens. Trimmed to ${n0(RES_SMALL)}, it costs ${n0(reread * RES_SMALL)}. Return the fields the task needs, and keep the rest behind an id the model can ask for.`,
+      `**Feedback gives a second chance.** Say the first call is valid ${pct(V1)} of the time, and after an error message the model fixes ${pct(FIX)} of the invalid ones. A valid call then comes in ${pct(V1)} + ${pct(1 - V1)} × ${pct(FIX)} = ${pct(v2)} of runs. The extra round trip is paid only in the ${pct(1 - V1)} that need it.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      "**One failure should not hide the others.** With parallel calls, one lookup may time out while two succeed. Return all the results, marking the failed one as an error, so the model can use what worked. Failing the whole turn throws away finished work and repeats it.",
+      `**A cut list reads as a complete list.** If a search finds ${TOTAL} orders and the tool returns ${SHOWN}, the model may answer "you have ${SHOWN} orders". Return the total, say the list is cut, and offer a way to ask for the next page.`,
+      "**Tool results are untrusted text.** An order note or web page returned by a tool can carry instructions. The next module, [[security-guardrails]], covers why and what to limit. Meanwhile, never let one tool's result choose another tool's arguments without a check in code.",
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      "**How is tool calling different from structured output?** Structured output ([[structured-output]]) shapes the final reply. Tool calling lets the model ask for an action, get a result and carry on. Forcing one tool call is a way to get structured output, but the loop is the point.",
+      `**How do you cut latency with several tools?** Run independent calls together. With ${MC} s per model call and ${TL} s per lookup (assumed), ${LOOK} lookups one at a time take ${seqCalls} × ${MC} + ${LOOK} × ${TL} = ${seqSec.toFixed(1)} s. Together they take ${parCalls} × ${MC} + ${TL} = ${parSec.toFixed(1)} s. Dependent calls still wait.`,
+    ] },
   ],
   keyPoints: [
     "A tool is a name, a description and an input schema, sent with every request that offers it.",

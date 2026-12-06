@@ -1,6 +1,6 @@
 // Stage 8: computer and browser use: agents that act through screenshots, clicks and keystrokes. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
-import { n0, SCREEN, SHOT, shotInput, toScreen } from "../../stages/s8.calc.ts";
+import { chainOk, n0, pct, SCREEN, SHOT, shotInput, toScreen } from "../../stages/s8.calc.ts";
 import { CU_CLICK } from "../../stages/s8.flows.ts";
 import { CU_PROMPT } from "../../stages/s8.play.ts";
 
@@ -12,6 +12,12 @@ const S2 = { w: 1920, h: 1080 }, SH2 = { w: 1280, h: 720 }, P2: [number, number]
 const [ST, PER, KEEP] = [30, 1500, 3], all = shotInput(ST, PER, ST, CU_PROMPT), few = shotInput(ST, PER, KEEP, CU_PROMPT);
 // output: the scale function
 const fx = SCREEN.w / SHOT.w;
+
+// points: pixels at half scale, a small target, compounding over a long task, time per task
+const pxRatio = (SCREEN.w * SCREEN.h) / (SHOT.w * SHOT.h);
+const [FONT, BTN] = [12, 24], fontShot = FONT / fx, btnShot = BTN / fx;
+const [CP, CN] = [0.9, 30], cChain = chainOk(CP, CN);
+const CSEC = 3;
 
 export const COMPUTER_USE: GModule = {
   id: "computer-use",
@@ -69,6 +75,21 @@ assert to_screen(${P1.join(", ")}) == (${p1.join(", ")})
 assert input_tokens(${ST}, ${PER}, ${KEEP}) < input_tokens(${ST}, ${PER}, ${ST})
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      "**The actions are ordinary tools.** The set is small: click, double click, type, press a key, scroll, wait, take a screenshot. Each has a schema like any tool in [[tool-calling]], and your code performs it. The model's only output is the next action.",
+      `**Resolution trades cost against legibility.** Image tokens grow with pixel count (check your provider's rule). Halving both sides, ${SCREEN.w} × ${SCREEN.h} to ${SHOT.w} × ${SHOT.h}, leaves ${pxRatio} times fewer pixels. But a ${FONT} px font on the real screen is ${fontShot} px in the picture, which may be unreadable.`,
+      `**The model clicks on a coarser grid than the screen.** One screenshot pixel is ${fx} real pixels along each axis, so a ${BTN} px button is ${btnShot} pixels wide in the picture. Small targets leave little room for error. Zoom in, or use the page structure for them.`,
+      "**Wait until the screen stops changing.** A click may start a page load, and a screenshot taken at once shows the old page, so the agent clicks again. Take the next screenshot after a short wait, or repeat until two in a row match, with a time limit.",
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      "**The screen moves between the look and the click.** A banner loads or a list re-sorts, and the point the model chose now lands on something else. Take a fresh screenshot just before an irreversible action, and prefer clicking an element by reference where the page has structure.",
+      "**A click that changes nothing gets repeated.** If the screenshot is identical after an action, the same action will do the same again. Compare screenshots, and after a few unchanged ones change course or stop: the repeat guard from [[agent-loop-react]].",
+      `**Errors compound over long tasks.** The chain arithmetic of [[agent-loop-react]] applies: if each action works ${pct(CP)} of the time, a ${CN} action task works ${pct(cChain, 1)} of the time. Split long tasks into short ones with a check after each, and save progress so a failure does not mean starting over.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How long will a task take?** Each action is a model call with an image, plus page load time. If a step takes ${CSEC} s (an assumption; measure yours), ${CN} actions take ${CN * CSEC} s. A direct API call for the same job is one request. Quote the step time and the step count, not one figure.`,
+      "**How do you score a computer-use agent?** Check the end state with a script: the file exists, the record holds the right value. Do not trust the agent's own report. Run each task several times, since runs differ, and track steps and cost beside success.",
+    ] },
   ],
   keyPoints: [
     "A computer-use agent loops: screenshot, one action (click, type, scroll), new screenshot, until the goal is met.",

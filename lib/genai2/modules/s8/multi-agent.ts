@@ -1,6 +1,6 @@
 // Stage 8: multi-agent patterns: when splitting work across agents helps, and what it costs. Every number below is computed here or in the stage files.
 import type { GModule } from "../../types.ts";
-import { chainOk, fanTime, n0 } from "../../stages/s8.calc.ts";
+import { chainOk, fanTime, n0, pct } from "../../stages/s8.calc.ts";
 import { ORCH } from "../../stages/s8.flows.ts";
 import { FAN } from "../../stages/s8.play.ts";
 
@@ -18,6 +18,12 @@ const DEPS: Record<string, [number, string[]]> = { plan: [2, []], prices: [8, ["
 const finish: Record<string, number> = {};
 for (const k of Object.keys(DEPS)) finish[k] = DEPS[k][0] + Math.max(0, ...DEPS[k][1].map((d) => finish[d]));
 const critical = finish.write, total = Object.values(DEPS).reduce((s, [m]) => s + m, 0);
+
+// points: the serial part of the time, a detail passed by reference, a token budget, cost per solved task
+const WORK = PM * PW, serialMin = FAN.plan + FAN.merge, t30 = FAN.plan + WORK / 30 + FAN.merge, sp3 = pSeq / pPar, sp30 = pSeq / t30;
+const [HP2, HN2] = [0.95, 5], chain5 = chainOk(HP2, HN2);
+const [BUD, LEAD, WK] = [100000, 0.2, 4], perWorker = (BUD * (1 - LEAD)) / WK;
+const [S1, T1, S2, T2] = [0.6, 50000, 0.8, 150000];
 
 export const MULTI_AGENT: GModule = {
   id: "multi-agent",
@@ -74,6 +80,21 @@ print("one agent in turn:", sum(m for m, _ in deps.values()), "min")
 assert finish["write"] == ${critical}
 `,
     },
+    { kind: "points", title: "How it works", items: [
+      `**Planning and merging stay serial.** With a ${FAN.plan} min plan and a ${FAN.merge} min merge, ${WORK} min of work split in ${PW} takes ${FAN.plan} + ${PM} + ${FAN.merge} = ${pPar} min, ${sp3.toFixed(1)} times faster than ${pSeq}. Split in 30 parts it takes ${t30} min, ${sp30.toFixed(1)} times faster. No number of workers gets below plan + merge = ${serialMin} min.`,
+      `**Pass key facts by reference, not through every summary.** In a chain of ${HN2} agents, a detail that survives each handoff ${pct(HP2)} of the time survives all of them ${pct(chain5)} of the time. If it sits in one note that every agent reads, it passes one step: ${pct(HP2)}. Keep the user's constraints in one note all can read.`,
+      "**Give each worker only its own tools.** A worker that needs search should not hold the email tool. Fewer tools mean better tool choice ([[tool-calling]]) and less harm if a page the worker reads is hostile ([[security-guardrails]]).",
+      `**Split the token budget before starting.** Of ${n0(BUD)} tokens, reserve ${pct(LEAD)} for the lead's planning and merging and divide the rest among ${WK} workers: ${n0(BUD)} × ${1 - LEAD} / ${WK} = ${n0(perWorker)} each. Put each worker's share in its brief and make it stop there.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      "**Two workers write the same thing.** If two agents edit one file or record, the later write can undo the first. Give each resource one writer, or have workers return proposals and let one agent apply them.",
+      "**A critic from the same model can be too kind to the writer.** An evaluator that shares the writer's model and prompt can be lenient toward its style. Give it explicit criteria and a check that runs code or reads sources, and compare it with human labels. [[evals-judge]] covers judge bias.",
+      `**The lead spawns too many workers.** A simple question does not need a fan-out. The research write-up linked below reports agents using about 4 times the tokens of chat and multi-agent systems about 15 times, so ${(15 / 4).toFixed(2)} times a single agent. Put an effort rule in the lead's prompt: simple questions get one worker and few calls.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How do you show a team of agents beats one?** Compare on the same tasks and report cost per solved task. Suppose one agent solves ${pct(S1)} for ${n0(T1)} tokens per task and a team solves ${pct(S2)} for ${n0(T2)}: ${n0(T1 / S1)} against ${n0(T2 / S2)} tokens per solved task. The team wins only if the extra success or speed is worth that difference.`,
+      "**How do agents in different systems talk?** Inside one app, by messages or shared state. Across teams or vendors, through a protocol. [[mcp-a2a]] covered A2A, which hands work over as a task and keeps each agent's internals private.",
+    ] },
   ],
   keyPoints: [
     "Multi-agent systems split a task across agents with their own contexts; the common shape is a lead with parallel workers.",
