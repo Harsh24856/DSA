@@ -156,8 +156,8 @@ export function OaView({ subjects }: { subjects: OaSubject[] }) {
             const right = shown && o === q.answer, bad = shown && picked === o && !right;
             return (
               <button key={o} type="button" aria-pressed={picked === o} onClick={() => pick(o)}
-                className={`btn h-auto justify-start gap-2 py-2 text-left whitespace-normal ${right ? "border-easy text-easy" : bad ? "border-hard text-hard" : timed && picked === o ? "btn-primary" : ""}`}>
-                {right && <Check size={16} weight="bold" className="shrink-0" aria-hidden />}{bad && <X size={16} weight="bold" className="shrink-0" aria-hidden />}<span>{inline(o)}</span>
+                className={`btn h-auto justify-start gap-2 py-2 text-left whitespace-normal ${right ? "border-2 border-easy" : bad ? "border-2 border-hard" : timed && picked === o ? "btn-primary" : ""}`}>
+                {right && <Check size={16} weight="bold" className="shrink-0 text-easy" aria-hidden />}{bad && <X size={16} weight="bold" className="shrink-0 text-hard" aria-hidden />}<span>{inline(o)}</span>
               </button>
             );
           })}
