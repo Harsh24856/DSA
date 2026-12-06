@@ -1,6 +1,6 @@
 // Stage 10: vision language models. Every number below is computed here or in s10.calc.ts.
 import type { GModule } from "../../types.ts";
-import { n0, patchTokens, tiledTokens, tiles } from "../../stages/s10.calc.ts";
+import { n0, patchTokens, pct, r1, r2, tiledTokens, tiles } from "../../stages/s10.calc.ts";
 
 const T224 = patchTokens(224, 224, 14);
 // predict: halve both sides
@@ -11,6 +11,14 @@ const S336 = patchTokens(336, 336, 14);
 const [SW, SH] = [1792, 1008], TT = tiledTokens(SW, SH, 448, 14), TN = tiles(SW, SH, 448), PER_TILE = patchTokens(448, 448, 14);
 // output
 const O448 = patchTokens(448, 448, 14);
+
+// points: contrastive softmax, 2D positions, projector size, patch merging, pixels as tokens, retrieval cost, small print, context budget
+const COS = [0.31, 0.12, 0.05, 0.18], TAU = 0.07, BATCH = 1024;
+const soft = (xs: number[]) => { const e = xs.map(Math.exp), z = e.reduce((a, b) => a + b, 0); return e.map((x) => x / z); };
+const [pNoTemp, pTemp] = [soft(COS)[0], soft(COS.map((c) => c / TAU))[0]];
+const GRID = 336 / 14, [ENC, LLM] = [1024, 4096], PROJ = ENC * LLM + LLM * LLM;
+const MERGED = patchTokens(PW, PH, 14, 2), RAW = 224 * 224, IMGS = 1_000_000;
+const [PGW, PGH] = [1000, 1400], SCALE = 336 / PGH, WINDOW = 131072, TEN = 10 * TT;
 
 export const VISION_LANGUAGE: GModule = {
   id: "vision-language",
@@ -69,6 +77,21 @@ assert (sim.argmax(axis=1) == np.arange(3)).all()
       caption: "The image is just more tokens: it costs context and money like text.",
     },
     { kind: "text", md: "**In practice.** Crop to the region that matters and send the smallest size that still answers the question. Small print needs enough resolution, so tile big pages instead of shrinking them. Pair the model with a strict output schema for extraction, and evaluate on your own documents: accuracy varies a lot with layout." },
+    { kind: "points", title: "How it works", items: [
+      `**Contrastive training is a softmax over the batch.** Each image must pick its true caption among B, scored by cosine. Random vectors give a loss of ln B = ${r2(Math.log(BATCH))} at B = ${n0(BATCH)}. A temperature divides the cosines first: for cosines ${COS.join(', ')} the true pair gets ${pct(pNoTemp)} without it, ${pct(pTemp)} with ${TAU}.`,
+      `**A grid becomes a line, so positions matter.** Patches are read row by row. A 336 pixel image at 14 pixel patches is a ${GRID} × ${GRID} grid, so the patch below another sits ${GRID} places later in the sequence. The model needs position information, learned or two-dimensional, to know which patches touch.`,
+      `**The projector is small, so it can be trained first.** A two-layer MLP from a ${n0(ENC)} wide encoder to a ${n0(LLM)} wide model, widths chosen as an example, has ${n0(PROJ)} weights: ${pct(PROJ / 8e9, 2)} of an 8B model. With the encoder and the LLM frozen, it can learn to align them alone before wider tuning.`,
+      `**Merging neighbours cuts tokens before the LLM.** Joining each 2 × 2 block of patches into one token turns the ${n0(FULL)} tokens of a ${PW} × ${PH} image into ${n0(MERGED)}, ${FULL / MERGED} times fewer, at the cost of finer detail per token.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**Shrinking a page erases small print.** A ${PGW} × ${PGH} scan resized to 336 pixels on its long side keeps ${r2(SCALE)} of its size, so 12 pixel text becomes ${r1(12 * SCALE)} pixels high, against a 14 pixel patch. No later layer can recover letters that blurred before the encoder. Tile the page, as above, and pay for the tokens.`,
+      `**Images eat context.** The ${SW} × ${SH} screenshot above costs ${n0(TT)} tokens. Ten of them cost ${n0(TEN)}, ${TEN > WINDOW ? "more" : "less"} than a ${n0(WINDOW)} token window holds. Budget images like text, and see [[long-context]] for what happens to quality as the window fills.`,
+      `**Text inside an image is untrusted input.** A photo or screenshot can carry words such as "ignore your instructions", and the model reads them like any other token. Treat extracted content as data, not commands, and enforce limits outside the model, as in [[security-guardrails]].`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Why not feed raw pixels to the LLM?** A 224 × 224 image has ${n0(RAW)} pixels against ${T224} patch tokens. One token per pixel would be ${n0(RAW / T224)} times more tokens, and attention pairs would grow ${n0((RAW / T224) ** 2)} times. Patches are the compromise: compress locally in the encoder, then attend globally.`,
+      `**CLIP or a VLM to search a million images?** Use embeddings. Each image is encoded once, and a query is then one dot product per image or an index lookup; see [[vector-search]]. Asking a VLM about each image for each query would read ${n0((IMGS * T224) / 1e6)} million image tokens every time. Use the VLM on the few results.`,
+    ] },
   ],
   keyPoints: [
     "A vision encoder (a ViT) cuts an image into patches and turns each into a vector; a projector maps those into the language model's embedding space.",

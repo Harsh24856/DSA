@@ -11,6 +11,24 @@ const TB = 8000, tc = thinkCost(TB + THINK.answer, THINK.rate, THINK.perM), plai
 // output: best of n with a checker
 const OP = 0.3, ON = 5, oAny = anyRight(OP, ON);
 
+// points: plurality vote with scattered wrong answers, cost of n samples, long chains, a checker that accepts wrong answers, picking n, cost per correct answer
+const plural = (p: number, wrong: number, n: number) => {
+  // the right answer has chance p; the rest is spread evenly over `wrong` different answers; it wins only with strictly the most votes
+  const probs = [p, ...Array<number>(wrong).fill((1 - p) / wrong)]; let tot = 0;
+  const go = (i: number, c: number[], pr: number): void => {
+    if (i === n) { if (c[0] > Math.max(...c.slice(1))) tot += pr; return; }
+    probs.forEach((q, a) => { c[a]++; go(i + 1, c, pr * q); c[a]--; });
+  };
+  go(0, probs.map(() => 0), 1);
+  return tot;
+};
+const [SW, SN] = [4, 5], pPlural = plural(PP, SW, SN), pAgree = majority(PP, SN);
+const NS = 15, nTok = NS * (TB + THINK.answer), nCost = thinkCost(nTok, THINK.rate, THINK.perM), oneThink = thinkCost(TB + THINK.answer, THINK.rate, THINK.perM);
+const [QS, L1, L2] = [0.99, 50, 200];
+const FA = 0.2, prec = OP / (OP + (1 - OP) * FA);
+const NSTEPS = [1, 5, 15, 45];
+const [ACC1, ACC2] = [0.55, 0.85], perOk1 = plain.usd / ACC1, perOk2 = tc.usd / ACC2;
+
 export const REASONING_MODELS: GModule = {
   id: "reasoning-models",
   stage: 10,
@@ -77,6 +95,19 @@ assert any_right(0.4, 5) > majority(0.4, 5)    # a checker beats voting
 `,
     },
     { kind: "text", md: `**Budget it.** Thinking happens before the first visible token, so judge latency by the whole reply. At ${THINK.rate} tokens a second, ${n0(TB)} thinking tokens add ${thinkCost(TB, THINK.rate, THINK.perM).s.toFixed(0)} seconds. Describe the goal and the checks you want, not every step; give all the context up front; and leave the output limit room for the thinking.` },
+    { kind: "points", title: "How it works", items: [
+      `**Voting needs samples that differ.** At temperature 0 all ${NS} samples are identical, so ${NS} votes equal one. With sampling, ${NS} samples of ${n0(TB)} thinking tokens plus a ${THINK.answer} token answer cost ${n0(nTok)} tokens, $${nCost.usd.toFixed(3)}, ${NS} times one sample's $${oneThink.usd.toFixed(3)}. In parallel they take about one sample's time if the server has room; see [[batching-engines]].`,
+      `**Scattered wrong answers do not block a vote.** The right answer needs the most votes, not more than half. Let it have chance ${pct(PP)} and the rest spread over ${SW} wrong answers, ${pct((1 - PP) / SW)} each. A vote of ${SN} is then right ${pct(pPlural)} of the time, against ${pct(pAgree)} if all wrong answers were the same one.`,
+      `**One chain of thought cannot be split across machines.** Its tokens come one after another, so ${n0(TB)} thinking tokens at ${THINK.rate} tokens a second take ${(TB / THINK.rate).toFixed(0)} s on that server. Votes and best-of-n run side by side: they cost more money but not more waiting. Choose longer thinking when later steps must build on earlier ones.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**A long chain needs every step to hold.** If each step is right with chance ${QS}, a chain of ${L1} steps is slip-free ${pct(QS ** L1)} of the time and one of ${L2} steps ${pct(QS ** L2)}. Extra thinking helps only when the model notices and repairs slips, which is what the training rewards. It is one reason gains shrink as chains grow.`,
+      `**A checker that accepts wrong answers caps best-of-n.** A sample is right ${pct(OP)} of the time, and the checker accepts every right one but also ${pct(FA)} of wrong ones. The first accepted sample is then right with chance ${OP} ÷ (${OP} + ${r2(1 - OP)} × ${FA}) = ${pct(prec)}, whatever n is. Fix the checker, not the sample count.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**How do you choose n for voting?** Plot accuracy against n on your eval set and take the smallest n that meets the target. With p = ${MP} and agreeing wrong answers, n = ${NSTEPS.join(", ")} gives ${NSTEPS.map((n) => pct(majority(MP, n))).join(", ")}. Cost rises linearly, so stop when a step adds a point or two.`,
+      `**Is the reasoning model worth it?** Compare cost per correct answer, not per call. Suppose the plain model is right ${pct(ACC1)} of the time and the thinking one ${pct(ACC2)} (your eval gives the real figures). At this module's prices that is $${perOk1.toFixed(4)} against $${perOk2.toFixed(4)} per correct answer, ${(perOk2 / perOk1).toFixed(1)} times more. Decide whether the quality gap pays for that.`,
+    ] },
   ],
   keyPoints: [
     "A reasoning model writes thinking tokens (plan, attempt, check, backtrack) before its answer, and accuracy on hard problems rises with the budget.",

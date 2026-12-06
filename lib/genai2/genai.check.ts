@@ -154,6 +154,9 @@ for (const [id, m] of Object.entries(MODULES)) {
       assert.ok(it.trim().split(/\s+/).length <= 60, `${id}/${b.title}: an item is over 60 words`);
     }
   }
+  // depth bar (same rule as tools/genai_audit.ts): all three points blocks, and a worked example with numbers
+  for (const t of ["How it works", "Where it breaks", "Interview angle"]) assert.ok((titles as string[]).includes(t), `${id}: missing the "${t}" points block`);
+  assert.ok(m.blocks.some(b => b.kind === "predict" || (b.kind === "code" && (b.run === true || b.torch === true)) || (b.kind === "text" && (b.md.match(/\d+(?:\.\d+)?/g) ?? []).length >= 2)), `${id}: no worked example with numbers`);
   assert.ok(m.questions.length >= 12 && m.questions.length <= 20, `${id}: 12 to 20 questions`);
   const kinds = new Set(m.questions.map(x => x.kind));
   for (const k of ["concept", "explain", "trap"]) assert.ok(kinds.has(k as never), `${id}: has a ${k} question`);

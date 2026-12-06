@@ -1,6 +1,6 @@
 // Stage 10: mixture of experts. Every number below is computed here or in s10.calc.ts.
 import type { GModule } from "../../types.ts";
-import { B, capacity, dropped, expertParams, MOE, moeCount, n0, pct, r2 } from "../../stages/s10.calc.ts";
+import { B, capacity, comb, dropped, expertParams, MOE, moeCount, n0, pct, r2, routerParams } from "../../stages/s10.calc.ts";
 
 const M = moeCount(), DENSE = moeCount({ ...MOE, experts: 1, topK: 1 }), M16 = moeCount({ ...MOE, experts: 16 });
 const vsDense = M.active / DENSE.total;
@@ -10,6 +10,14 @@ const [CT, CF] = [4096, 1.25], CAP = capacity(CT, MOE.experts, MOE.topK, CF);
 const LOADS = [2100, 1400, 900, 800, 700, 600, 1000, 692], DROP = dropped(LOADS, CAP);
 // output: a toy layer's stored and used FFN weights
 const OD = 1024, OF = 4096, OE = 8, OK = 2, OP = 3 * OD * OF;
+
+// points: balance loss, fine-grained experts, all-to-all traffic, experts touched at small batch, tokens per expert, weights memory, router size
+const lossFor = (f: number[], P: number[]) => f.length * f.reduce((s, x, i) => s + x * P[i], 0);
+const [UNI, SKEW] = [[0.25, 0.25, 0.25, 0.25], [0.7, 0.1, 0.1, 0.1]], [LU, LS] = [lossFor(UNI, UNI), lossFor(SKEW, SKEW)];
+const SPLIT = 4, FINE_K = MOE.topK * SPLIT, combos = comb(MOE.experts, MOE.topK), fineCombos = comb(MOE.experts * SPLIT, FINE_K);
+const HB = MOE.d * 2, TOK = 4096, A2A = TOK * MOE.topK * 2 * HB;
+const touched = (b: number, e = MOE.experts) => 1 - (1 - MOE.topK / e) ** b;
+const WIDE = 64, GPUS = Math.ceil((M.total * 2) / (80e9 * 0.9)), ROUTER = routerParams() * MOE.layers;
 
 export const MIXTURE_OF_EXPERTS: GModule = {
   id: "mixture-of-experts",
@@ -76,6 +84,20 @@ assert np.allclose(w.sum(axis=1), 1) and load.sum() == tokens * k
       caption: "Expert parallelism: each GPU holds some experts, and tokens travel to them and back in every MoE layer.",
     },
     { kind: "text", md: `**Keep the load even.** If the router sends most tokens to a few experts, those experts' GPUs become the bottleneck and the others idle. Each expert gets a capacity, a fixed number of slots per batch; tokens past it are dropped from that layer and carried on only by the residual. Training adds pressure, a loss term or a bias, to spread tokens out.` },
+    { kind: "points", title: "How it works", items: [
+      `**A balance loss grows when routing is uneven.** A common form is N × the sum of f × P: f is an expert's share of tokens, P its mean router probability. For 4 experts it is ${r2(LU)} when each gets ${pct(0.25)} and ${r2(LS)} when one gets ${pct(0.7)} (taking P = f). Minimising it evens out the load.`,
+      `**Smaller experts give more ways to combine at equal compute.** Split each expert into ${SPLIT} and pick ${SPLIT} times as many. The active FFN weights stay the same, but a token's choice grows from ${n0(combos)} possible pairs to ${n0(fineCombos)} sets of ${FINE_K}. The price is more routing work and more traffic.`,
+      `**Experts on other GPUs make every layer a network trip.** In 16-bit a token's vector is ${n0(HB)} bytes, sent to ${MOE.topK} experts and back. For ${n0(TOK)} tokens, if every expert were remote, that is ${(A2A / 1e6).toFixed(0)} MB per layer and ${((A2A * MOE.layers) / 1e9).toFixed(1)} GB per forward pass. Fast links and overlapping the transfer with compute matter.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**A small batch still reads most experts.** If tokens pick experts independently and evenly, a batch of B touches 1 - (1 - ${MOE.topK}/${MOE.experts})^B of a layer's experts: ${pct(touched(1))}, ${pct(touched(4))} and ${pct(touched(16))} for B = 1, 4 and 16. Weight traffic then nears the full ${B(M.total)}, not the ${B(M.active)} active. Uneven real routing touches fewer.`,
+      `**More experts mean fewer tokens each.** With top-${MOE.topK}, an expert sees ${pct(MOE.topK / MOE.experts)} of tokens at ${MOE.experts} experts and ${pct(MOE.topK / WIDE, 1)} at ${WIDE}. In a batch of ${n0(TOK)} that is ${n0((TOK * MOE.topK) / MOE.experts)} against ${n0((TOK * MOE.topK) / WIDE)} tokens per expert: less data to learn from, and less work per weight read.`,
+      `**A capacity limit makes a token's output depend on its batch.** Whether an expert has a free slot depends on the other tokens in the batch, so under heavy load a token can lose an expert's update that it would keep under light load. Outputs can then differ slightly between runs. Some setups never drop tokens.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Is an MoE cheaper to serve than a dense model of the same stored size?** For FLOPs, yes: ${pct(M.ratio)} per token. For memory, no: ${B(M.total)} in 16-bit is ${((M.total * 2) / 1e9).toFixed(0)} GB, so at least ${GPUS} GPUs of 80 GB, keeping 10% spare, before any KV cache. Quote both numbers.`,
+      `**Isn't the router expensive?** No. It is one ${n0(MOE.d)} × ${MOE.experts} matrix per layer, ${n0(ROUTER)} weights in all, ${pct(ROUTER / M.total, 4)} of the model. The real costs are the traffic it causes and the uneven load it can create.`,
+    ] },
   ],
   keyPoints: [
     "An MoE layer replaces one FFN with many experts and a router that sends each token to the top k of them.",
