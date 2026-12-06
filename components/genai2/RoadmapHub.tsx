@@ -140,6 +140,23 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
         );
       })}
 
+      {labs.length > 0 && (
+        <section aria-labelledby="gl-labs" className="flex flex-col gap-3">
+          <h2 id="gl-labs" className="t-h3">Build it yourself</h2>
+          <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
+            {labs.map((l) => (
+              <li key={l.id}>
+                <Link href={`/genai/lab/${l.id}`} className="tile flex h-full items-center gap-3 p-3 transition hover:border-line-strong hover:bg-surface-2 active:scale-[0.99]">
+                  <span className="badge-icon"><Code size={16} aria-hidden /></span>
+                  <span className="min-w-0 flex-1 text-sm font-semibold leading-snug">{l.title}</span>
+                  <span className="pill pill-muted num shrink-0 text-xs">{l.steps} steps</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <Link href="/genai/practice" className="card flex items-start gap-3 p-4 transition hover:border-line-strong hover:bg-surface-2 active:scale-[0.99]">
         <span className="badge-icon"><Code size={16} aria-hidden /></span>
         <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Practice on NeetCode</span><span className="mt-1 block text-xs text-muted">{NEETCODE.length} machine learning problems, grouped by topic and linked to modules.</span></span>
