@@ -2,9 +2,10 @@
 import type { GModule } from "../../types.ts";
 import { AGENT_SEARCHES } from "../../stages/s7.flows.ts";
 import { anyHit } from "../../stages/s7.play.ts";
-import { DOCS } from "../../stages/s7.calc.ts";
+import { DOCS, rrf } from "../../stages/s7.calc.ts";
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
+const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 
 // numeric: multi-query ceiling
 const [MP, MN] = [0.6, 3], mq = anyHit(MP, MN);
@@ -12,6 +13,14 @@ const [MP, MN] = [0.6, 3], mq = anyHit(MP, MN);
 const agentCalls = AGENT_SEARCHES.length + 1;
 // output: three phrasings at 50%
 const [OP, ON] = [0.5, 3], oHit = Math.round(anyHit(OP, ON) * 1000) / 1000;
+// points: rewrite cost, merging phrasings, context growth in an agent loop, a drifting phrasing, a runaway loop, triage, a step cap
+const [RWH, RWT, RWM, RWI, RWO, PROMPT] = [3, 60, 8, 40, 25, 3000], rwTok = RWH * RWT + RWM + RWI + RWO;
+const MQ = [["C1", "C2", "C3", "C4", "C5"], ["C2", "C1", "C6", "C3", "C7"], ["C1", "C3", "C2", "C8", "C4"]];
+const mqUnion = new Set(MQ.flat()).size, mqTop = rrf(MQ).slice(0, 5).map(([id]) => id), mqAll = mqTop.filter((id) => MQ.every((l) => l.includes(id)));
+const DRIFT = [...MQ.slice(0, 2), ["C8", "C9", "C10", "C11", "C12"]], driftTop = rrf(DRIFT).slice(0, 5).map(([id]) => id), driftIn = driftTop.filter((id) => DRIFT[2].includes(id)).length;
+const [BASE, RES, CAP] = [1500, 800, 8], loopTok = (searches: number) => Array.from({ length: searches + 1 }, (_, j) => BASE + j * RES).reduce((a, b) => a + b, 0), plainTok = BASE + RES;
+const TRI = [["follow-ups", 20], ["several parts", 12], ["wording", 10], ["other", 8]] as const, triTotal = TRI.reduce((a, [, n]) => a + n, 0);
+const [P95, SLACK, P95PC] = [4, 1.5, 95], stepCap = Math.ceil(P95 * SLACK);
 
 export const ADVANCED_RAG: GModule = {
   id: "advanced-rag",
@@ -90,6 +99,20 @@ assert search(question)[0] != "D1" and search(fake)[0] == "D1"
         ["Agentic RAG", "Answers that need search, read, search again", "Several model calls and searches"],
       ],
     },
+    { kind: "points", title: "How it works", items: [
+      `**A rewrite is one small call before the search.** It reads the last ${RWH} turns (about ${RWT} tokens each), the new message (${RWM}) and an instruction (${RWI}), and returns a question of about ${RWO} tokens: ${rwTok} tokens in all, ${((rwTok / PROMPT) * 100).toFixed(1)}% of a ${n0(PROMPT)} token answer prompt, plus the wait for one more call.`,
+      `**Several phrasings cost searches, not prompt space.** Three lists of 5 chunks hold ${MQ.flat().length} slots but ${mqUnion} different chunks. Fused by rank, the top 5 are ${mqTop.join(", ")}, led by ${mqAll.join(", ")}, which all ${MQ.length} lists contain. The answering prompt still holds 5 chunks; you paid ${MQ.length} searches to choose them.`,
+      `**An agent resends its growing context.** Say the base prompt is ${n0(BASE)} tokens and each search result adds ${RES}. With ${AGENT_SEARCHES.length} searches, the ${agentCalls} calls read ${Array.from({ length: agentCalls }, (_, j) => n0(BASE + j * RES)).join(" + ")} = ${n0(loopTok(AGENT_SEARCHES.length))} tokens, against ${n0(plainTok)} for one retrieve-then-answer pass. Prefix caching ([[context-caching]]) makes the repeated part cheaper.`,
+    ] },
+    { kind: "points", title: "Where it breaks", items: [
+      `**One drifting phrasing steals slots.** Add a third phrasing that wanders off topic and returns 5 unrelated chunks. The fused top 5 become ${driftTop.join(", ")}: ${driftIn} of the 5 prompt slots come from the drifted list, since rank 1 or 2 in one list beats rank 4 in another. Cap what each phrasing may add.`,
+      `**A graph built once goes stale.** When a document changes, the entities it gave and the summaries of their communities may be out of date, and summaries can state old facts. Check that your tool can rebuild only the affected communities instead of the whole index.`,
+      `**An agent without a cap can run on.** At a limit of ${CAP} searches, the loop makes ${CAP + 1} calls and reads ${n0(loopTok(CAP))} tokens with the sizes above, ${(loopTok(CAP) / plainTok).toFixed(1)} times a plain pass. Set a step limit, and let the model answer with what it has when it hits it.`,
+    ] },
+    { kind: "points", title: "Interview angle", items: [
+      `**Which technique do you try first?** The one aimed at your biggest failure group. Say ${triTotal} wrong answers sort into ${TRI.map(([k, n]) => `${n} ${k}`).join(", ")}: follow-ups are ${Math.round((TRI[0][1] / triTotal) * 100)}%, so rewrite first, then re-measure.`,
+      `**How do you choose the agent's step limit?** From data: if ${P95PC}% of correctly solved questions needed at most ${P95} searches, a limit of ${stepCap} (${SLACK} times that) lets nearly all finish. Count how often runs hit it, and read those logs.`,
+    ] },
   ],
   keyPoints: [
     "Many failures start with the query: rewrite follow-ups into standalone questions using the chat history.",
