@@ -52,7 +52,7 @@ export const SUBJECTS_ROAD: { stage: string; subjects: { id: string; needs: stri
   { stage: "Foundations", subjects: [{ id: "syntax", needs: [] }, { id: "os", needs: [] }, { id: "dbms", needs: [] }, { id: "aptitude", needs: [] }] },
   { stage: "Core", subjects: [{ id: "oops", needs: ["syntax"] }, { id: "sql", needs: ["dbms"] }, { id: "cn", needs: ["os"] }] },
   { stage: "Build", subjects: [{ id: "react", needs: ["syntax"] }, { id: "node", needs: ["syntax", "cn"] }] },
-  { stage: "Design", subjects: [{ id: "design", needs: ["os", "dbms", "cn"] }] },
+  { stage: "Design", subjects: [{ id: "design", needs: ["os", "dbms", "cn", "oops"] }] },
 ];
 
 /** Checks one ordered list of ids against its needs: every id listed, every need known and earlier. */
