@@ -104,6 +104,8 @@ import { SYNTAX } from "./syntax.ts";
 import { REACT } from "./react.ts";
 import { NODE } from "./node.ts";
 import { DESIGN } from "./design.ts";
+import { CORE } from "./design-roadmap.ts";
+import { pickNext } from "./index.ts";
 import { FLOWS, type BarStep, type Flow, type GridStep, type LaneStep } from "./flows.ts";
 import { TOPIC_FLOWS } from "./flows-dsa.ts";
 import { knobDefaults, PATTERN_PLAY, PLAY_FLOWS, PlayError } from "./flows-play.ts";
@@ -125,6 +127,17 @@ import { CPP_TEMPLATES } from "../revise/cpp.ts";
 import { short } from "../revise/extract.ts";
 import { EXTRAS } from "../genai2/extras/index.ts";
 
+{
+  const mk = (id: string, needs: string[], core: boolean) => ({ id, needs, core });
+  const chs = [mk("a", [], true), mk("s", ["a"], false), mk("b", ["a"], true)];
+  const done = (ids: string[]) => (c: { id: string }) => ids.includes(c.id);
+  assert.equal(pickNext(chs, done([]))?.id, "a");
+  assert.equal(pickNext(chs, done(["a"]))?.id, "b"); // core before an earlier stretch chapter
+  assert.equal(pickNext(chs, done(["a", "b"]))?.id, "s");
+  assert.equal(pickNext(chs, done(["a", "b", "s"])), undefined);
+  assert.equal(pickNext([mk("x", [], false)], done([]))?.id, "x"); // subjects without core still work
+  for (const c of DESIGN.chapters) if (c.core) for (const n of c.needs!) assert.ok(CORE.has(n), `design/${c.id}: core chapter needs stretch ${n}`);
+}
 const SUBJECTS: Subject[] = [OS, DBMS, CN, SQL, OOPS, APTITUDE, SYNTAX, REACT, NODE, DESIGN];
 // further reading: https only, no repeats, and only on chapters that exist
 {

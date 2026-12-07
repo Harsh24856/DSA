@@ -48,3 +48,6 @@ export const NEEDS: Record<string, string[]> = {
   mlplatform: ["mlrecs", "mq"],
   mlllm: ["mlframe"],
 };
+
+/** The campus core path: what new-grad rounds ask. Every other chapter is Stretch (SDE-2 depth). A core chapter may only need core chapters. */
+export const CORE: ReadonlySet<string> = new Set(["approach", "estimation", "growth", "scaling", "caching", "data", "consistency", "ids", "queues", "ratelimit", "reliability", "url", "notifications", "feed", "messaging", "typeahead", "tricky", "hotel", "tickets"]);

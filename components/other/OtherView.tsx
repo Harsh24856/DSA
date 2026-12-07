@@ -8,7 +8,7 @@ import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowSquareOut, BookOpen, Briefcase, Buildings, CaretDown, Check, Code as CodeIcon, Flask, ListBullets, Play, WarningCircle } from "@phosphor-icons/react";
 import type { Card, Chapter, Code, Step, Table } from "@/lib/other/types";
-import { cardKey, chapterKey, partsOf, type ChapterMeta, type SubjectMeta } from "@/lib/other";
+import { cardKey, chapterKey, partsOf, pickNext, type ChapterMeta, type SubjectMeta } from "@/lib/other";
 import { usePatterns } from "@/lib/patternStore";
 import { useStore } from "@/lib/store";
 import { P } from "@/lib/problems";
@@ -225,7 +225,8 @@ export function SubjectHub({ subject }: { subject: SubjectMeta }) {
   // roadmap subjects (System Design): a chapter is ready once every chapter it needs is done, and "next" is the first ready one
   const road = chs.some((c) => c.needs.length), byId = new Map(chs.map((c) => [c.id, c]));
   const missing = (c: ChapterMeta) => c.needs.filter((id) => !done[chapterKey(subject.id, id)]);
-  const next = (road && chs.find((c) => !isDone(c) && !missing(c).length)) || chs.find((c) => !isDone(c));
+  const next = road ? pickNext(chs, isDone) : chs.find((c) => !isDone(c));
+  const hasCore = chs.some((c) => c.core), coreAll = chs.filter((c) => c.core), coreDone = coreAll.filter(isDone).length;
   const answered = chs.reduce((s, c) => s + c.cardIds.filter((x) => done[cardKey(subject.id, c.id, x)]).length, 0);
   // old links pointed at /other/<subject>#<chapter>: send them to the chapter's own page
   useEffect(() => { const id = location.hash.slice(1); if (chs.some((c) => c.id === id)) router.replace(href(subject.id, id)); }, [chs, router, subject.id]);
@@ -237,10 +238,11 @@ export function SubjectHub({ subject }: { subject: SubjectMeta }) {
         <span className="t-eyebrow">{chs.length} chapters · {cards} questions</span>
         <h2 id="sub-title" className="t-title">{subject.name}</h2>
         <p className="max-w-[72ch] text-sm leading-relaxed text-muted">{subject.blurb}</p>
-        {road && <p className="m-0 max-w-[72ch] text-sm leading-relaxed text-muted"><strong className="text-ink">A roadmap, in order.</strong> Each topic lists the topics it builds on. Finish those first; the Continue button always picks the first topic you are ready for.</p>}
+        {road && <p className="m-0 max-w-[72ch] text-sm leading-relaxed text-muted"><strong className="text-ink">A roadmap, in order.</strong> Each topic lists the topics it builds on. Finish those first; the Continue button always picks the first topic you are ready for.{hasCore && " Campus core is what new-grad rounds ask; Stretch chapters are SDE-2 depth, worth it only after the core."}</p>}
         <div className="grid gap-2 text-xs text-muted">
-          <div className="flex items-center gap-3"><span className="w-20 shrink-0">Chapters</span><Bar value={n} max={chs.length} className="flex-1" /><span className="num">{n} / {chs.length} done</span></div>
-          <div className="flex items-center gap-3"><span className="w-20 shrink-0">Questions</span><Bar value={answered} max={cards || 1} className="flex-1" /><span className="num">{answered} / {cards} ticked</span></div>
+          {hasCore && <div className="flex items-center gap-3"><span className="w-24 shrink-0">Campus core</span><Bar value={coreDone} max={coreAll.length} className="flex-1" /><span className="num">{coreDone} / {coreAll.length} done</span></div>}
+          <div className="flex items-center gap-3"><span className="w-24 shrink-0">Chapters</span><Bar value={n} max={chs.length} className="flex-1" /><span className="num">{n} / {chs.length} done</span></div>
+          <div className="flex items-center gap-3"><span className="w-24 shrink-0">Questions</span><Bar value={answered} max={cards || 1} className="flex-1" /><span className="num">{answered} / {cards} ticked</span></div>
         </div>
         {next && <Link href={href(subject.id, next.id)} className="btn btn-primary w-fit text-accent-ink no-underline">{n ? "Continue" : "Start"}: {next.title}<ArrowRight size={16} aria-hidden /></Link>}
       </section>
@@ -270,6 +272,7 @@ export function SubjectHub({ subject }: { subject: SubjectMeta }) {
                 )}
                 <div className="flex flex-wrap gap-2">
                   {road && !isDone(c) && (c === next ? <span className="pill pill-accent">Next up</span> : missing(c).length ? <span className="pill pill-muted">{missing(c).length} to do first</span> : <span className="pill pill-muted">Ready</span>)}
+                  {hasCore && !c.core && <span className="pill pill-muted">Stretch</span>}
                   {c.lab && <span className="pill pill-accent inline-flex items-center gap-1"><Flask size={12} weight="fill" aria-hidden />lab</span>}
                   {c.anim && <span className="pill pill-accent inline-flex items-center gap-1"><Play size={12} weight="fill" aria-hidden />walk-through</span>}
                   {c.cards > 0 && <span className="pill pill-muted">{c.cardIds.filter((x) => done[cardKey(subject.id, c.id, x)]).length} / {c.cards} questions</span>}
