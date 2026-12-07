@@ -26,6 +26,10 @@ export const fmt = (n: number) => Math.round(n).toLocaleString("en-US");
 export const perSec = (perDay: number) => perDay / 86_400;
 /** The seven steps of every "Design X" chapter, the order a design round follows. */
 export const DESIGN_FRAME = ["Requirements", "Estimates", "API", "Data model", "High-level design", "Deep dives", "Trade-offs and wrap-up"] as const;
+/** The seven steps of an LLD (machine-coding) case chapter. */
+export const LLD_FRAME = ["Requirements", "Entities", "Class design", "Patterns used", "Concurrency", "Extensions", "Say it in the interview"] as const;
+/** LLD round numbers: minutes of the round, of the first clarifying pass, and of the final extension. */
+export const LLD = { roundLo: 60, roundHi: 120, clarify: 15, extend: 10 };
 /** The seven steps of a building-block chapter. */
 export const BLOCK_FRAME = ["The problem", "The core idea", "How it works", "The options", "Numbers to know", "What breaks", "Say it in the interview"] as const;
 /** The seven steps of an ML design chapter. */

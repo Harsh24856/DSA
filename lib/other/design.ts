@@ -2,6 +2,7 @@ import type { Subject } from "./types";
 import { MORE_A } from "./design-more.ts";
 import { MORE_B } from "./design-more2.ts";
 import { MORE_ML } from "./design-ml.ts";
+import { MORE_LLD } from "./design-lld.ts";
 import { DESIGN_PLAY } from "./flows-play-design.ts";
 import { EXTRA } from "./design-extra.ts";
 import { READING } from "./design-reading.ts";
@@ -10,13 +11,14 @@ import { fmt, perSec } from "./design-calc.ts";
 import { STEPS_A } from "./design-steps-a.ts";
 import { STEPS_B } from "./design-steps-b.ts";
 import { STEPS_C } from "./design-steps-c.ts";
+import { STEPS_D } from "./design-steps-d.ts";
 
 // A small resume project: 2,000 users a day, 25 requests each. Times 100 for the own-project card.
 const OWN_USERS = 2_000, OWN_REQS = 25;
 const OWN_DAILY = OWN_USERS * OWN_REQS;
 const OWN_NOW = perSec(OWN_DAILY).toFixed(1), OWN_100X = fmt(perSec(OWN_DAILY * 100));
 
-const STEPS = { ...STEPS_A, ...STEPS_B, ...STEPS_C };
+const STEPS = { ...STEPS_A, ...STEPS_B, ...STEPS_C, ...STEPS_D };
 
 const BASE: Subject = {
   id: "design",
@@ -1307,14 +1309,14 @@ print("all rules ok")`,
 // The full subject: the chapters above plus those in design-more*.ts, with the additions from design-extra.ts merged in,
 // in teaching order. Every chapter id must appear in ORDER exactly once.
 const ORDER = [
-  "approach", "estimation", "growth",
+  "approach", "estimation", "growth", "lldmethod", "lldpatterns",
   "scaling", "caching", "data", "dbpick", "consistency", "ids", "queues", "ratelimit", "apibasics", "reliability",
   "url", "crawler", "notifications", "feed", "messaging", "typeahead", "video", "storage", "tricky",
   "proximity", "nearby", "maps", "kvstore", "mq", "metrics", "adclick", "hotel", "email", "objectstore", "leaderboard", "payments", "wallet", "exchange",
   "ride", "tickets", "docs", "live", "delivery", "production",
   "mlframe", "mlrecs", "mlsearch", "mlads", "mlplatform", "mlllm",
 ];
-const ALL = new Map([...BASE.chapters, ...MORE_A, ...MORE_B, ...MORE_ML].map((c) => [c.id, c]));
+const ALL = new Map([...BASE.chapters, ...MORE_A, ...MORE_B, ...MORE_ML, ...MORE_LLD].map((c) => [c.id, c]));
 if (ALL.size !== ORDER.length || ORDER.some((id) => !ALL.has(id))) throw new Error("design: ORDER and the chapter list differ");
 // the roadmap: every chapter lists what it needs, and only chapters that come earlier in ORDER
 ORDER.forEach((id, i) => { if (!NEEDS[id]) throw new Error(`design: ${id} has no roadmap entry`); for (const n of NEEDS[id]) if (!(ORDER.indexOf(n) >= 0 && ORDER.indexOf(n) < i)) throw new Error(`design: ${id} needs ${n}, which must come before it`); });
@@ -1323,7 +1325,7 @@ if (Object.keys(NEEDS).length !== ORDER.length) throw new Error("design: roadmap
 
 export const DESIGN: Subject = {
   ...BASE,
-  parts: [["Interview basics", "approach"], ["Building blocks", "scaling"], ["Classic designs", "url"], ["Advanced designs", "proximity"], ["Real-world case studies", "ride"], ["ML system design", "mlframe"]],
+  parts: [["Interview basics", "approach"], ["Low-level design", "lldmethod"], ["Building blocks", "scaling"], ["Classic designs", "url"], ["Advanced designs", "proximity"], ["Real-world case studies", "ride"], ["ML system design", "mlframe"]],
   chapters: ORDER.map((id) => {
     const c = ALL.get(id)!, x = EXTRA[id], read = READING[id];
     const merged = x ? { ...c, points: [...(c.points ?? []), ...(x.points ?? [])], cards: [...c.cards, ...x.cards] } : c;
