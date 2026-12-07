@@ -89,15 +89,23 @@ export const MORE_A: Chapter[] = [
       "**ACID vs BASE:** ACID (atomic, consistent, isolated, durable) is what a transfer or a seat booking needs. BASE (basically available, soft state, eventually consistent) is what a like counter or a feed can live with. The detail of ACID is in the DBMS chapter \"Transactions and ACID\".",
       `**An index is a trade:** with ${n0(DB.rows)} rows and ${DB.fanout} keys per node, a B+ tree finds one row in ${dbDepth} hops instead of scanning every row. But each index must be updated on every write, so ${DB.indexes} indexes mean ${DB.indexes + 1} writes per insert. Index what you filter and sort on, nothing more. How the tree works is in the DBMS chapter \"Indexing and B+ trees\".`,
       "**Normalize first, denormalize for a hot read:** keep one copy of each fact so updates stay correct. When one read is hot and a join makes it slow, store a copy (a count, a name) next to it and update both in the same transaction or by a background job.",
-      `**Pagination:** \`OFFSET\` makes the database walk past every earlier row, so page ${n0(DB.page)} of ${DB.size} reads ${n0(dbOffset)} rows to show ${DB.size}. A cursor (\`WHERE id > last_seen ORDER BY id LIMIT ${DB.size}\`) uses the index and reads ${DB.size} rows at any depth.`,
+      `**Pagination:** \`OFFSET\` makes the database walk past every earlier row, so page ${n0(DB.page)} at ${DB.size} rows per page reads ${n0(dbOffset)} rows to show ${DB.size}. A cursor (\`WHERE id > last_seen ORDER BY id LIMIT ${DB.size}\`) uses the index and reads ${DB.size} rows at any depth.`,
       "**SQL or NoSQL in one line:** the short default is in the card \"SQL or NoSQL for a new system?\" of the chapter \"From one server to millions of users\". This chapter gives the store types and the guarantees behind that choice.",
     ],
     diagram: `flowchart TB
-  Q["Main queries and guarantees"] --> A{"Money, marks or seats?"}
-  A -->|yes| R["Relational: ACID transactions"]:::ok
-  A -->|no| B{"Mostly lookup by key?"}
-  B -->|yes| K["Key-value or wide-column"]
-  B -->|no| D["Document or graph, by data shape"]`,
+  subgraph R1["Money, marks or seats?"]
+    direction TB
+    Q1["Yes"] --> A1["Relational (ACID)"]:::ok
+  end
+  subgraph R2["Mostly lookup by key?"]
+    direction TB
+    Q2["Yes"] --> A2["Key-value or wide-column"]
+  end
+  subgraph R3["Shape varies, or links matter?"]
+    direction TB
+    Q3["Yes"] --> A3["Document or graph"]
+  end
+  R1 --> R2 --> R3`,
     caption: "A first filter, not a rule. If unsure, start relational and add a second store when a real query needs it.",
     table: { head: ["Store type", "Data shape", "Strong at", "Weak at", "Example"], rows: [
       ["Relational", "tables with fixed columns and keys", "joins, constraints, transactions", "very high write volume on one machine", "PostgreSQL, MySQL"],
@@ -116,8 +124,8 @@ export const MORE_A: Chapter[] = [
       ] }, trap: "Choosing serializable everywhere \"to be safe\", then wondering why throughput drops. Or leaving read committed on a check-then-write that needs a lock or a unique constraint." },
       { id: "index-cost", q: "Why not index every column?", a: `An index makes a read a few hops (${dbDepth} for ${n0(DB.rows)} rows at ${DB.fanout} keys per node) but every insert, update and delete must also change each index. With ${DB.indexes} indexes one insert is ${DB.indexes + 1} writes, and indexes take disk and memory. Index the columns you filter, join and sort on, and drop ones no query uses.\n\nSee \"Indexing and B+ trees\" in DBMS for the structure.`, trap: "Adding an index on a low-cardinality column such as a yes/no flag, or an index the query cannot use because the column is wrapped in a function." },
       { id: "denormalize", q: "When do you denormalize?", a: "Normalize by default, so each fact lives in one place and updates cannot disagree. Denormalize when you measured one read as hot and slow, for example showing a post with its author name and like count without a join. Copy the value, and decide how it stays right: update both in one transaction, or refresh it from a background job.\n\nYou trade extra writes and a chance of stale copies for a faster read.", trap: "Denormalizing before measuring, or copying data with no plan to update it, so the two copies drift apart." },
-      { id: "cursor-page", q: "How do you paginate a long list?", a: `With offset, page ${n0(DB.page)} of ${DB.size} rows makes the database read ${n0(dbOffset)} rows and throw most away, and it gets slower with every page. With a cursor you send back the last id seen and ask for the next ${DB.size} after it, which the index answers in ${DB.size} rows at any depth. Rows added while the user scrolls also do not shift the pages.\n\nOffset is fine for small lists and when users need to jump to page N.`, trap: "Using a cursor on a column that is not unique or not sorted, so rows are skipped or repeated. Sort by a unique key, or by (time, id)." },
-      { id: "schema-sample", q: "Sketch the schema for a college events app.", a: "Three tables in a relational database:\n\n- `students(id, name, email unique)`\n- `events(id, title, starts_at, capacity)`\n- `registrations(student_id, event_id, created_at)` with the primary key `(student_id, event_id)`\n\nThe composite key stops double sign-ups. Index `registrations(event_id)` to list an event's attendees, and `events(starts_at)` for the upcoming list. Check capacity and insert in one transaction, so two students cannot take the last seat.", trap: "Storing registered students as a list inside the event row. It breaks the \"one student, one seat\" rule and makes \"my events\" a scan of every event." },
+      { id: "cursor-page", q: "How do you paginate a long list?", a: `With offset, page ${n0(DB.page)} at ${DB.size} rows per page makes the database read ${n0(dbOffset)} rows and throw most away, and it gets slower with every page. With a cursor you send back the last id seen and ask for the next ${DB.size} after it, which the index answers in ${DB.size} rows at any depth. Rows added while the user scrolls also do not shift the pages.\n\nOffset is fine for small lists and when users need to jump to page N.`, trap: "Using a cursor on a column that is not unique or not sorted, so rows are skipped or repeated. Sort by a unique key, or by (time, id)." },
+      { id: "schema-sample", q: "Sketch the schema for a college events app.", a: "Three tables in a relational database:\n\n- `students(id, name, email unique)`\n- `events(id, title, starts_at, capacity)`\n- `registrations(student_id, event_id, created_at)` with the primary key `(student_id, event_id)`\n\nThe composite key stops double sign-ups. Index `registrations(event_id)` to list an event's attendees, and `events(starts_at)` for the upcoming list. Add a `seats_left` column to `events`. In one transaction run `UPDATE events SET seats_left = seats_left - 1 WHERE id = ? AND seats_left > 0` and insert the registration only if one row changed (or lock the event row with `SELECT ... FOR UPDATE` first). A plain count-then-insert is not enough: under read committed two students can both see one free seat.", trap: "Storing registered students as a list inside the event row. It breaks the \"one student, one seat\" rule and makes \"my events\" a scan of every event." },
     ],
   },
   {
