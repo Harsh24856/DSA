@@ -1,6 +1,6 @@
 // Step-by-step versions of the low-level design chapters (method, patterns and the LLD cases). Merged by design.ts.
 // Numbers come from LLD in design-calc.ts, never typed by hand.
-import { BLOCK_FRAME, framed, LLD, LLD_FRAME, PARKING, parkingFee, VENDING, greedyCoins } from "./design-calc.ts";
+import { BLOCK_FRAME, framed, LLD, LLD_FRAME, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
 import type { Step } from "./types.ts";
 
 export const STEPS_D: Record<string, Step[]> = {
@@ -24,20 +24,20 @@ export const STEPS_D: Record<string, Step[]> = {
   ]),
   lldparking: framed(LLD_FRAME, [
     `Park and unpark vehicles on a lot with ${PARKING.floors} floors, small and medium spots, a ticket on entry and a fee on exit. Confirm what is out of scope (gates, payment), how the fee is charged and what happens when the lot is full.`,
-    "`ParkingLot`, `Floor`, `Spot`, `Ticket` and `Vehicle` come from the nouns. The verbs go to the owner of the data: a floor takes and frees its spots, the lot issues and closes tickets, the fee strategy prices a stay.",
+    "`ParkingLot`, `Floor`, `Spot` and `Ticket` come from the nouns (the vehicle is just a plate and a size on the ticket). The verbs go to the owner of the data: a floor takes and frees its spots, the lot issues and closes tickets, the fee strategy prices a stay.",
     "`ParkingLot` holds floors, open tickets and a `FeeStrategy`. `park(plate, size, nowMin)` asks floors in order for a spot that fits and returns a `Ticket`, and `unpark(ticketId, nowMin)` frees the spot and returns the fee. The clock is passed in so the run is the same every time.",
     `**Strategy** for the fee: \`HourlyFee\` bills each started hour, so a ${PARKING.stayMin} minute car stay at ${PARKING.rateMedium} rupees an hour costs ${parkingFee(PARKING.rateMedium, PARKING.stayMin)}. A weekend rule is another class. Nearest free spot is a scan in floor order, smallest fitting size first.`,
     "The shared state is the `taken` flag of the spots on a floor. Two cars can both see a spot free, so check and set run together under **one lock per floor**. Different floors use different locks, and tickets use a concurrent map and an atomic counter.",
     "EV charging adds a spot type and a charge strategy. Weekend pricing is one new `FeeStrategy`. A different spot choice (cheapest, nearest to the lift) is a second strategy. Each should touch one class, plus one line where it is created.",
-    "\"Floors own their spots and lock them. The lot gives out tickets and asks a fee strategy for the price, so new pricing is a new class. The main parks three vehicles, lets one leave and prints its fee, so you can see it run.\"",
+    `"Floors own their spots and lock them. The lot gives out tickets and asks a fee strategy for the price, so new pricing is a new class. The main parks ${PARKING.vehicles} vehicles, lets ${PARKING.left} leave and prints its fee, so you can see it run."`,
   ]),
   lldvending: framed(LLD_FRAME, [
     `A machine takes coins, lets the customer pick an item, gives it out and returns change. Confirm the coins (${VENDING.coins.join(", ")} rupees), whether the machine keeps coins for change, and what happens when it cannot make change or sells out.`,
     "`VendingMachine`, `Item` with a price and a stock, the coin box, and one class per state. The machine owns the balance, the inventory and the box, and hands every action to its current state.",
     "`State` has `insert(coin)` and `select(code)`. `Idle`, `HasMoney`, `Dispensing` and `SoldOut` each decide what the action means and which state comes next. `change(amount)` is a method on the machine, so a refund can reuse it.",
-    `**State pattern** for the status-driven behaviour. Change takes the largest coin first, which gives the fewest coins for ${VENDING.coins.join(", ")}: the second purchase returns ${greedyCoins(VENDING.juiceIn.reduce((a, b) => a + b, 0) - VENDING.juice, VENDING.coins).join("+")}. Greedy is wrong for sets like ${VENDING.hard.join(", ")}.`,
-    "One customer at a time uses a physical machine, so the real risk is a second action while a sale is running. The machine moves to `Dispensing` before it gives anything out, and that state refuses new coins and buttons. A lock on the machine protects the balance and box.",
-    "Card payment is a payment interface with a gateway that can fail, so item is given only after the charge succeeds. Refund is a new method on `State` that returns the balance using the change routine. A new state is a new class.",
+    `**State pattern** for the status-driven behaviour. Change takes the largest coin first, which gives the fewest coins for ${VENDING.coins.join(", ")}: the second purchase returns ${vendingChange().coins.join("+")}. Greedy is wrong for sets like ${VENDING.hard.join(", ")}.`,
+    "The shared state is the machine's current state, the balance and the coin box. Two `select` calls at once could both see the balance as enough and both dispense, spending one balance twice and giving change from coins already handed out. So `insert` and `select` run under **one lock on the machine** (`synchronized` in Java, one `std::mutex` in C++), and the machine moves to `Dispensing` before it gives anything out.",
+    "Card payment is a payment interface with a gateway that can fail, so the item is given only after the charge succeeds. Refund is a new method on `State` that returns the balance using the change routine. A new state is a new class.",
     "\"Each state is a class, so a coin or a button means what the current state says. Change is worked out before the item is given out, using the largest coin first, which is right for these coins. The main shows an exact sale and a sale with change.\"",
   ]),
 };

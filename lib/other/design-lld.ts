@@ -1,10 +1,10 @@
 // System Design chapters, part 5: low-level design (the machine-coding round). Chapters here start with `lld`; case chapters
 // have titles starting "LLD: " and follow LLD_FRAME. Numbers come from LLD in design-calc.ts, never typed by hand.
 import type { Chapter } from "./types.ts";
-import { bestCoinCount, greedyCoins, LLD, PARKING, parkingFee, VENDING } from "./design-calc.ts";
+import { bestCoinCount, greedyCoins, LLD, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
 
 const parkHours = Math.ceil(PARKING.stayMin / 60), parkFee = parkingFee(PARKING.rateMedium, PARKING.stayMin);
-const vChange = VENDING.juiceIn.reduce((a, b) => a + b, 0) - VENDING.juice, vCoinList = greedyCoins(vChange, VENDING.coins), vCoins = vCoinList.join("+");
+const vChange = vendingChange().amount, vCoinList = vendingChange().coins, vCoins = vCoinList.join("+");
 const hardGreedy = greedyCoins(VENDING.hardAmount, VENDING.hard), hardBest = bestCoinCount(VENDING.hardAmount, VENDING.hard);
 
 export const MORE_LLD: Chapter[] = [
@@ -213,7 +213,7 @@ int main() {
     points: [
       "**Requirements to confirm:** how many floors, which vehicle sizes, how the fee is charged (per started hour, by size), what happens when the lot is full, and whether entries and exits come at the same time. Say that payment and gates are out of scope.",
       "**Entities:** `ParkingLot` owns `Floor`s, a floor owns `Spot`s, a `Spot` has a size and may hold a vehicle, a `Ticket` links a vehicle to its spot and entry time. `FeeStrategy` is the interface for pricing.",
-      "**Nearest free spot:** walk the floors from the entrance and take the first free spot that fits (a bike may use a small spot, a car needs a medium one). Check smaller sizes first so a bike does not waste a medium spot.",
+      "**Nearest free spot:** walk the floors from the entrance and take the first free spot that fits (a bike may use a small spot, a car needs a medium one). Within a floor the small spot is checked first, so a bike does not waste a medium spot there. Across floors the nearest floor wins.",
       "**Fee is a Strategy:** `FeeStrategy.fee(size, minutes)` hides the pricing rule. Weekend or per-day pricing is a new class, and `ParkingLot` is not edited.",
       "**Concurrency:** two cars can arrive together and both see the same spot free. Taking a spot is check-then-set, so it must run under the lock of that floor. Different floors do not block each other.",
     ],
@@ -342,6 +342,7 @@ public class ParkingLotDemo {
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -400,16 +401,18 @@ public:
     ParkingLot(int floorCount, std::unique_ptr<FeeStrategy> f) : fees(std::move(f)) {
         for (int i = 0; i < floorCount; i++) floors.push_back(std::make_unique<Floor>(i));
     }
-    const Ticket* park(const std::string& plate, Size size, int nowMin) {
+    std::optional<Ticket> park(const std::string& plate, Size size, int nowMin) {
         for (auto& f : floors) {                                 // nearest floor first
             Spot* s = f->take(size);
             if (s) {
                 std::lock_guard<std::mutex> g(openLock);
                 std::string id = "T" + std::to_string(next++);
-                return &(open[id] = Ticket{id, plate, size, s, f.get(), nowMin});
+                Ticket t{id, plate, size, s, f.get(), nowMin};
+                open[id] = t;
+                return t;                                        // by value: the map entry may be erased by another thread
             }
         }
-        return nullptr;                                          // lot is full
+        return std::nullopt;                                     // lot is full
     }
     int unpark(const std::string& ticketId, int nowMin) {
         Ticket t;
@@ -441,9 +444,9 @@ int main() {
     },
     cards: [
       { id: "fee-strategy", q: "How do you design the fee so a new pricing rule is easy?", a: `Put it behind \`FeeStrategy.fee(size, minutes)\`. The lot holds one strategy and calls it on exit, and never knows how the number is made. In the program a ${PARKING.stayMin} minute stay is billed as ${parkHours} started hours, and at ${PARKING.rateMedium} rupees an hour for a car the fee is ${parkFee}. A bike at ${PARKING.rateSmall} an hour would pay ${parkingFee(PARKING.rateSmall, PARKING.stayMin)} for the same stay.\n\nA new rule is a new class that implements the same interface, and the lot is not edited.`, trap: "Computing the fee inside `unpark` with an if-else on vehicle type. Every new rule then edits the lot, and the pricing cannot be tested alone." },
-      { id: "nearest", q: "How do you pick the nearest free spot?", a: "Keep the floors in order from the entrance and ask each one for a free spot that fits, so the first answer is the nearest. A spot fits if its size is at least the vehicle's size. Because the spots of a floor are kept smallest first, a bike takes the small spot and a car skips it.\n\nFor a big lot, keep a min-heap of free spots per size so the nearest comes out in O(log n) instead of a scan. For an interview lot of a few floors, the scan is fine, and you should say so.", trap: "Giving a bike the first free medium spot because it fits. Then a car arrives, the small spots are empty, and the lot reports full." },
+      { id: "nearest", q: "How do you pick the nearest free spot?", a: "Keep the floors in order from the entrance and ask each one for a free spot that fits, so the first answer is the nearest. A spot fits if its size is at least the vehicle's size. Because the spots of a floor are kept smallest first, a bike takes that floor's small spot and a car skips it. Across floors the nearest wins, so a bike can take a medium spot on floor 0 while floor 1 still has a small one. That is a fair choice, since walking distance matters to the driver more than the spot size. If medium spots run short, scan every floor for the exact size first.\n\nFor a big lot, keep a min-heap of free spots per size so the nearest comes out in O(log n) instead of a scan. For an interview lot of a few floors, the scan is fine, and you should say so.", trap: "Giving a bike a medium spot on a floor where a small one is free, because medium fits. Then cars arrive, the medium spots are gone, and the lot reports full while small spots sit empty." },
       { id: "concurrency", q: "Two cars arrive together and the last spot is free. What goes wrong and how do you prevent it?", a: "Taking a spot is check-then-set: look at `taken`, then set it. If two threads both see the spot free before either sets it, both get the same spot and two cars share it. That is the race.\n\nThe shared state is the `taken` flag of the spots on one floor, so each floor has its own lock, and `take` runs the check and the set while holding it. The second thread waits, then sees the spot taken and moves on to the next one. Different floors have different locks, so entries on different floors do not wait for each other. Tickets go into a `ConcurrentHashMap` and the ticket number comes from an `AtomicInteger`, so those need no floor lock.", trap: "One lock over the whole lot, which serialises every entry, or no lock because each method looks short. A check done outside the lock is useless, since another thread can take the spot after the check." },
-      { id: "extend-ev", q: "Extend it: add EV charging spots.", a: "Add a third `Size`-like attribute, or better, a `SpotType` (regular, EV) next to the size, and let a vehicle say if it needs charging. `Floor.take(size, needsEv)` then matches both. A regular car should not take an EV spot unless the lot is otherwise full, so scan regular spots first for it.\n\nCharging is billed separately, so add a `ChargeStrategy` next to `FeeStrategy`, or make the ticket total the sum of the parking fee and the charge. `ParkingLot` only gains the extra argument and the sum.", trap: "Adding an `isEv` boolean to every if-else in the lot. The right place is the spot match and one more strategy." },
+      { id: "extend-ev", q: "Extend it: add EV charging spots.", a: "Add a `SpotType` (regular, EV) next to the size, and let a vehicle say if it needs charging. `Floor.take(size, needsEv)` then matches both. A regular car should not take an EV spot unless the lot is otherwise full, so scan regular spots first for it.\n\nCharging is billed separately, so add a `ChargeStrategy` next to `FeeStrategy`, or make the ticket total the sum of the parking fee and the charge. `ParkingLot` only gains the extra argument and the sum.", trap: "Adding an `isEv` boolean to every if-else in the lot. The right place is the spot match and one more strategy." },
       { id: "extend-fee", q: "Extend it: weekend pricing.", a: "This is the case the Strategy exists for. Write `WeekendFee implements FeeStrategy`, which looks at the day of the entry time and charges a higher rate, and pass it to the lot instead of `HourlyFee`. Nothing in `ParkingLot`, `Floor` or `Spot` changes.\n\nIf weekday and weekend both apply, build a `FeeStrategy` that holds the two and picks by day, or wrap one in a Decorator that adds a surcharge. The entry time is already on the ticket, so the strategy has what it needs.", trap: "Adding `if (isWeekend)` inside `HourlyFee` or `unpark`. That works once, but it is the edit the interviewer is checking you can avoid." },
     ],
   },
@@ -504,11 +507,12 @@ public class VendingDemo {
         final State idle = new Idle(), hasMoney = new HasMoney(), dispensing = new Dispensing(), soldOut = new SoldOut();
         State state = idle;
         int balance;
-        final int[] box = {0, 2, 2, 2};                              // coins held, same order as COINS
+        final int[] box = {${VENDING.box.join(", ")}};                              // coins held, same order as COINS
         final Map<String, Item> items = new LinkedHashMap<>();
 
-        void insert(int coin) { state.insert(this, coin); }
-        void select(String code) { state.select(this, code); }
+        // synchronized: state, balance and box change together, so two threads cannot spend one balance twice
+        synchronized void insert(int coin) { state.insert(this, coin); }
+        synchronized void select(String code) { state.select(this, code); }
 
         void take(int coin) {
             for (int i = 0; i < COINS.length; i++) if (COINS[i] == coin) box[i]++;
@@ -569,8 +573,8 @@ public class VendingDemo {
         Machine m = new Machine();
         m.items.put("A1", new Item("Chips", ${VENDING.chips}, 1));
         m.items.put("B1", new Item("Juice", ${VENDING.juice}, 1));
-        m.insert(10); m.insert(5); m.select("A1");                   // exact money, no change
-        m.insert(10); m.insert(10); m.select("B1");                  // change is due
+        ${VENDING.chipsIn.map((c) => `m.insert(${c});`).join(" ")} m.select("A1");                   // exact money, no change
+        ${VENDING.juiceIn.map((c) => `m.insert(${c});`).join(" ")} m.select("B1");                  // change is due
         System.out.println("state: " + m.state.name());
     }
 }`,
@@ -578,12 +582,13 @@ public class VendingDemo {
 #include <iostream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <optional>
 #include <string>
 #include <vector>
 
 const int COINS[] = {${VENDING.coins.join(", ")}};                       // largest first
-const int NCOINS = 4;
+const int NCOINS = ${VENDING.coins.length};
 
 struct Machine;
 struct State {
@@ -603,11 +608,12 @@ struct Machine {
     Idle idle; HasMoney hasMoney; Dispensing dispensing; SoldOut soldOut;
     State* state = &idle;
     int balance = 0;
-    int box[NCOINS] = {0, 2, 2, 2};                                  // coins held, same order as COINS
+    int box[NCOINS] = {${VENDING.box.join(", ")}};                                  // coins held, same order as COINS
     std::map<std::string, Item> items;
 
-    void insert(int coin) { state->insert(*this, coin); }
-    void select(const std::string& code) { state->select(*this, code); }
+    std::mutex lock;                                                 // one lock for state, balance and box
+    void insert(int coin) { std::lock_guard<std::mutex> g(lock); state->insert(*this, coin); }
+    void select(const std::string& code) { std::lock_guard<std::mutex> g(lock); state->select(*this, code); }
 
     void take(int coin) {
         for (int i = 0; i < NCOINS; i++) if (COINS[i] == coin) box[i]++;
@@ -665,8 +671,8 @@ int main() {
     Machine m;
     m.items["A1"] = {"Chips", ${VENDING.chips}, 1};
     m.items["B1"] = {"Juice", ${VENDING.juice}, 1};
-    m.insert(10); m.insert(5); m.select("A1");                       // exact money, no change
-    m.insert(10); m.insert(10); m.select("B1");                      // change is due
+    ${VENDING.chipsIn.map((c) => `m.insert(${c});`).join(" ")} m.select("A1");                       // exact money, no change
+    ${VENDING.juiceIn.map((c) => `m.insert(${c});`).join(" ")} m.select("B1");                      // change is due
     std::cout << "state: " << m.state->name() << "\\n";
 }`,
     },
