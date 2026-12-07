@@ -30,6 +30,15 @@ export const DESIGN_FRAME = ["Requirements", "Estimates", "API", "Data model", "
 export const LLD_FRAME = ["Requirements", "Entities", "Class design", "Patterns used", "Concurrency", "Extensions", "Say it in the interview"] as const;
 /** LLD round numbers: minutes of the round, of the first clarifying pass, and of the final extension. */
 export const LLD = { roundLo: 60, roundHi: 120, clarify: 15, extend: 10 };
+/** Parking lot scenario: fee per hour by size, minutes the cars stay, and the fee the program prints (billed by the started hour). */
+export const PARKING = { floors: 2, spotsPerFloor: 2, rateSmall: 10, rateMedium: 40, inMin: 540, stayMin: 130, vehicles: 3, left: 1 };
+export const parkingFee = (rate: number, minutes: number) => Math.ceil(minutes / 60) * rate;
+/** Vending machine scenario: coins in rupees (largest first), item prices, and the coins inserted for the second purchase. */
+export const VENDING = { coins: [10, 5, 2, 1], chips: 15, juice: 13, juiceIn: [10, 10], hard: [4, 3, 1], hardAmount: 6 };
+/** Fewest coins by taking the largest coin first. Correct for sets like 10, 5, 2, 1; wrong for sets like 4, 3, 1. */
+export const greedyCoins = (amount: number, coins: number[]) => { const out: number[] = []; for (const c of [...coins].sort((a, b) => b - a)) while (amount >= c) { out.push(c); amount -= c; } return out; };
+/** The true fewest coins, by dynamic programming (unlimited coins). */
+export const bestCoinCount = (amount: number, coins: number[]) => { const d = [0]; for (let a = 1; a <= amount; a++) d[a] = Math.min(...coins.filter((c) => c <= a).map((c) => d[a - c] + 1)); return d[amount]; };
 /** The seven steps of a building-block chapter. */
 export const BLOCK_FRAME = ["The problem", "The core idea", "How it works", "The options", "Numbers to know", "What breaks", "Say it in the interview"] as const;
 /** The seven steps of an ML design chapter. */
