@@ -1,11 +1,13 @@
 // System Design chapters, part 5: low-level design (the machine-coding round). Chapters here start with `lld`; case chapters
 // have titles starting "LLD: " and follow LLD_FRAME. Numbers come from LLD in design-calc.ts, never typed by hand.
 import type { Chapter } from "./types.ts";
-import { bestCoinCount, greedyCoins, LLD, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
+import { bestCoinCount, BOOKING, bookingPlan, greedyCoins, LLD, SPLIT, splitPlan, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
 
 const parkHours = Math.ceil(PARKING.stayMin / 60), parkFee = parkingFee(PARKING.rateMedium, PARKING.stayMin);
 const vChange = vendingChange().amount, vCoinList = vendingChange().coins, vCoins = vCoinList.join("+");
 const hardGreedy = greedyCoins(VENDING.hardAmount, VENDING.hard), hardBest = bestCoinCount(VENDING.hardAmount, VENDING.hard);
+
+const p = bookingPlan(), sp = splitPlan();
 
 export const MORE_LLD: Chapter[] = [
   {
@@ -682,6 +684,394 @@ int main() {
       { id: "no-change", q: "What if the machine cannot make the change?", a: "Work out the change before dispensing anything. If the coin box cannot make the amount, refuse the sale and keep the customer's balance for a refund. The item stays in the machine and no coin has left the box, so nothing is half done.\n\nA real machine also shows an \"exact change only\" light when its box is low. That check can be one more state or a flag in `HasMoney`.", trap: "Dispensing first and then finding there is no change to give. The customer has the item and is owed money the machine does not have." },
       { id: "extend-card", q: "Extend it: pay by card.", a: "Pull the payment out as a `PaymentMethod` interface with `coins` and `card` classes. For a card, the balance is the item price after a successful charge, so there is no change and no coin box to touch. The states stay the same, since `HasMoney` now means \"payment accepted\".\n\nThe card class calls a payment gateway and may fail or time out. If it fails, return to `Idle` and do not dispense, so the item is given only after the charge succeeds.", trap: "Adding `if (card)` in `HasMoney.select` and mixing coin logic with the gateway call. A card payment can fail after you asked for it, which coins never do." },
       { id: "extend-refund", q: "Extend it: let the customer cancel and get a refund.", a: "Add `refund()` to the `State` interface. In `Idle` it does nothing, in `HasMoney` it works out the coins for the balance with the same change routine, returns them and goes back to `Idle`, and in `Dispensing` it says please wait because the sale has already started.\n\nBecause change is already a method on the machine, refund is a few lines. That is a good sign the design held.", trap: "Refunding in `Dispensing` as well, so a customer gets the item and the money back." },
+    ],
+  },
+  {
+    id: "lldbooking",
+    title: "LLD: Movie ticket booking (seat lock)",
+    summary: "Design the seat-booking core of a movie ticket app: a show has seats, a customer holds a seat for a few minutes, then confirms it, and two customers must never get the same seat. A hold is a lock with an expiry, so an abandoned checkout frees the seat by itself. The load, queues and payment side belongs to the HLD chapter on ticketing, which comes later in the roadmap (Design a ticketing system); here the question is one process and one correct seat map.",
+    points: [
+      `**Requirements to confirm:** one show at a time, seats are hold-then-confirm, a hold lasts ${BOOKING.holdMin} minutes, only the holder can confirm, an expired hold frees the seat, and payment is outside the class (the caller confirms after it succeeds).`,
+      "**Entities:** `Show` (the seat map and the lock), `Seat` (id, holder, hold expiry, booked flag) and `Booking` (the confirmed seat and user). A seat is free, held or booked, and a hold counts only while its expiry is in the future.",
+      "**A hold is a lock with a clock:** `hold(seat, user, now)` succeeds if the seat is not booked and has no live hold. It records the user and `now + hold time`. Passing `now` in keeps the demo the same every run, and a real service passes the system clock.",
+      "**Confirm checks three things:** the hold belongs to this user, it has not expired, and the seat is not already booked. Any one failing refuses the confirm, so a slow payment cannot take a seat that someone else now holds.",
+      "**Atomic check and set:** the check (is it free) and the set (record the holder) run under one lock per show. Without it, two threads both see the seat free and both win.",
+    ],
+    diagram: `classDiagram
+  class Show {
+    -seats
+    -lock
+    +hold(seat, user, now)
+    +confirm(seat, user, now)
+    +freeCount(now)
+  }
+  class Seat {
+    -holder
+    -holdUntil
+    -booked
+  }
+  class Booking {
+    +seat
+    +user
+  }
+  Show --> Seat
+  Show --> Booking`,
+    caption: "The show owns every seat and the lock, so no seat is ever changed without holding it. A booking is created only when a confirm passes.",
+    table: { head: ["Seat state", "hold", "confirm by the holder"], rows: [
+      ["Free (no hold, or hold expired)", "granted, expiry set", "refused, no hold"],
+      ["Held, not expired", "refused, someone has it", "booked"],
+      ["Held, expired", "granted to the new user", "refused, hold expired"],
+      ["Booked", "refused", "refused"],
+    ] },
+    code: {
+      file: "Seat hold with expiry, confirm, and a two-thread race for one seat",
+      java: `import java.util.*;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.locks.ReentrantLock;
+
+public class BookingDemo {
+    static final int HOLD_MIN = ${BOOKING.holdMin};
+
+    static class Seat {
+        String holder; int holdUntil; boolean booked;
+        boolean live(int now) { return holder != null && now < holdUntil; }
+    }
+    record Booking(String seat, String user) {}
+
+    static class Show {
+        final Map<String, Seat> seats = new LinkedHashMap<>();
+        final List<Booking> bookings = new ArrayList<>();
+        final ReentrantLock lock = new ReentrantLock();      // one lock per show: check and set happen together
+
+        Show(String... ids) { for (String id : ids) seats.put(id, new Seat()); }
+
+        int hold(String id, String user, int now) {          // returns the expiry, or -1 when refused
+            lock.lock();
+            try {
+                Seat s = seats.get(id);
+                if (s.booked || s.live(now)) return -1;
+                s.holder = user; s.holdUntil = now + HOLD_MIN;
+                return s.holdUntil;
+            } finally { lock.unlock(); }
+        }
+        boolean confirm(String id, String user, int now) {
+            lock.lock();
+            try {
+                Seat s = seats.get(id);
+                if (s.booked || !user.equals(s.holder) || !s.live(now)) return false;
+                s.booked = true;
+                bookings.add(new Booking(id, user));
+                return true;
+            } finally { lock.unlock(); }
+        }
+        int freeCount(int now) {
+            lock.lock();
+            try {
+                int n = 0;
+                for (Seat s : seats.values()) if (!s.booked && !s.live(now)) n++;
+                return n;
+            } finally { lock.unlock(); }
+        }
+    }
+
+    static void tryHold(Show show, String id, String user, int now) {
+        int until = show.hold(id, user, now);
+        System.out.println(until < 0 ? user + " cannot hold " + id : user + " holds " + id + " until " + until);
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        Show show = new Show(${BOOKING.seats.map((s) => `"${s}"`).join(", ")});
+        tryHold(show, "${p.seat}", "${BOOKING.users.first}", ${BOOKING.firstHoldAt});
+        AtomicInteger granted = new AtomicInteger(), rejected = new AtomicInteger();
+        Thread[] racers = new Thread[${BOOKING.users.racers.length}];
+        ${BOOKING.users.racers.map((u, i) => `racers[${i}] = new Thread(() -> { if (show.hold("${p.raceSeat}", "${u}", ${BOOKING.firstHoldAt}) >= 0) granted.incrementAndGet(); else rejected.incrementAndGet(); });`).join("\n        ")}
+        for (Thread t : racers) t.start();
+        for (Thread t : racers) t.join();
+        System.out.println("holds granted: " + granted + ", rejected: " + rejected);
+        System.out.println("${BOOKING.users.first} confirms ${p.seat} at ${p.lateAt}: " + show.confirm("${p.seat}", "${BOOKING.users.first}", ${p.lateAt}));
+        tryHold(show, "${p.seat}", "${BOOKING.users.second}", ${p.lateAt});
+        System.out.println("${BOOKING.users.second} confirms ${p.seat} at ${p.confirmAt}: " + show.confirm("${p.seat}", "${BOOKING.users.second}", ${p.confirmAt}));
+        System.out.println("free seats at ${p.confirmAt}: " + show.freeCount(${p.confirmAt}));
+    }
+}`,
+      cpp: `#include <atomic>
+#include <iostream>
+#include <map>
+#include <mutex>
+#include <string>
+#include <thread>
+#include <vector>
+
+const int HOLD_MIN = ${BOOKING.holdMin};
+
+struct Seat {
+    std::string holder; int holdUntil = 0; bool booked = false;
+    bool live(int now) const { return !holder.empty() && now < holdUntil; }
+};
+struct Booking { std::string seat, user; };
+
+class Show {
+    std::map<std::string, Seat> seats;
+    std::vector<Booking> bookings;
+    std::mutex lock;                                     // one lock per show: check and set happen together
+public:
+    explicit Show(const std::vector<std::string>& ids) { for (auto& id : ids) seats[id]; }
+
+    int hold(const std::string& id, const std::string& user, int now) {   // returns the expiry, or -1 when refused
+        std::lock_guard<std::mutex> g(lock);
+        Seat& s = seats.at(id);
+        if (s.booked || s.live(now)) return -1;
+        s.holder = user; s.holdUntil = now + HOLD_MIN;
+        return s.holdUntil;
+    }
+    bool confirm(const std::string& id, const std::string& user, int now) {
+        std::lock_guard<std::mutex> g(lock);
+        Seat& s = seats.at(id);
+        if (s.booked || s.holder != user || !s.live(now)) return false;
+        s.booked = true;
+        bookings.push_back({id, user});
+        return true;
+    }
+    int freeCount(int now) {
+        std::lock_guard<std::mutex> g(lock);
+        int n = 0;
+        for (auto& kv : seats) if (!kv.second.booked && !kv.second.live(now)) n++;
+        return n;
+    }
+};
+
+void tryHold(Show& show, const std::string& id, const std::string& user, int now) {
+    int until = show.hold(id, user, now);
+    if (until < 0) std::cout << user << " cannot hold " << id << "\\n";
+    else std::cout << user << " holds " << id << " until " << until << "\\n";
+}
+
+int main() {
+    Show show({${BOOKING.seats.map((s) => `"${s}"`).join(", ")}});
+    tryHold(show, "${p.seat}", "${BOOKING.users.first}", ${BOOKING.firstHoldAt});
+    std::atomic<int> granted{0}, rejected{0};
+    std::vector<std::thread> racers;
+    for (const char* u : {${BOOKING.users.racers.map((u) => `"${u}"`).join(", ")}})
+        racers.emplace_back([&show, &granted, &rejected, u] { if (show.hold("${p.raceSeat}", u, ${BOOKING.firstHoldAt}) >= 0) granted++; else rejected++; });
+    for (auto& t : racers) t.join();
+    std::cout << "holds granted: " << granted << ", rejected: " << rejected << "\\n";
+    std::cout << "${BOOKING.users.first} confirms ${p.seat} at ${p.lateAt}: " << std::boolalpha << show.confirm("${p.seat}", "${BOOKING.users.first}", ${p.lateAt}) << "\\n";
+    tryHold(show, "${p.seat}", "${BOOKING.users.second}", ${p.lateAt});
+    std::cout << "${BOOKING.users.second} confirms ${p.seat} at ${p.confirmAt}: " << show.confirm("${p.seat}", "${BOOKING.users.second}", ${p.confirmAt}) << "\\n";
+    std::cout << "free seats at ${p.confirmAt}: " << show.freeCount(${p.confirmAt}) << "\\n";
+}`,
+    },
+    cards: [
+      { id: "hold-confirm", q: "Why a hold and then a confirm, instead of booking the seat at once?", a: `Payment takes time, and the customer may abandon it. If the seat were booked at the first click, abandoned checkouts would leave seats sold to nobody. If it stayed free until payment, two people could pay for one seat. A **hold** reserves the seat for ${BOOKING.holdMin} minutes, and **confirm** turns it into a booking only for the holder.\n\nIn the program ${BOOKING.users.first} holds ${p.seat} until ${p.firstUntil} and confirms at ${p.lateAt}, which is too late, so the confirm returns false. ${BOOKING.users.second} can then hold the seat, and confirms it at ${p.confirmAt}. The same seat is sold once.`, trap: "Confirming without checking that the hold is still live. A slow payment then books a seat that another user has meanwhile held and may have paid for." },
+      { id: "concurrency", q: "Two users tap the last seat together. What goes wrong and how do you stop it?", a: `The seat is shared state, and \`hold\` is check-then-set: read whether it is free, then write the holder. If two threads both read "free" before either writes, both get a hold and the seat is sold twice. That is the race.\n\nThe lock is one per show (\`ReentrantLock\` in Java, \`std::mutex\` in C++), and the check and the set run while holding it. The second thread waits, then sees a live hold and is refused. The program starts ${BOOKING.users.racers.length} threads for ${p.raceSeat} and always prints \`holds granted: 1, rejected: ${BOOKING.users.racers.length - 1}\`, though which thread wins can differ, so the demo never prints it.\n\nFor many shows, each show has its own lock, so a busy show does not slow another. A multi-server version needs the database to do this atomically, which is the HLD chapter.`, trap: "Checking `isFree()` and then calling `book()` as two separate locked calls. Each is safe alone, but another thread can slip in between them." },
+      { id: "expiry", q: "How does a hold expire, and who clears it?", a: `Nobody clears it. A hold stores \`holdUntil = now + ${BOOKING.holdMin}\`, and every check asks \`live(now)\`, which is true only while \`now < holdUntil\`. When the time passes, the seat simply counts as free: the program shows ${BOOKING.users.second} holding ${p.seat} at ${p.lateAt}, after ${BOOKING.users.first}'s hold ran out at ${p.firstUntil}, and ${p.raceSeat}, held at ${BOOKING.firstHoldAt} in the race, is free again at ${p.confirmAt}, so ${p.freeAtEnd} of ${BOOKING.seats.length} seats are free.\n\nThis lazy expiry needs no timer thread and has no window where a timer is late. A background sweep is only needed to tell users or to free memory.`, trap: "A timer thread that clears holds. It adds a second writer on the seat map, and a seat stays blocked if the timer is late." },
+      { id: "extend-hold-expiry", q: "Extend it: let the user extend the hold, and show a countdown.", a: "Add `extend(seat, user, now)` on `Show`. Under the same lock it checks that this user holds the seat and the hold is live, and then moves `holdUntil` forward, up to a maximum so one person cannot hold a seat all evening. An expired hold cannot be extended, since someone else may have taken it.\n\nThe countdown is `holdUntil - now`, returned from `hold` or a `remaining` method. The client counts down on its own, and the server stays the judge when the confirm arrives.", trap: "Extending a hold that already expired. The seat may be held by another user, and you would overwrite their hold." },
+      { id: "extend-coupons", q: "Extend it: add coupons and pricing at confirm.", a: "Price is a separate concern from the seat. Add a `PriceStrategy` (flat price, weekend price, coupon discount) that the booking asks when the confirm runs, and store the price paid on the `Booking`. `Show` only decides if the seat is available, and the price object decides the amount.\n\nA coupon has its own rules (valid dates, one use per user), so keep it as a class checked before the confirm, and mark it used in the same step as the booking.", trap: "Reading the coupon in one step and marking it used in another. Two confirms can then use one single-use coupon." },
+    ],
+  },
+  {
+    id: "lldsplit",
+    title: "LLD: Expense sharing",
+    summary: "Design an expense-sharing app for a group of friends: someone pays a bill, it is split among the group by equal, exact or percent rules, and the app shows who owes whom. The split rule is a Strategy, each person ends with one net balance, and settling up means turning those balances into as few payments as possible. Money is kept as integers, never floating point.",
+    points: [
+      "**Requirements to confirm:** the split types (equal, exact, percent), whether one person pays each expense, whether amounts are whole rupees or paise, and what the app shows (balances, or a list of who pays whom).",
+      "**Entities:** `Group` (people and expenses), `Expense` (payer, total, shares per person) and a `SplitStrategy` with `Equal`, `Exact` and `Percent`. The strategy returns each person's share, and the group turns shares into balances.",
+      "**Balance per person:** what they paid minus what they owe. Positive means the group owes them, negative means they owe the group, and all balances add to zero. That one number per person is all the settle step needs.",
+      "**Shares must add up:** equal and percent shares are rounded down, and the leftover rupees go one each to the first people, so the shares always add to the total. An exact split with the wrong sum, or percents not adding to 100, is rejected.",
+      "**Settle with a greedy match:** repeatedly let the largest creditor receive from the largest debtor, as much as both allow. This gives at most one transfer fewer than the number of people, but not always the fewest possible.",
+    ],
+    diagram: `classDiagram
+  class Group {
+    -people
+    -net
+    +addExpense(payer, total, split)
+    +settle()
+  }
+  class SplitStrategy {
+    <<interface>>
+    +shares(total, n)
+  }
+  class Equal
+  class Exact
+  class Percent
+  Group --> SplitStrategy
+  SplitStrategy <|.. Equal
+  SplitStrategy <|.. Exact
+  SplitStrategy <|.. Percent`,
+    caption: "The group never knows how a bill is divided: it asks the strategy for shares and updates balances. A new split type is a new class.",
+    table: { head: ["Step", "What happens", "Result"], rows: [
+      ["Add expense", "strategy gives shares, payer is credited the total, each person is debited a share", "balances change"],
+      ["Show balances", "read the net of each person", "positive owed to them, negative they owe"],
+      ["Settle", "match largest creditor with largest debtor, repeat", `at most ${SPLIT.friends.length - 1} transfers for ${SPLIT.friends.length} people`],
+    ] },
+    code: {
+      file: "Split strategies (equal, exact, percent), balances and greedy settle",
+      java: `import java.util.*;
+
+public class SplitDemo {
+    static final String[] NAMES = {${SPLIT.friends.map((f) => `"${f}"`).join(", ")}};
+
+    interface SplitStrategy {
+        String name();
+        int[] shares(int total, int n);
+    }
+
+    static int[] fill(int total, int[] shares) {                 // leftover rupees go one each to the first people
+        int left = total;
+        for (int s : shares) left -= s;
+        for (int i = 0; left > 0; i = (i + 1) % shares.length, left--) shares[i]++;
+        return shares;
+    }
+    static class Equal implements SplitStrategy {
+        public String name() { return "equal"; }
+        public int[] shares(int total, int n) { int[] s = new int[n]; Arrays.fill(s, total / n); return fill(total, s); }
+    }
+    static class Exact implements SplitStrategy {
+        final int[] amounts;
+        Exact(int... amounts) { this.amounts = amounts; }
+        public String name() { return "exact"; }
+        public int[] shares(int total, int n) {
+            int sum = 0;
+            for (int a : amounts) sum += a;
+            if (sum != total) throw new IllegalArgumentException("exact amounts must add to the total");
+            return amounts.clone();
+        }
+    }
+    static class Percent implements SplitStrategy {
+        final int[] percents;
+        Percent(int... percents) { this.percents = percents; }
+        public String name() { return "percent"; }
+        public int[] shares(int total, int n) {
+            int sum = 0;
+            for (int p : percents) sum += p;
+            if (sum != 100) throw new IllegalArgumentException("percents must add to 100");
+            int[] s = new int[n];
+            for (int i = 0; i < n; i++) s[i] = total * percents[i] / 100;
+            return fill(total, s);
+        }
+    }
+
+    static class Group {
+        final int[] net = new int[NAMES.length];                  // paid minus owed, in whole rupees
+        void addExpense(int payer, int total, SplitStrategy split) {
+            int[] s = split.shares(total, NAMES.length);
+            net[payer] += total;
+            StringBuilder sb = new StringBuilder();
+            for (int i = 0; i < s.length; i++) { net[i] -= s[i]; sb.append(i == 0 ? "" : " ").append(s[i]); }
+            System.out.println(NAMES[payer] + " paid " + total + ", " + split.name() + ": " + sb);
+        }
+        void settle() {                                            // largest creditor with largest debtor, ties to the lowest index
+            int[] b = net.clone();
+            while (true) {
+                int c = 0, d = 0;
+                for (int i = 0; i < b.length; i++) { if (b[i] > b[c]) c = i; if (b[i] < b[d]) d = i; }
+                if (b[c] == 0) return;
+                int amount = Math.min(b[c], -b[d]);
+                b[c] -= amount; b[d] += amount;
+                System.out.println(NAMES[d] + " pays " + NAMES[c] + " " + amount);
+            }
+        }
+    }
+
+    public static void main(String[] args) {
+        Group g = new Group();
+        ${SPLIT.expenses.map((e) => `g.addExpense(${e.payer}, ${e.total}, new ${e.kind === "equal" ? "Equal()" : e.kind === "exact" ? `Exact(${e.data.join(", ")})` : `Percent(${e.data.join(", ")})`});`).join("\n        ")}
+        try { g.addExpense(0, ${SPLIT.expenses[1].total}, new Exact(${SPLIT.bad.join(", ")})); }
+        catch (IllegalArgumentException e) { System.out.println("rejected: " + e.getMessage()); }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < NAMES.length; i++) sb.append(i == 0 ? "" : ", ").append(NAMES[i]).append(g.net[i] > 0 ? " +" : " ").append(g.net[i]);
+        System.out.println("balances: " + sb);
+        g.settle();
+    }
+}`,
+      cpp: `#include <iostream>
+#include <memory>
+#include <stdexcept>
+#include <string>
+#include <vector>
+
+const std::vector<std::string> NAMES = {${SPLIT.friends.map((f) => `"${f}"`).join(", ")}};
+
+std::vector<int> fill(int total, std::vector<int> shares) {      // leftover rupees go one each to the first people
+    int left = total;
+    for (int s : shares) left -= s;
+    for (size_t i = 0; left > 0; i = (i + 1) % shares.size(), left--) shares[i]++;
+    return shares;
+}
+
+struct SplitStrategy {
+    virtual ~SplitStrategy() = default;
+    virtual std::string name() const = 0;
+    virtual std::vector<int> shares(int total, int n) const = 0;
+};
+struct Equal : SplitStrategy {
+    std::string name() const override { return "equal"; }
+    std::vector<int> shares(int total, int n) const override { return fill(total, std::vector<int>(n, total / n)); }
+};
+struct Exact : SplitStrategy {
+    std::vector<int> amounts;
+    explicit Exact(std::vector<int> a) : amounts(std::move(a)) {}
+    std::string name() const override { return "exact"; }
+    std::vector<int> shares(int total, int) const override {
+        int sum = 0;
+        for (int a : amounts) sum += a;
+        if (sum != total) throw std::invalid_argument("exact amounts must add to the total");
+        return amounts;
+    }
+};
+struct Percent : SplitStrategy {
+    std::vector<int> percents;
+    explicit Percent(std::vector<int> p) : percents(std::move(p)) {}
+    std::string name() const override { return "percent"; }
+    std::vector<int> shares(int total, int n) const override {
+        int sum = 0;
+        for (int p : percents) sum += p;
+        if (sum != 100) throw std::invalid_argument("percents must add to 100");
+        std::vector<int> s(n);
+        for (int i = 0; i < n; i++) s[i] = total * percents[i] / 100;
+        return fill(total, s);
+    }
+};
+
+struct Group {
+    std::vector<int> net = std::vector<int>(NAMES.size(), 0);    // paid minus owed, in whole rupees
+    void addExpense(int payer, int total, const SplitStrategy& split) {
+        std::vector<int> s = split.shares(total, (int)NAMES.size());
+        net[payer] += total;
+        std::string line;
+        for (size_t i = 0; i < s.size(); i++) { net[i] -= s[i]; line += (i ? " " : "") + std::to_string(s[i]); }
+        std::cout << NAMES[payer] << " paid " << total << ", " << split.name() << ": " << line << "\\n";
+    }
+    void settle() const {                                          // largest creditor with largest debtor, ties to the lowest index
+        std::vector<int> b = net;
+        while (true) {
+            size_t c = 0, d = 0;
+            for (size_t i = 0; i < b.size(); i++) { if (b[i] > b[c]) c = i; if (b[i] < b[d]) d = i; }
+            if (b[c] == 0) return;
+            int amount = std::min(b[c], -b[d]);
+            b[c] -= amount; b[d] += amount;
+            std::cout << NAMES[d] << " pays " << NAMES[c] << " " << amount << "\\n";
+        }
+    }
+};
+
+int main() {
+    Group g;
+    ${SPLIT.expenses.map((e) => `g.addExpense(${e.payer}, ${e.total}, ${e.kind === "equal" ? "Equal()" : e.kind === "exact" ? `Exact({${e.data.join(", ")}})` : `Percent({${e.data.join(", ")}})`});`).join("\n    ")}
+    try { g.addExpense(0, ${SPLIT.expenses[1].total}, Exact({${SPLIT.bad.join(", ")}})); }
+    catch (const std::invalid_argument& e) { std::cout << "rejected: " << e.what() << "\\n"; }
+    std::string line;
+    for (size_t i = 0; i < NAMES.size(); i++) line += (i ? ", " : "") + NAMES[i] + (g.net[i] > 0 ? " +" : " ") + std::to_string(g.net[i]);
+    std::cout << "balances: " << line << "\\n";
+    g.settle();
+}`,
+    },
+    cards: [
+      { id: "strategy", q: "How do you support equal, exact and percent splits?", a: `Make the split rule a \`SplitStrategy\` with one method, \`shares(total, n)\`, that returns what each person owes. \`Equal\`, \`Exact\` and \`Percent\` implement it, and \`Group.addExpense\` calls it without knowing which one it has. In the program the three expenses give ${sp.shares.map((s) => s.join("/")).join(", ")}.\n\nA fourth type, like split by shares or by weights, is one new class. The group, the balances and the settle step are not edited.`, trap: "One `addExpense` with an if-else on a split type string. Every new type edits it, and the validation for each type ends up tangled together." },
+      { id: "integers", q: "Why keep money as integers and not double?", a: `Floating point cannot hold most decimal amounts exactly, so 0.1 + 0.2 is not 0.3, and shares that should add to the total can be off by a tiny amount. Then balances do not add to zero and the settle step never ends cleanly. Store money in the smallest unit (paise) as an integer, and print it as rupees only on screen. The programs use whole rupees as integers to keep the example short, and the code is the same for paise.\n\nDividing also leaves a remainder: ${SPLIT.expenses[0].total} among ${SPLIT.friends.length} is ${Math.floor(SPLIT.expenses[0].total / SPLIT.friends.length)} each with ${SPLIT.expenses[0].total % SPLIT.friends.length} left over. Give the leftover to the first people one at a time, so the shares are ${sp.shares[0].join(", ")} and add up exactly.`, trap: "Using `double` and rounding each share. The shares can add to one paisa more or less than the bill, and the app slowly drifts from the truth." },
+      { id: "settle", q: "How do you minimise the number of payments, and is your answer the best?", a: `Each person has one balance, paid minus owed: here ${SPLIT.friends.map((f, i) => `${f} ${sp.net[i] > 0 ? "+" : ""}${sp.net[i]}`).join(", ")}, adding to zero. Take the largest creditor and the largest debtor, let the debtor pay as much as both allow (the smaller of the two amounts), and repeat until all balances are zero. Each step clears at least one person, so with ${SPLIT.friends.length} people it takes at most ${SPLIT.friends.length - 1} transfers. In the program that is ${sp.transfers.map((t) => `${SPLIT.friends[t.from]} pays ${SPLIT.friends[t.to]} ${t.amount}`).join(" and ")}.\n\nBe honest about the limit: greedy is **not always the fewest**. The true minimum is the number of people minus the most groups of people whose balances add to zero inside the group, and finding such groups is NP-hard. For balances ${SPLIT.hard.join(", ")}, greedy uses ${sp.hardGreedy} transfers, but pairing ${SPLIT.hard[2]} with ${SPLIT.hard[3]}, and the rest among themselves, needs only ${sp.hardBest}. For a friend group, greedy is the answer to give, and you can name the limit.`, trap: "Claiming greedy gives the minimum number of transfers. It gives at most n-1, and a counterexample is easy to build." },
+      { id: "extend-groups", q: "Extend it: many groups, and a person in more than one.", a: "Add a `Group` id and keep one `Group` object per id, each with its own people and balances. A person is an id that can appear in many groups, and the app shows the net per group and the total across groups. Settling stays inside a group, since friends in a trip group do not pay for a flatmates' group.\n\nIf two groups are updated at once, each group has its own lock, so a busy group does not block another. An expense is applied to one group under that group's lock, so the balances never show half an expense.", trap: "One global list of balances for all groups. Settling mixes up people's money from different groups." },
+      { id: "extend-currency", q: "Extend it: expenses in different currencies.", a: "Store each amount with its currency, as integers in that currency's smallest unit. Choose one **group currency** and convert each expense into it when it is added, using the rate of that day, and keep the original amount and the rate on the expense so it can be shown and audited. Balances are then in one currency and the settle step is unchanged.\n\nRates come from a `RateProvider` interface, so a test can give fixed rates. Rounding after the conversion is done with the same rule as shares, so the total still matches.", trap: "Converting at settle time with today's rate. The same trip then settles for a different amount each day." },
     ],
   },
 ];

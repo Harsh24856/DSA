@@ -1309,7 +1309,7 @@ print("all rules ok")`,
 // The full subject: the chapters above plus those in design-more*.ts, with the additions from design-extra.ts merged in,
 // in teaching order. Every chapter id must appear in ORDER exactly once.
 const ORDER = [
-  "approach", "estimation", "growth", "lldmethod", "lldpatterns", "lldparking", "lldvending",
+  "approach", "estimation", "growth", "lldmethod", "lldpatterns", "lldparking", "lldvending", "lldbooking", "lldsplit",
   "scaling", "caching", "data", "dbpick", "consistency", "ids", "queues", "ratelimit", "apibasics", "reliability",
   "url", "crawler", "notifications", "feed", "messaging", "typeahead", "video", "storage", "tricky",
   "proximity", "nearby", "maps", "kvstore", "mq", "metrics", "adclick", "hotel", "email", "objectstore", "leaderboard", "payments", "wallet", "exchange",

@@ -76,3 +76,61 @@ export const vendingChange = () => {
   const amount = VENDING.juiceIn.reduce((a, b) => a + b, 0) - VENDING.juice;
   return { amount, coins: boxChange(amount, VENDING.coins, box)! };
 };
+
+/** Movie booking scenario: a show with `seats`, holds that last `holdMin` logical minutes, and the times the scenario uses (logical clock, no real time). */
+export const BOOKING = { seats: ["A1", "A2", "A3"], holdMin: 10, firstHoldAt: 0, lateGap: 1, confirmGap: 4, users: { first: "asha", second: "ravi", racers: ["u1", "u2"] } };
+/** What the booking programs print, worked out from BOOKING: the first hold expires, so a late confirm fails and another user can hold and confirm the seat. */
+export const bookingPlan = () => {
+  const B = BOOKING, seat = B.seats[0], raceSeat = B.seats[1];
+  const firstUntil = B.firstHoldAt + B.holdMin, lateAt = firstUntil + B.lateGap;
+  const secondUntil = lateAt + B.holdMin, confirmAt = lateAt + B.confirmGap;
+  if (confirmAt < B.firstHoldAt + B.holdMin) throw new Error("booking: the race hold must have expired by the final count");
+  // the race seat is held at firstHoldAt by one racer and expires at firstUntil, so by confirmAt it is free again
+  return { seat, raceSeat, firstUntil, lateAt, secondUntil, confirmAt, freeAtEnd: B.seats.length - 1 };
+};
+
+/** Expense sharing scenario in whole rupees (real systems store paise as integers, same code). `kind` picks the split strategy. */
+export const SPLIT = {
+  friends: ["Asha", "Ravi", "Meena"],
+  expenses: [
+    { payer: 0, total: 1000, kind: "equal" as const, data: [] as number[] },
+    { payer: 1, total: 500, kind: "exact" as const, data: [100, 150, 250] },
+    { payer: 2, total: 400, kind: "percent" as const, data: [50, 30, 20] },
+  ],
+  bad: [100, 150, 200],      // exact amounts that do not add to the 500 expense
+  hard: [2, 2, 3, -3, -4],   // balances where greedy is not the fewest transfers
+};
+/** Shares of one expense in whole rupees. The leftover rupees after rounding down go one each to the first people, so shares always add up to the total. */
+export const splitShares = (kind: "equal" | "exact" | "percent", total: number, n: number, data: number[]) => {
+  let shares: number[];
+  if (kind === "equal") shares = Array(n).fill(Math.floor(total / n));
+  else if (kind === "percent") { if (data.reduce((a, b) => a + b, 0) !== 100) throw new Error("percents must add to 100"); shares = data.map((p) => Math.floor((total * p) / 100)); }
+  else { if (data.reduce((a, b) => a + b, 0) !== total) throw new Error("exact amounts must add to the total"); return [...data]; }
+  let left = total - shares.reduce((a, b) => a + b, 0);
+  for (let i = 0; left > 0; i = (i + 1) % n, left--) shares[i]++;
+  return shares;
+};
+/** Greedy settlement: repeatedly the largest creditor (ties: lowest index) receives from the largest debtor. At most n-1 transfers. */
+export const settle = (net: number[]) => {
+  const b = [...net], out: { from: number; to: number; amount: number }[] = [];
+  for (;;) {
+    let c = 0, d = 0;
+    b.forEach((v, i) => { if (v > b[c]) c = i; if (v < b[d]) d = i; });
+    if (b[c] === 0) return out;
+    const amount = Math.min(b[c], -b[d]);
+    b[c] -= amount; b[d] += amount; out.push({ from: d, to: c, amount });
+  }
+};
+/** The true fewest transfers: people minus the most groups that each add up to zero (subset DP, fine for a handful of people). */
+export const fewestTransfers = (net: number[]) => {
+  const v = net.filter((x) => x !== 0), n = v.length, f = new Array(1 << n).fill(0), sum = (m: number) => v.reduce((a, x, i) => a + ((m >> i) & 1 ? x : 0), 0);
+  for (let m = 1; m < 1 << n; m++) for (let s = m; s; s = (s - 1) & m) if (sum(s) === 0) f[m] = Math.max(f[m], 1 + f[m ^ s]);
+  return n - f[(1 << n) - 1];
+};
+/** The expense scenario as the programs run it. */
+export const splitPlan = () => {
+  const n = SPLIT.friends.length, net = Array(n).fill(0);
+  const shares = SPLIT.expenses.map((e) => splitShares(e.kind, e.total, n, e.data));
+  SPLIT.expenses.forEach((e, k) => { net[e.payer] += e.total; shares[k].forEach((s, i) => { net[i] -= s; }); });
+  return { shares, net, transfers: settle(net), hardGreedy: settle(SPLIT.hard).length, hardBest: fewestTransfers(SPLIT.hard) };
+};

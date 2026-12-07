@@ -1,7 +1,9 @@
 // Step-by-step versions of the low-level design chapters (method, patterns and the LLD cases). Merged by design.ts.
 // Numbers come from LLD in design-calc.ts, never typed by hand.
-import { BLOCK_FRAME, framed, LLD, LLD_FRAME, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
+import { BLOCK_FRAME, BOOKING, bookingPlan, SPLIT, splitPlan, framed, LLD, LLD_FRAME, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
 import type { Step } from "./types.ts";
+
+const bp = bookingPlan(), sp = splitPlan();
 
 export const STEPS_D: Record<string, Step[]> = {
   lldmethod: framed(BLOCK_FRAME, [
@@ -39,5 +41,23 @@ export const STEPS_D: Record<string, Step[]> = {
     "The shared state is the machine's current state, the balance and the coin box. Two `select` calls at once could both see the balance as enough and both dispense, spending one balance twice and giving change from coins already handed out. So `insert` and `select` run under **one lock on the machine** (`synchronized` in Java, one `std::mutex` in C++), and the machine moves to `Dispensing` before it gives anything out.",
     "Card payment is a payment interface with a gateway that can fail, so the item is given only after the charge succeeds. Refund is a new method on `State` that returns the balance using the change routine. A new state is a new class.",
     "\"Each state is a class, so a coin or a button means what the current state says. Change is worked out before the item is given out, using the largest coin first, which is right for these coins. The main shows an exact sale and a sale with change.\"",
+  ]),
+  lldbooking: framed(LLD_FRAME, [
+    `Book a seat for a show: hold it for ${BOOKING.holdMin} minutes, then confirm it, and never sell one seat twice. Confirm that payment is outside the class, that only the holder can confirm, and that an expired hold frees the seat. The load and queue side is the ticketing design chapter, which comes later in the roadmap.`,
+    "`Show` owns the seat map and one lock, `Seat` has a holder, a hold expiry and a booked flag, and `Booking` records a confirmed seat. A seat is free, held or booked, and a hold counts only while its expiry is in the future.",
+    "`hold(seat, user, now)` returns the expiry or refuses. `confirm(seat, user, now)` checks that this user holds it, the hold is live and the seat is not booked. `freeCount(now)` counts seats that are not booked and have no live hold. The clock is passed in, so every run prints the same lines.",
+    `No heavy pattern is needed: the design is one class with a lock and a clock. The lazy expiry is the idea to say out loud: a hold stores \`now + ${BOOKING.holdMin}\` and is checked on use, so ${BOOKING.users.first}'s hold on ${bp.seat} that ended at ${bp.firstUntil} just stops counting, with no timer.`,
+    `The shared state is the seat map. \`hold\` reads whether a seat is free and then writes the holder, so two threads can both see it free. The check and the set run under **one lock per show** (\`ReentrantLock\` in Java, \`std::mutex\` in C++), and the race on ${bp.raceSeat} always ends with one hold granted and ${BOOKING.users.racers.length - 1} rejected.`,
+    "Extending a hold is one method under the same lock, with a cap. Coupons and pricing go to a price strategy that the confirm asks, and a single-use coupon is marked used in the same step as the booking. A different seat choice (best seats together) is a separate class.",
+    `"A hold is a lock with an expiry, checked on use. Check and set run under one lock per show, so two users cannot both get a seat. The main shows a hold expiring, a second user taking the seat, and a race that always has one winner."`,
+  ]),
+  lldsplit: framed(LLD_FRAME, [
+    `Share expenses in a group of ${SPLIT.friends.length} friends: a bill is paid by one person and split equally, by exact amounts or by percent, and the app shows who owes whom. Confirm whole rupees or paise, one payer per bill, and whether the app should suggest settling up.`,
+    "`Group` holds the people and one net balance each, `Expense` has a payer, a total and the shares, and `SplitStrategy` turns a total into shares. The balance is what a person paid minus what they owe, so the balances of a group add to zero.",
+    "`SplitStrategy.shares(total, n)` returns an integer share per person, and `Group.addExpense(payer, total, strategy)` credits the payer and debits each share. `settle()` reads the balances and prints the transfers. Wrong totals or percents are refused before any balance changes.",
+    `**Strategy** for the split rule, so a new type is a new class. Settling matches the largest creditor with the largest debtor, so ${SPLIT.friends.length} people need at most ${SPLIT.friends.length - 1} transfers: here ${sp.transfers.length}. Money is integers, with leftover rupees given one each to the first people.`,
+    "The shared state is the balance array. If two expenses are added at once, a read-modify-write on a balance can lose an update, so `addExpense` and `settle` run under one lock per group (a `synchronized` method or a mutex), and the balances never show half an expense. The programs run on one thread to keep the output fixed.",
+    `Split by shares is a new strategy. Several groups are one \`Group\` per id, each with its own lock. Foreign currency converts to one group currency when the expense is added, with the rate stored. Greedy is not always the fewest transfers: for ${SPLIT.hard.join(", ")} it takes ${sp.hardGreedy} but ${sp.hardBest} is possible.`,
+    `"Each bill is a strategy that returns integer shares, and each person has one balance. Settling is greedy, so at most n-1 transfers, and I would say it is not always the minimum. The main prints the shares, the balances and the transfers."`,
   ]),
 };
