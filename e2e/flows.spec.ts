@@ -6,7 +6,7 @@ import { PATTERN_PLAY, PLAY_FLOWS } from "../lib/other/flows-play.ts";
 // Walks every step of every animated walk-through: stepping must work, and no text may be clipped or run off the picture.
 // CS core has one chapter per page, so each subject's test visits every chapter that has a walk-through
 const SUBJECTS = ["os", "dbms", "cn", "sql", "oops", "aptitude", "syntax", "react", "node", "design"] as const;
-const GENAI = ["neuron-activations", "cnn", "self-attention", "decoding", "api-roles-streaming", "evals-judge", "rag-ingest", "embedding-models", "tool-calling",
+const GENAI = ["neuron-activations", "self-attention", "decoding", "api-roles-streaming", "evals-judge", "rag-ingest", "tool-calling",
   "sft-chat-templates", "batching-engines", "speculative-decoding", "vision-language", "reasoning-models"].map((m) => `/genai/${m}`);
 
 const clipped = (page: Page, i: number, selector = ".gx-flow") => page.evaluate(([k, sel]) => {
@@ -174,6 +174,23 @@ test("play all runs through to the end, then offers replay", async ({ browser })
   await expect(f.getByRole("button", { name: "Replay" })).toBeVisible({ timeout: 30_000 });
   await expect(f.locator(".flow-note b")).toHaveText("Step 6 of 6.");
   await ctx.close();
+});
+
+// Gen AI scenes (the only walk-throughs that keep the player): every step at the defaults, then with every slider at its
+// maximum and at its minimum, so shapes that move with the numbers cannot run off the picture unnoticed
+const SCENES = ["learning-as-fitting", "loss-gradient-descent", "overfitting-evaluation", "text-as-numbers", "mlp-forward", "backprop-graph", "cnn", "embedding-models"];
+for (const m of SCENES) test(`scenes on /genai/${m} at defaults and slider ends`, async ({ page }) => {
+  const problems: string[] = [], errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto(`/genai/${m}`);
+  await walkAll(page, problems);
+  const sliders = page.locator('section[aria-label^="Try your own numbers"] input[type="range"]');
+  for (const key of ["End", "Home"]) {
+    for (let i = 0; i < await sliders.count(); i++) { await sliders.nth(i).focus(); await page.keyboard.press(key); }
+    await walkAll(page, problems);
+  }
+  expect([...new Set(problems)]).toEqual([]);
+  expect(errors).toEqual([]);
 });
 
 // the rebuilt Gen AI module: its interactive walk-through (s4-attn-scale) follows its sliders
