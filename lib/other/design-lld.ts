@@ -122,8 +122,10 @@ export const MORE_LLD: Chapter[] = [
         System.out.println(wallet.pay(300));               // declined: each strategy owns its own rule
     }
 }`,
-      cpp: `#include <iostream>
+      cpp: `#include <algorithm>
+#include <iostream>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 
@@ -689,7 +691,7 @@ int main() {
   {
     id: "lldbooking",
     title: "LLD: Movie ticket booking (seat lock)",
-    summary: "Design the seat-booking core of a movie ticket app: a show has seats, a customer holds a seat for a few minutes, then confirms it, and two customers must never get the same seat. A hold is a lock with an expiry, so an abandoned checkout frees the seat by itself. The load, queues and payment side belongs to the HLD chapter on ticketing, which comes later in the roadmap (Design a ticketing system); here the question is one process and one correct seat map.",
+    summary: "Design the seat-booking core of a movie ticket app: a show has seats, a customer holds a seat for a few minutes, then confirms it, and two customers must never get the same seat. A hold is a lock with an expiry, so an abandoned checkout frees the seat by itself. The load, queues and payment side belongs to the HLD chapter on ticketing, which comes later in the roadmap (\"Case study: flash sales and ticket booking\"); here the question is one process and one correct seat map.",
     points: [
       `**Requirements to confirm:** one show at a time, seats are hold-then-confirm, a hold lasts ${BOOKING.holdMin} minutes, only the holder can confirm, an expired hold frees the seat, and payment is outside the class (the caller confirms after it succeeds).`,
       "**Entities:** `Show` (the seat map and the lock), `Seat` (id, holder, hold expiry, booked flag) and `Booking` (the confirmed seat and user). A seat is free, held or booked, and a hold counts only while its expiry is in the future.",
@@ -877,7 +879,7 @@ int main() {
       "**Requirements to confirm:** the split types (equal, exact, percent), whether one person pays each expense, whether amounts are whole rupees or paise, and what the app shows (balances, or a list of who pays whom).",
       "**Entities:** `Group` (people and expenses), `Expense` (payer, total, shares per person) and a `SplitStrategy` with `Equal`, `Exact` and `Percent`. The strategy returns each person's share, and the group turns shares into balances.",
       "**Balance per person:** what they paid minus what they owe. Positive means the group owes them, negative means they owe the group, and all balances add to zero. That one number per person is all the settle step needs.",
-      "**Shares must add up:** equal and percent shares are rounded down, and the leftover rupees go one each to the first people, so the shares always add to the total. An exact split with the wrong sum, or percents not adding to 100, is rejected.",
+      "**Shares must add up:** equal and percent shares are rounded down, and the leftover rupees go one each to the first people, so the shares always add to the total. An exact split with the wrong sum or the wrong number of amounts, or percents not adding to 100, is rejected.",
       "**Settle with a greedy match:** repeatedly let the largest creditor receive from the largest debtor, as much as both allow. This gives at most one transfer fewer than the number of people, but not always the fewest possible.",
     ],
     diagram: `classDiagram
@@ -892,13 +894,11 @@ int main() {
     +shares(total, n)
   }
   class Equal
-  class Exact
   class Percent
   Group --> SplitStrategy
   SplitStrategy <|.. Equal
-  SplitStrategy <|.. Exact
   SplitStrategy <|.. Percent`,
-    caption: "The group never knows how a bill is divided: it asks the strategy for shares and updates balances. A new split type is a new class.",
+    caption: "The group never knows how a bill is divided: it asks the strategy for shares and updates balances. Exact is a third class of the same shape. A new split type is a new class.",
     table: { head: ["Step", "What happens", "Result"], rows: [
       ["Add expense", "strategy gives shares, payer is credited the total, each person is debited a share", "balances change"],
       ["Show balances", "read the net of each person", "positive owed to them, negative they owe"],
@@ -933,7 +933,7 @@ public class SplitDemo {
         public int[] shares(int total, int n) {
             int sum = 0;
             for (int a : amounts) sum += a;
-            if (sum != total) throw new IllegalArgumentException("exact amounts must add to the total");
+            if (amounts.length != n || sum != total) throw new IllegalArgumentException("exact amounts must be one per person and add to the total");
             return amounts.clone();
         }
     }
@@ -944,7 +944,7 @@ public class SplitDemo {
         public int[] shares(int total, int n) {
             int sum = 0;
             for (int p : percents) sum += p;
-            if (sum != 100) throw new IllegalArgumentException("percents must add to 100");
+            if (percents.length != n || sum != 100) throw new IllegalArgumentException("percents must be one per person and add to 100");
             int[] s = new int[n];
             for (int i = 0; i < n; i++) s[i] = total * percents[i] / 100;
             return fill(total, s);
@@ -953,14 +953,14 @@ public class SplitDemo {
 
     static class Group {
         final int[] net = new int[NAMES.length];                  // paid minus owed, in whole rupees
-        void addExpense(int payer, int total, SplitStrategy split) {
+        synchronized void addExpense(int payer, int total, SplitStrategy split) {
             int[] s = split.shares(total, NAMES.length);
             net[payer] += total;
             StringBuilder sb = new StringBuilder();
             for (int i = 0; i < s.length; i++) { net[i] -= s[i]; sb.append(i == 0 ? "" : " ").append(s[i]); }
             System.out.println(NAMES[payer] + " paid " + total + ", " + split.name() + ": " + sb);
         }
-        void settle() {                                            // largest creditor with largest debtor, ties to the lowest index
+        synchronized void settle() {                               // largest creditor with largest debtor, ties to the lowest index
             int[] b = net.clone();
             while (true) {
                 int c = 0, d = 0;
@@ -984,8 +984,10 @@ public class SplitDemo {
         g.settle();
     }
 }`,
-      cpp: `#include <iostream>
+      cpp: `#include <algorithm>
+#include <iostream>
 #include <memory>
+#include <mutex>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -1012,10 +1014,10 @@ struct Exact : SplitStrategy {
     std::vector<int> amounts;
     explicit Exact(std::vector<int> a) : amounts(std::move(a)) {}
     std::string name() const override { return "exact"; }
-    std::vector<int> shares(int total, int) const override {
+    std::vector<int> shares(int total, int n) const override {
         int sum = 0;
         for (int a : amounts) sum += a;
-        if (sum != total) throw std::invalid_argument("exact amounts must add to the total");
+        if ((int)amounts.size() != n || sum != total) throw std::invalid_argument("exact amounts must be one per person and add to the total");
         return amounts;
     }
 };
@@ -1026,7 +1028,7 @@ struct Percent : SplitStrategy {
     std::vector<int> shares(int total, int n) const override {
         int sum = 0;
         for (int p : percents) sum += p;
-        if (sum != 100) throw std::invalid_argument("percents must add to 100");
+        if ((int)percents.size() != n || sum != 100) throw std::invalid_argument("percents must be one per person and add to 100");
         std::vector<int> s(n);
         for (int i = 0; i < n; i++) s[i] = total * percents[i] / 100;
         return fill(total, s);
@@ -1035,7 +1037,9 @@ struct Percent : SplitStrategy {
 
 struct Group {
     std::vector<int> net = std::vector<int>(NAMES.size(), 0);    // paid minus owed, in whole rupees
+    mutable std::mutex lock;                                      // one lock per group: balances change together
     void addExpense(int payer, int total, const SplitStrategy& split) {
+        std::lock_guard<std::mutex> g(lock);
         std::vector<int> s = split.shares(total, (int)NAMES.size());
         net[payer] += total;
         std::string line;
@@ -1043,6 +1047,7 @@ struct Group {
         std::cout << NAMES[payer] << " paid " << total << ", " << split.name() << ": " << line << "\\n";
     }
     void settle() const {                                          // largest creditor with largest debtor, ties to the lowest index
+        std::lock_guard<std::mutex> g(lock);
         std::vector<int> b = net;
         while (true) {
             size_t c = 0, d = 0;

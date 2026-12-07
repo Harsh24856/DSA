@@ -83,10 +83,12 @@ export const BOOKING = { seats: ["A1", "A2", "A3"], holdMin: 10, firstHoldAt: 0,
 export const bookingPlan = () => {
   const B = BOOKING, seat = B.seats[0], raceSeat = B.seats[1];
   const firstUntil = B.firstHoldAt + B.holdMin, lateAt = firstUntil + B.lateGap;
-  const secondUntil = lateAt + B.holdMin, confirmAt = lateAt + B.confirmGap;
-  if (confirmAt < B.firstHoldAt + B.holdMin) throw new Error("booking: the race hold must have expired by the final count");
-  // the race seat is held at firstHoldAt by one racer and expires at firstUntil, so by confirmAt it is free again
-  return { seat, raceSeat, firstUntil, lateAt, secondUntil, confirmAt, freeAtEnd: B.seats.length - 1 };
+  const confirmAt = lateAt + B.confirmGap;
+  if (B.lateGap <= 0 || B.confirmGap >= B.holdMin) throw new Error("booking: need lateGap > 0 and confirmGap < holdMin so the second hold is still live at its confirm");
+  // the race seat is held at firstHoldAt and expires at firstUntil, so it is free again by confirmAt
+  const raceHeld = confirmAt < firstUntil, freeAtEnd = B.seats.length - 1 - (raceHeld ? 1 : 0);
+  if (raceHeld) throw new Error("booking: the race hold must have expired by the final count");
+  return { seat, raceSeat, firstUntil, lateAt, confirmAt, freeAtEnd };
 };
 
 /** Expense sharing scenario in whole rupees (real systems store paise as integers, same code). `kind` picks the split strategy. */
