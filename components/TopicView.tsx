@@ -29,7 +29,7 @@ const EXTRA = -1; // the must-do questions no pattern lists, after the last patt
 
 export function TopicView({ id }: { id: string }) {
   const t = topicById(id)!;
-  const { done } = usePatterns();
+  const { done, toggle } = usePatterns();
   const [sel, setSel] = useState(0); // 0 = overview, EXTRA = extra questions, otherwise pattern number
   const top = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
@@ -85,7 +85,15 @@ export function TopicView({ id }: { id: string }) {
             <li><RailItem on={sel === 0} onClick={() => pick(0)} label="Overview" /></li>
             {t.patterns.map((q, k) => {
               const pp = problemsOf(t.id, q.n), d = pp.filter((x) => done[x[0]]).length;
-              return <li key={q.n}><RailItem on={sel === q.n} onClick={() => pick(q.n)} n={k + 1} label={q.name} done={!!done[patternKey(t.id, q.n)]} meta={pp.length ? `${d}/${pp.length}` : undefined} /></li>;
+              const key = patternKey(t.id, q.n), on = !!done[key];
+              return (
+                <li key={q.n} className="flex items-center gap-1">
+                  <div className="min-w-0 flex-1"><RailItem on={sel === q.n} onClick={() => pick(q.n)} n={k + 1} label={q.name} done={on} meta={pp.length ? `${d}/${pp.length}` : undefined} /></div>
+                  <button type="button" role="checkbox" aria-checked={on} aria-label={`${q.name} done`} onClick={() => toggle(key, !on)} className="grid size-8 shrink-0 cursor-pointer place-items-center">
+                    <span className="tick pointer-events-none size-5" data-on={on || undefined} aria-hidden>{on && <Check size={12} weight="bold" />}</span>
+                  </button>
+                </li>
+              );
             })}
             {extra.length > 0 && <li><RailItem on={sel === EXTRA} onClick={() => pick(EXTRA)} n={t.patterns.length + 1} label="Extra questions" done={extraDone === extra.length} meta={`${extraDone}/${extra.length}`} /></li>}
           </ol>
