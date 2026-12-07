@@ -40,5 +40,7 @@ export const problemsOf = (topic: string, n: number): PProblem[] => PATTERN_PROB
 /** Every question of a topic: each pattern's list plus the must-do list (list 0). */
 export const topicProblems = (t: Topic) => [...new Map([...t.patterns.flatMap((p) => problemsOf(t.id, p.n)), ...problemsOf(t.id, 0)].map((x) => [x[0], x])).values()];
 export const ALL_LC = [...new Set(TOPICS.flatMap((t) => topicProblems(t).map((x) => x[0])))];
+/** A pattern ticked as learned, in the patterns store. */
+export const patternKey = (topic: string, n: number) => `pattern:${topic}:${n}`;
 export const lcUrl = (slug: string) => `https://leetcode.com/problems/${slug}/`;
 export type { Pattern, Topic, PProblem };
