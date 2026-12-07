@@ -189,11 +189,17 @@ function Bars({ flow }: { flow: BarFlow }) {
 
 /** The still picture of a flow, or null for a scene (shapes that move between steps), which keeps the player. */
 export function stillFlow(flow: Flow): React.ReactNode | null {
-  if (!flow.kind || flow.kind === "chain") return <Flowchart flow={flow as ChainFlow} />;
-  if (flow.kind === "lanes") return <Sequence flow={flow} />;
-  if (flow.kind === "grid") return <Grids flow={flow} />;
-  if (flow.kind === "bars") return <Bars flow={flow} />;
-  return null;
+  switch (flow.kind) {
+    case undefined: case "chain": return <Flowchart flow={flow} />;
+    case "lanes": return <Sequence flow={flow} />;
+    case "grid": return <Grids flow={flow} />;
+    case "bars": return <Bars flow={flow} />;
+    case "scene": return null;
+    default: {   // a new kind must get a still renderer here, or be listed as a scene
+      const unknown: never = flow;
+      throw new Error(`no still renderer for flow kind ${(unknown as Flow).kind}`);
+    }
+  }
 }
 
 /** A walk-through by id: still when it can be, else the player. */
