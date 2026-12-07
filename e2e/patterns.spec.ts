@@ -19,7 +19,7 @@ test("every pattern page shows its visualiser, deeper theory and C++ template", 
         await expect(page.getByRole("heading", { name: "What it is" }), `${topic} overview`).toBeVisible({ timeout: 15_000 });
         await expect(page.getByRole("heading", { name: "Every operation and its cost" })).toBeVisible();
         await expect(page.getByRole("heading", { name: "From scratch in C++" })).toBeVisible();
-        await expect(page.getByRole("heading", { name: /Must-do questions outside the patterns/ })).toBeVisible();
+        await expect(page.getByRole("button", { name: /Extra questions/ })).toBeVisible();   // must-do list sits after the last pattern
         await expect(page.locator("[aria-label*='. Step 1 of']").first(), `${topic} overview visualiser`).toBeVisible();
         continue;
       }

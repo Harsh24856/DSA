@@ -25,21 +25,25 @@ import { SolveButton } from "./SolvePanel";
 import { TickBurst } from "./TickBurst";
 
 const ease = [0.22, 1, 0.36, 1] as const;
+const EXTRA = -1; // the must-do questions no pattern lists, after the last pattern
 
 export function TopicView({ id }: { id: string }) {
   const t = topicById(id)!;
   const { done } = usePatterns();
-  const [sel, setSel] = useState(0); // 0 = overview, otherwise pattern number
+  const [sel, setSel] = useState(0); // 0 = overview, EXTRA = extra questions, otherwise pattern number
   const top = useRef<HTMLDivElement>(null);
   const reduce = useReducedMotion();
 
   // the hash (#p-3) is the shareable, back-button friendly selection
   useEffect(() => {
-    const read = () => { const m = location.hash.match(/^#p-(\d+)$/); const n = m ? +m[1] : 0; setSel(t.patterns.some((p) => p.n === n) ? n : 0); };
+    const read = () => {
+      if (location.hash === "#extra" && problemsOf(t.id, 0).length) return setSel(EXTRA);
+      const m = location.hash.match(/^#p-(\d+)$/); const n = m ? +m[1] : 0; setSel(t.patterns.some((p) => p.n === n) ? n : 0);
+    };
     read(); window.addEventListener("hashchange", read); return () => window.removeEventListener("hashchange", read);
   }, [t]);
   const pick = (n: number) => {
-    history.pushState(null, "", n ? `#p-${n}` : location.pathname); setSel(n);
+    history.pushState(null, "", n === EXTRA ? "#extra" : n ? `#p-${n}` : location.pathname); setSel(n);
     top.current?.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   };
 
@@ -54,6 +58,7 @@ export function TopicView({ id }: { id: string }) {
 
   const probs = topicProblems(t), dn = probs.filter((p) => done[p[0]]).length;
   const idx = t.patterns.findIndex((p) => p.n === sel), p = t.patterns[idx];
+  const extra = problemsOf(t.id, 0), extraDone = extra.filter((x) => done[x[0]]).length;
 
   return (
     <div ref={top} className="study scroll-mt-4">
@@ -75,12 +80,14 @@ export function TopicView({ id }: { id: string }) {
               const pp = problemsOf(t.id, q.n), d = pp.filter((x) => done[x[0]]).length;
               return <li key={q.n}><RailItem on={sel === q.n} onClick={() => pick(q.n)} n={k + 1} label={q.name} done={pp.length > 0 && d === pp.length} meta={pp.length ? `${d}/${pp.length}` : undefined} /></li>;
             })}
+            {extra.length > 0 && <li><RailItem on={sel === EXTRA} onClick={() => pick(EXTRA)} n={t.patterns.length + 1} label="Extra questions" done={extraDone === extra.length} meta={`${extraDone}/${extra.length}`} /></li>}
           </ol>
         </nav>
 
         <AnimatePresence mode="wait">
           <motion.div key={sel} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease }} className="study-sheet min-w-0">
-            {p ? <PatternView t={t} p={p} step={idx + 1} prev={t.patterns[idx - 1]} next={t.patterns[idx + 1]} pick={pick} /> : <Overview t={t} pick={pick} />}
+            {p ? <PatternView t={t} p={p} step={idx + 1} prev={t.patterns[idx - 1]} next={t.patterns[idx + 1]} pick={pick} />
+              : sel === EXTRA ? <ExtraView t={t} pick={pick} /> : <Overview t={t} pick={pick} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -130,6 +137,24 @@ function StudyStep({ t }: { t: Topic }) {
       Step {k + 1} of {TOPICS.length}{st && <>, {st.title}</>}
       {prev && <> · after <Link href={`/patterns/${prev.id}`} className="underline underline-offset-2 hover:text-accent">{prev.name}</Link></>}
     </p>
+  );
+}
+/** After the last pattern: must-do questions of the topic that no pattern lists. */
+function ExtraView({ t, pick }: { t: Topic; pick(n: number): void }) {
+  const last = t.patterns[t.patterns.length - 1];
+  return (
+    <article className="flex flex-col gap-8">
+      <header>
+        <p className="t-eyebrow">{t.name}</p>
+        <h1 className="t-title mt-1">Extra questions</h1>
+        <p className="mt-2 text-base text-muted">Must-do questions on this topic that no pattern above lists. Solve them once you have worked through the patterns.</p>
+      </header>
+      <PracticeList id="must" title="Must-do questions outside the patterns" probs={problemsOf(t.id, 0)} />
+      <nav aria-label="Previous pattern and next topic" className="grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
+        {last && <button type="button" onClick={() => pick(last.n)} className="btn btn-nav justify-start"><ArrowLeft size={16} aria-hidden /><span><span className="block text-sm font-normal text-muted">Previous</span>{last.name}</span></button>}
+        <NextTopic t={t} />
+      </nav>
+    </article>
   );
 }
 /** After a topic's last pattern: the next topic in the study order. */
@@ -284,7 +309,6 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
         </ol>
       </section>
 
-      <PracticeList id="must" title="Must-do questions outside the patterns" probs={problemsOf(t.id, 0)} />
     </div>
   );
 }
@@ -454,6 +478,7 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
       <nav aria-label="Next and previous pattern" className="grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
         {prev ? <button type="button" onClick={() => pick(prev.n)} className="btn btn-nav justify-start"><ArrowLeft size={16} aria-hidden /><span><span className="block text-sm font-normal text-muted">Previous</span>{prev.name}</span></button> : <button type="button" onClick={() => pick(0)} className="btn btn-nav justify-start"><ArrowLeft size={16} aria-hidden /><span><span className="block text-sm font-normal text-muted">Back to</span>Overview</span></button>}
         {next ? <button type="button" onClick={() => pick(next.n)} className="btn btn-nav justify-end text-right sm:col-start-2"><span><span className="block text-sm font-normal text-muted">Next</span>{next.name}</span><ArrowRight size={16} aria-hidden /></button>
+          : problemsOf(t.id, 0).length ? <button type="button" onClick={() => pick(EXTRA)} className="btn btn-nav justify-end text-right sm:col-start-2"><span><span className="block text-sm font-normal text-muted">Next</span>Extra questions</span><ArrowRight size={16} aria-hidden /></button>
           : <NextTopic t={t} />}
       </nav>
     </article>
