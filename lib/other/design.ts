@@ -974,7 +974,7 @@ print(b)`,
         ["Unique IDs", "one auto-increment database is a bottleneck", "Snowflake IDs: time + machine + sequence, or UUIDv7"],
         ["Top K trending", "exact counts for every item do not fit in memory", "Count-Min Sketch + a heap, per time window"],
         ["Distinct users", "storing every user id per day", "HyperLogLog: about 12 KB for billions, about 1% error"],
-        ["Nearby search", "scanning every point", "geohash, quadtree or H3 cells"],
+        ["Nearby search", "scanning every point", "geohash, quadtree or H3 cells (proximity search is taught later in Proximity service)"],
         ["Exactly-once effects", "retries and redeliveries", "idempotency keys and dedupe tables"],
       ] },
       diagram: `flowchart TB
@@ -1298,10 +1298,10 @@ print("all rules ok")`,
 // in teaching order. Every chapter id must appear in ORDER exactly once.
 const ORDER = [
   "approach", "estimation", "growth",
-  "scaling", "caching", "data", "consistency", "kvstore", "ids", "queues", "mq", "ratelimit", "reliability",
-  "url", "crawler", "notifications", "feed", "messaging", "typeahead", "video", "storage",
-  "proximity", "nearby", "maps", "metrics", "adclick", "hotel", "email", "objectstore", "leaderboard", "payments", "wallet", "exchange",
-  "ride", "tickets", "docs", "live", "delivery", "tricky", "production",
+  "scaling", "caching", "data", "consistency", "ids", "queues", "ratelimit", "reliability",
+  "url", "crawler", "notifications", "feed", "messaging", "typeahead", "video", "storage", "tricky",
+  "proximity", "nearby", "maps", "kvstore", "mq", "metrics", "adclick", "hotel", "email", "objectstore", "leaderboard", "payments", "wallet", "exchange",
+  "ride", "tickets", "docs", "live", "delivery", "production",
   "mlframe", "mlrecs", "mlsearch", "mlads", "mlplatform", "mlllm",
 ];
 const ALL = new Map([...BASE.chapters, ...MORE_A, ...MORE_B, ...MORE_ML].map((c) => [c.id, c]));

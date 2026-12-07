@@ -39,7 +39,7 @@ export const NEEDS: Record<string, string[]> = {
   docs: ["messaging", "consistency"],
   live: ["video", "reliability"],
   delivery: ["ride", "queues"],
-  tricky: ["ids", "caching", "proximity"],
+  tricky: ["ids", "caching"],
   production: ["reliability"],
   mlframe: ["approach", "estimation"],
   mlrecs: ["mlframe", "caching"],
