@@ -142,6 +142,7 @@ import { EXTRAS } from "../genai2/extras/index.ts";
   assert.equal(btreeDepth(1, 500), 0);   // one row: nothing to descend
   assert.equal(offsetScan(1000, 20), 20020);
   assert.ok(DESIGN.chapters.find((c) => c.id === "dbpick")?.core, "design/dbpick must be a core chapter");
+  assert.ok(DESIGN.chapters.find((c) => c.id === "apibasics")?.core, "design/apibasics must be a core chapter");
 }
 const SUBJECTS: Subject[] = [OS, DBMS, CN, SQL, OOPS, APTITUDE, SYNTAX, REACT, NODE, DESIGN];
 // further reading: https only, no repeats, and only on chapters that exist

@@ -1,11 +1,12 @@
 // System Design chapters, part 2: the building blocks and classic designs missing from design.ts.
 // Every estimate is computed here from the stated assumptions, never typed by hand.
 import type { Chapter } from "./types.ts";
-import { btreeDepth, DBPICK as DB, offsetScan } from "./design-calc.ts";
+import { APIB, btreeDepth, DBPICK as DB, jwtSize, offsetScan, sessionIdSize, tokenRatio } from "./design-calc.ts";
 
 const DAY = 86_400;
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
 const dbDepth = btreeDepth(DB.rows, DB.fanout), dbOffset = offsetScan(DB.page, DB.size);
+const apJwt = jwtSize(), apSess = sessionIdSize(), apRatio = tokenRatio(APIB.accessMin, APIB.refreshDays);
 const n1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString("en-US");
 
 /* ---------- unique IDs: Snowflake layout ---------- */
@@ -126,6 +127,56 @@ export const MORE_A: Chapter[] = [
       { id: "denormalize", q: "When do you denormalize?", a: "Normalize by default, so each fact lives in one place and updates cannot disagree. Denormalize when you measured one read as hot and slow, for example showing a post with its author name and like count without a join. Copy the value, and decide how it stays right: update both in one transaction, or refresh it from a background job.\n\nYou trade extra writes and a chance of stale copies for a faster read.", trap: "Denormalizing before measuring, or copying data with no plan to update it, so the two copies drift apart." },
       { id: "cursor-page", q: "How do you paginate a long list?", a: `With offset, page ${n0(DB.page)} at ${DB.size} rows per page makes the database read ${n0(dbOffset)} rows and throw most away, and it gets slower with every page. With a cursor you send back the last id seen and ask for the next ${DB.size} after it, which the index answers in ${DB.size} rows at any depth. Rows added while the user scrolls also do not shift the pages.\n\nOffset is fine for small lists and when users need to jump to page N.`, trap: "Using a cursor on a column that is not unique or not sorted, so rows are skipped or repeated. Sort by a unique key, or by (time, id)." },
       { id: "schema-sample", q: "Sketch the schema for a college events app.", a: "Three tables in a relational database:\n\n- `students(id, name, email unique)`\n- `events(id, title, starts_at, capacity)`\n- `registrations(student_id, event_id, created_at)` with the primary key `(student_id, event_id)`\n\nThe composite key stops double sign-ups. Index `registrations(event_id)` to list an event's attendees, and `events(starts_at)` for the upcoming list. Add a `seats_left` column to `events`. In one transaction run `UPDATE events SET seats_left = seats_left - 1 WHERE id = ? AND seats_left > 0` and insert the registration only if one row changed (or lock the event row with `SELECT ... FOR UPDATE` first). A plain count-then-insert is not enough: under read committed two students can both see one free seat.", trap: "Storing registered students as a list inside the event row. It breaks the \"one student, one seat\" rule and makes \"my events\" a scan of every event." },
+    ],
+  },
+  {
+    id: "apibasics",
+    title: "APIs and auth: REST, gRPC, sessions, JWT, OAuth",
+    summary: "An API is the contract between a client and your servers, and **auth** says who is calling and what they may do. For a campus design round, know REST well, when gRPC or GraphQL fits instead, how sessions and JWTs differ, how OAuth lets a user sign in without sharing a password, and which status code to return.",
+    points: [
+      "**REST:** resources are nouns in the URL (`/events/42/registrations`), the method is the verb (GET reads, POST creates, PUT replaces, PATCH edits, DELETE removes). GET, PUT and DELETE are idempotent: doing them twice leaves the same state. POST is not, unless you add an idempotency key.",
+      "**gRPC and GraphQL:** gRPC sends compact binary messages over HTTP/2 from a typed contract, a good fit between your own services. GraphQL lets the client ask for exactly the fields it wants from one endpoint, good when many screens need different shapes. Public and simple APIs stay REST.",
+      `**Session or JWT:** a session keeps the state on the server and gives the browser a random id (${apSess} bytes in the cookie). A JWT carries the claims inside, signed, so any server can check it without a lookup, but it is bigger (${apJwt} bytes for this small sample) and hard to revoke before it expires. A JWT is signed, not encrypted: anyone can read the payload, so put no secrets in it.`,
+      `**Short access token, long refresh token:** an access token lasts ${APIB.accessMin} minutes and a refresh token ${APIB.refreshDays} days, so one refresh token covers ${n0(apRatio)} access tokens. A stolen access token dies fast, and the refresh token can be revoked on the server.`,
+      "**OAuth 2.0 authorization code flow:** the app sends the user to the auth server, the user logs in and agrees there, the app gets a one-time code back, and swaps it for tokens on its own server. The app never sees the password. Phones and single-page apps add PKCE, because they cannot keep a client secret.",
+      "**Monolith first:** start with one deployable app. Split into services when teams block each other or one part must scale alone, not before. Every split adds network calls, partial failures and harder debugging.",
+      "**Versioning and retries:** put the version in the path (`/v1/events`) so old clients keep working, and make a retried POST safe with an `Idempotency-Key` header: the server stores the first result under the key and returns it again.",
+    ],
+    diagram: `flowchart TB
+  U["User opens the app"] --> C["Client app"]
+  C -->|1 redirect with PKCE challenge| A["Auth server"]
+  A -->|2 user logs in, agrees| U2["Redirect with one-time code"]
+  U2 --> C2["Client sends code + verifier"]
+  C2 -->|3 swap for tokens| A2["Auth server"]
+  A2 -->|4 access + refresh token| C3["Client holds tokens"]
+  C3 -->|5 Bearer access token| P["API checks token, returns data"]:::ok`,
+    caption: "Authorization code flow with PKCE. The password only ever goes to the auth server.",
+    table: { head: ["", "REST", "gRPC", "GraphQL"], rows: [
+      ["Transport", "HTTP/1.1 or 2, one URL per resource", "HTTP/2, one method per call", "HTTP, usually one POST endpoint"],
+      ["Payload", "JSON, readable", "Protocol Buffers, binary and small", "JSON, shaped by the query"],
+      ["Strengths", "simple, cacheable, works everywhere", "fast, typed, streaming, code generated", "client picks fields, one round trip"],
+      ["Weak at", "over- and under-fetching", "browsers need a proxy, hard to read by eye", "caching, and costly queries need limits"],
+      ["Pick it for", "public APIs and most apps", "service to service calls", "many clients with different data needs"],
+    ] },
+    cards: [
+      { id: "rest-grpc", q: "REST, gRPC or GraphQL: which would you choose?", a: "Default to REST with JSON: every client and tool speaks it, and GET responses can be cached. Choose gRPC for calls between your own backend services, where small binary messages, a typed contract and streaming matter more than being readable in a browser. Choose GraphQL when a web app and a phone app need different slices of the same data and you want one round trip.\n\nThe comparison is in the table above. A real system often mixes them: REST at the edge, gRPC inside.", trap: "Saying GraphQL is faster. It saves round trips for the client, but one query can fan out into many database calls, so you must limit depth and cost. Also, gRPC is not for browsers directly." },
+      { id: "jwt-session", q: "Sessions or JWT for login?", a: `A session stores the user on the server (often in Redis) and the browser holds only a random id, about ${apSess} bytes. You can end a session instantly. A JWT holds the user's claims, signed by the server, so any service can check it with no lookup, which suits many servers and microservices. The price is size (about ${apJwt} bytes even for this tiny payload) and that you cannot recall one early.\n\nFor a normal website with one backend, sessions are simpler and safer. For APIs shared by many services, short-lived JWTs fit.`, trap: "Believing a JWT is encrypted. It is only signed: the payload is base64url text anyone can decode. Never put a password or private data inside it. Also never accept alg none, and always verify the signature and the exp claim." },
+      { id: "jwt-revoke", q: "How do you log a user out or revoke a JWT?", a: `You cannot delete a JWT that lives on the client, so you shorten its life and keep control on the server. Give the access token ${APIB.accessMin} minutes and keep a refresh token (${APIB.refreshDays} days) in the database: logging out or banning deletes the refresh token, and the access token dies on its own within ${APIB.accessMin} minutes. For instant revoke, keep a small denylist of token ids in Redis until they expire.\n\nWhere you store it matters: localStorage can be read by any injected script (XSS). An httpOnly, Secure, SameSite cookie cannot be read by scripts, but then you must also guard against CSRF.`, trap: "Putting a 30-day JWT in localStorage and calling logout a client-side delete. The token still works for anyone who copied it." },
+      { id: "oauth-flow", q: "Walk through the OAuth authorization code flow.", a: "The client redirects the user to the auth server with its client id, the scopes it wants and a PKCE challenge. The user logs in there and approves. The auth server redirects back with a short-lived code. The client sends the code plus the PKCE verifier to the auth server and receives an access token (and a refresh token). It then calls the API with the header `Authorization: Bearer <token>`.\n\nThe diagram above shows the steps. The password never reaches the app, and the code is useless without the verifier.", trap: "Mixing up the two: OAuth is about **authorization** (what an app may do for you). \"Sign in with Google\" adds OpenID Connect on top, which returns an ID token that says who the user is. Also, skipping the state parameter opens a CSRF hole on the redirect." },
+      { id: "monolith-first", q: "Monolith or microservices for a new product?", a: "Start with a monolith: one codebase and one deploy, so changes are easy, a function call is cheap, and a database transaction just works. Split out a service when a real pain shows up: teams block each other on releases, or one part (video encoding, search) needs very different scaling. Cut along business boundaries and give each service its own data.\n\nMicroservices turn function calls into network calls that can fail or be slow, so you now need timeouts, retries, tracing and a way to keep data consistent across services.", trap: "Splitting into ten services for a team of four, then sharing one database between them. That keeps the coupling and adds the network." },
+      { id: "status-codes", q: "Which HTTP status code would you return?", a: "Use the code that tells the client what to do next. 2xx means it worked, 4xx means the client must change something, 5xx means the server failed and a retry may help.\n\nTwo that are mixed up: 401 means \"I do not know who you are\" (log in), and 403 means \"I know you, but you may not do this\". For 429 send a `Retry-After` header so clients know when to come back.", table: { head: ["Code", "Name", "Use it when"], rows: [
+        ["200", "OK", "a read or update worked and you return a body"],
+        ["201", "Created", "a POST made a new resource, with its URL in `Location`"],
+        ["204", "No Content", "it worked and there is nothing to send back (a DELETE)"],
+        ["400", "Bad Request", "the body or parameters are malformed or invalid"],
+        ["401", "Unauthorized", "no valid login or token: authenticate first"],
+        ["403", "Forbidden", "logged in, but not allowed to do this"],
+        ["404", "Not Found", "no such resource (or you hide that it exists)"],
+        ["409", "Conflict", "it clashes with current state: duplicate, or an edit on stale data"],
+        ["429", "Too Many Requests", "rate limit hit; add `Retry-After`"],
+        ["500", "Internal Server Error", "a bug or unexpected failure on the server"],
+        ["503", "Service Unavailable", "overloaded or down for now; the client may retry later"],
+      ] }, trap: "Returning 200 with an error message in the body, so monitoring and retries cannot tell success from failure. Or returning 500 for a bad input the client caused." },
     ],
   },
   {

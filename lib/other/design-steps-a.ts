@@ -1,6 +1,6 @@
 // Step-by-step versions of the System Design basics, building blocks, tricky cases, production and ML framing chapters.
 // Every number is computed here from the stated inputs. Merged into the chapters by design.ts.
-import { BLOCK_FRAME, btreeDepth, DBPICK as DB, fmt, framed, offsetScan, perSec } from "./design-calc.ts";
+import { APIB, BLOCK_FRAME, btreeDepth, DBPICK as DB, fmt, framed, jwtSize, offsetScan, perSec, sessionIdSize, tokenRatio } from "./design-calc.ts";
 import type { Step } from "./types.ts";
 
 /* ---------- worked numbers ---------- */
@@ -26,6 +26,8 @@ const rlCap = 10, rlRefill = 2, rlMinute = rlCap + rlRefill * 60;
 const reSerial = 0.999 ** 3, reParallel = 1 - 0.01 ** 2, reStorm = 3 ** 3;
 // dbpick: index depth and pagination
 const dbDepth = btreeDepth(DB.rows, DB.fanout), dbOffset = offsetScan(DB.page, DB.size);
+// apibasics: token sizes and lifetimes
+const apJwt = jwtSize(), apSess = sessionIdSize(), apRatio = tokenRatio(APIB.accessMin, APIB.refreshDays);
 const pct = (x: number, d = 2) => `${+(x * 100).toFixed(d)}%`;
 
 export const STEPS_A: Record<string, Step[]> = {
@@ -91,6 +93,15 @@ export const STEPS_A: Record<string, Step[]> = {
     `A B+ tree with ${DB.fanout} keys per node reaches one of ${fmt(DB.rows)} rows in **${dbDepth} hops**. With ${DB.indexes} indexes, each insert is ${DB.indexes + 1} writes. Page ${fmt(DB.page)} with offset reads **${fmt(dbOffset)} rows** to show ${DB.size}; a cursor reads ${DB.size}.`,
     "Too many indexes slow every write. A denormalized copy drifts from the original. Offset pages get slower the deeper you go. Serializable everywhere costs throughput, and read committed on a check-then-write lets two users take the last seat.",
     "\"I would start with a relational database, since this needs transactions and joins. I index only what the queries filter on, paginate with a cursor, and add a cache or a key-value store later for the one read that is too hot.\"",
+  ]),
+  apibasics: framed(BLOCK_FRAME, [
+    "Your app needs two things from every request: a clear contract so clients know what to send, and a way to know who is calling and what they may do. Without them, each team invents its own, and one leaked login lasts forever.",
+    "An API is a set of named operations over HTTP. **Auth** has two parts: authentication (who are you) and authorization (what may you do). Tokens carry the answer so you do not ask for the password on every request.",
+    "REST maps resources to URLs and actions to methods, with status codes for the outcome. After login, the server gives the client a session id or a signed token, and the client sends it on each call. OAuth lets a user approve an app at the auth server, which hands the app a code to swap for tokens.",
+    "Between services use gRPC for small typed binary calls; use GraphQL when clients need different shapes of the same data. Keep state in a session store or sign it into a JWT. Start as a monolith; version in the path (`/v1`); add an `Idempotency-Key` so a retried POST does not charge twice.",
+    `A session id cookie is about **${apSess} bytes**; the signed JWT of a small sample is **${apJwt} bytes** and rides on every request. An access token of ${APIB.accessMin} minutes against a refresh token of ${APIB.refreshDays} days gives a ratio of **${fmt(apRatio)} to 1**: a stolen access token is useful for minutes, not days.`,
+    "A JWT cannot be recalled before it expires. A token in localStorage is readable by any injected script, and a cookie needs CSRF protection. Without PKCE an intercepted code can be used by someone else. Returning 200 for errors hides failures; confusing 401 and 403 sends clients the wrong way.",
+    "\"REST with JSON at the edge, gRPC between services. Login gives a short access token and a refresh token I can revoke. Sign-in with Google is the authorization code flow with PKCE. We start as a monolith and split when a team or a scaling need forces it.\"",
   ]),
   consistency: framed(BLOCK_FRAME, [
     "Replicas talk over a network, and networks split. When they do, a replica that cannot reach the others must decide what to answer.",

@@ -1308,7 +1308,7 @@ print("all rules ok")`,
 // in teaching order. Every chapter id must appear in ORDER exactly once.
 const ORDER = [
   "approach", "estimation", "growth",
-  "scaling", "caching", "data", "dbpick", "consistency", "ids", "queues", "ratelimit", "reliability",
+  "scaling", "caching", "data", "dbpick", "consistency", "ids", "queues", "ratelimit", "apibasics", "reliability",
   "url", "crawler", "notifications", "feed", "messaging", "typeahead", "video", "storage", "tricky",
   "proximity", "nearby", "maps", "kvstore", "mq", "metrics", "adclick", "hotel", "email", "objectstore", "leaderboard", "payments", "wallet", "exchange",
   "ride", "tickets", "docs", "live", "delivery", "production",

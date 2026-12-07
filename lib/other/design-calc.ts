@@ -42,3 +42,15 @@ export const btreeDepth = (rows: number, fanout: number) => { let d = 0, reach =
 export const offsetScan = (page: number, size: number) => page * size + size;
 /** Inputs for the "Choosing a database" chapter, shared by its text and steps. */
 export const DBPICK = { rows: 1e9, fanout: 500, indexes: 5, page: 1000, size: 20 };
+
+/** Inputs for the "APIs and auth" chapter: token lifetimes in minutes, and a sample token's claims. */
+export const APIB = { accessMin: 15, refreshDays: 7, sigBytes: 32, sessionBytes: 32, claims: { sub: "u_1234", role: "student", iat: 1_767_225_600, exp: 1_767_226_500 } };
+/** How many access tokens fit in one refresh token's life. */
+export const tokenRatio = (accessMin: number, refreshDays: number) => (refreshDays * 24 * 60) / accessMin;
+/** Bytes of a signed JWT (HS256): base64url header, payload and signature joined by two dots. Uses Buffer, so call it on the server only. */
+export const jwtSize = () => {
+  const b64 = (x: object) => Buffer.from(JSON.stringify(x)).toString("base64url");
+  return Buffer.byteLength(b64({ alg: "HS256", typ: "JWT" })) + Buffer.byteLength(b64(APIB.claims)) + 2 + Buffer.byteLength(Buffer.alloc(APIB.sigBytes).toString("base64url"));
+};
+/** Bytes of an opaque session id cookie value of `sessionBytes` random bytes, base64url. */
+export const sessionIdSize = () => Buffer.byteLength(Buffer.alloc(APIB.sessionBytes).toString("base64url"));

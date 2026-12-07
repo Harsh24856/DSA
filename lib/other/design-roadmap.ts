@@ -14,6 +14,7 @@ export const NEEDS: Record<string, string[]> = {
   queues: ["scaling"],
   mq: ["queues", "data"],
   ratelimit: ["caching"],
+  apibasics: ["ratelimit"],
   reliability: ["scaling", "queues"],
   url: ["estimation", "ids", "caching"],
   crawler: ["estimation", "queues"],
@@ -51,4 +52,4 @@ export const NEEDS: Record<string, string[]> = {
 };
 
 /** The campus core path: what new-grad rounds ask. Every other chapter is Stretch (SDE-2 depth). A core chapter may only need core chapters. */
-export const CORE: ReadonlySet<string> = new Set(["approach", "estimation", "growth", "scaling", "caching", "data", "dbpick", "consistency", "ids", "queues", "ratelimit", "reliability", "url", "notifications", "feed", "messaging", "typeahead", "tricky", "hotel", "tickets"]);
+export const CORE: ReadonlySet<string> = new Set(["approach", "estimation", "growth", "scaling", "caching", "data", "dbpick", "consistency", "ids", "queues", "ratelimit", "apibasics", "reliability", "url", "notifications", "feed", "messaging", "typeahead", "tricky", "hotel", "tickets"]);
