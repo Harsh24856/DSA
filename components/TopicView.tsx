@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Copy, Lightbulb, Lightning, PlayCircle, Warning } from "@phosphor-icons/react";
 import { usePatterns } from "@/lib/patternStore";
-import { lcUrl, NEEDS, patternByKey, problemsOf, STUDY_PATH, topicById, topicProblems, TOPICS, type Pattern, type PProblem, type Topic } from "@/lib/patterns";
+import { lcUrl, NEEDS, patternByKey, patternKey, problemsOf, STUDY_PATH, topicById, topicProblems, TOPICS, type Pattern, type PProblem, type Topic } from "@/lib/patterns";
 import { stageOf, WHY } from "@/lib/patterns/order";
 import { firstSentence, keyPoint } from "@/lib/keypoints";
 import { TOPIC_FLOWS } from "@/lib/other/flows-dsa";
@@ -57,6 +57,7 @@ export function TopicView({ id }: { id: string }) {
   }, [sel, reduce]);
 
   const probs = topicProblems(t), dn = probs.filter((p) => done[p[0]]).length;
+  const learned = t.patterns.filter((q) => done[patternKey(t.id, q.n)]).length;
   const idx = t.patterns.findIndex((p) => p.n === sel), p = t.patterns[idx];
   const extra = problemsOf(t.id, 0), extraDone = extra.filter((x) => done[x[0]]).length;
 
@@ -64,9 +65,15 @@ export function TopicView({ id }: { id: string }) {
     <div ref={top} className="study scroll-mt-4">
       <div className="photo-legible mb-4 flex flex-wrap items-center justify-between gap-3">
         <Link href="/patterns" className="btn btn-ghost btn-sm -ml-3"><ArrowLeft size={14} aria-hidden />All topics</Link>
-        <div className="flex w-full max-w-60 items-center gap-3">
-          <Bar value={dn} max={probs.length} className="flex-1" />
-          <span className="num shrink-0 text-sm text-muted">{dn}/{probs.length} solved</span>
+        <div className="flex w-full max-w-60 flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <Bar value={learned} max={t.patterns.length} className="flex-1" />
+            <span className="num shrink-0 text-sm text-muted">{learned}/{t.patterns.length} patterns</span>
+          </div>
+          <div className="flex items-center gap-3">
+            <Bar value={dn} max={probs.length} className="flex-1" />
+            <span className="num shrink-0 text-sm text-muted">{dn}/{probs.length} solved</span>
+          </div>
         </div>
       </div>
 
@@ -78,7 +85,7 @@ export function TopicView({ id }: { id: string }) {
             <li><RailItem on={sel === 0} onClick={() => pick(0)} label="Overview" /></li>
             {t.patterns.map((q, k) => {
               const pp = problemsOf(t.id, q.n), d = pp.filter((x) => done[x[0]]).length;
-              return <li key={q.n}><RailItem on={sel === q.n} onClick={() => pick(q.n)} n={k + 1} label={q.name} done={pp.length > 0 && d === pp.length} meta={pp.length ? `${d}/${pp.length}` : undefined} /></li>;
+              return <li key={q.n}><RailItem on={sel === q.n} onClick={() => pick(q.n)} n={k + 1} label={q.name} done={!!done[patternKey(t.id, q.n)]} meta={pp.length ? `${d}/${pp.length}` : undefined} /></li>;
             })}
             {extra.length > 0 && <li><RailItem on={sel === EXTRA} onClick={() => pick(EXTRA)} n={t.patterns.length + 1} label="Extra questions" done={extraDone === extra.length} meta={`${extraDone}/${extra.length}`} /></li>}
           </ol>
@@ -137,6 +144,15 @@ function StudyStep({ t }: { t: Topic }) {
       Step {k + 1} of {TOPICS.length}{st && <>, {st.title}</>}
       {prev && <> · after <Link href={`/patterns/${prev.id}`} className="underline underline-offset-2 hover:text-accent">{prev.name}</Link></>}
     </p>
+  );
+}
+/** Tick a pattern as learned (stored as pattern:<topic>:<n> in the patterns store). */
+function PatternDone({ k }: { k: string }) {
+  const { done, toggle } = usePatterns(), on = !!done[k];
+  return (
+    <button type="button" onClick={() => toggle(k, !on)} aria-pressed={on} className="btn btn-sm shrink-0">
+      <span className="tick pointer-events-none size-5" data-on={on || undefined} aria-hidden>{on && <Check size={12} weight="bold" />}</span>{on ? "Done" : "Mark done"}
+    </button>
   );
 }
 /** After the last pattern: must-do questions of the topic that no pattern lists. */
@@ -396,7 +412,10 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
   return (
     <article aria-labelledby="pat" className="flex flex-col gap-6">
       <header>
-        <p className="t-eyebrow">{t.name}: pattern {step} of {t.patterns.length} · step {STUDY_PATH.indexOf(`${t.id}:${p.n}`) + 1} of {STUDY_PATH.length} in the study path</p>
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <p className="t-eyebrow">{t.name}: pattern {step} of {t.patterns.length} · step {STUDY_PATH.indexOf(`${t.id}:${p.n}`) + 1} of {STUDY_PATH.length} in the study path</p>
+          <PatternDone k={patternKey(t.id, p.n)} />
+        </div>
         <h2 id="pat" className="t-title">{p.name}</h2>
         <p className="mt-2 max-w-[68ch] text-base leading-relaxed text-muted">{p.summary}</p>
       </header>
@@ -474,6 +493,11 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
       </div>
 
       <PracticeList id="practice" title="Practice" probs={probs} />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-tile bg-surface-2 p-4">
+        <p className="text-base">Understood this pattern? Tick it to track it with the rest of the topic.</p>
+        <PatternDone k={patternKey(t.id, p.n)} />
+      </div>
 
       <nav aria-label="Next and previous pattern" className="grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
         {prev ? <button type="button" onClick={() => pick(prev.n)} className="btn btn-nav justify-start"><ArrowLeft size={16} aria-hidden /><span><span className="block text-sm font-normal text-muted">Previous</span>{prev.name}</span></button> : <button type="button" onClick={() => pick(0)} className="btn btn-nav justify-start"><ArrowLeft size={16} aria-hidden /><span><span className="block text-sm font-normal text-muted">Back to</span>Overview</span></button>}
