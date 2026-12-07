@@ -1,6 +1,6 @@
 // Step-by-step versions of the System Design basics, building blocks, tricky cases, production and ML framing chapters.
 // Every number is computed here from the stated inputs. Merged into the chapters by design.ts.
-import { BLOCK_FRAME, fmt, framed, perSec } from "./design-calc.ts";
+import { BLOCK_FRAME, btreeDepth, DBPICK as DB, fmt, framed, offsetScan, perSec } from "./design-calc.ts";
 import type { Step } from "./types.ts";
 
 /* ---------- worked numbers ---------- */
@@ -24,6 +24,8 @@ const quRate = 500, quSecs = 0.2, quWorkers = quRate * quSecs, quIn = 600, quBac
 const rlCap = 10, rlRefill = 2, rlMinute = rlCap + rlRefill * 60;
 // reliability
 const reSerial = 0.999 ** 3, reParallel = 1 - 0.01 ** 2, reStorm = 3 ** 3;
+// dbpick: index depth and pagination
+const dbDepth = btreeDepth(DB.rows, DB.fanout), dbOffset = offsetScan(DB.page, DB.size);
 const pct = (x: number, d = 2) => `${+(x * 100).toFixed(d)}%`;
 
 export const STEPS_A: Record<string, Step[]> = {
@@ -80,6 +82,15 @@ export const STEPS_A: Record<string, Step[]> = {
     `With hash mod N, going from 4 to 5 servers moves about **${pct(daModMoved, 0)}** of all keys. On a consistent hashing ring the new server takes only about **${pct(daRingMoved, 0)}**, its own share.`,
     "Replication lag gives stale reads; a failover can end with two leaders (split brain) unless fenced; one celebrity key overloads its shard; joins and transactions across shards get hard; resharding a live system is slow and risky.",
     "\"I shard by user ID with consistent hashing so growth moves few keys, and each shard has a leader and two followers. Reads that must see the user's own writes go to the leader.\"",
+  ]),
+  dbpick: framed(BLOCK_FRAME, [
+    "Every app needs a place to keep data, and the wrong choice shows up late: a double-booked seat, a page that gets slower every week, or a rewrite because the data never fitted the store.",
+    "Choose from the **queries you must serve** and the **guarantees you cannot lose**. Money, marks and seats need ACID transactions. Counters and feeds can be eventually consistent. Start relational unless one specific need says otherwise.",
+    "The store types differ in data shape: tables (relational), nested objects (document), sparse rows by key (wide-column), a value behind a key (key-value), and nodes with edges (graph). An index is a sorted tree on a column, so a lookup walks a few levels instead of the whole table.",
+    "Relational gives joins, constraints and transactions. Document and wide-column spread writes across machines more easily. Key-value is the simplest and fastest by key. Normalize to keep one copy of each fact, and denormalize one hot read when a join is too slow. Page lists by offset when small, by cursor when long.",
+    `A B+ tree with ${DB.fanout} keys per node reaches one of ${fmt(DB.rows)} rows in **${dbDepth} hops**. With ${DB.indexes} indexes, each insert is ${DB.indexes + 1} writes. Page ${fmt(DB.page)} with offset reads **${fmt(dbOffset)} rows** to show ${DB.size}; a cursor reads ${DB.size}.`,
+    "Too many indexes slow every write. A denormalized copy drifts from the original. Offset pages get slower the deeper you go. Serializable everywhere costs throughput, and read committed on a check-then-write lets two users take the last seat.",
+    "\"I would start with a relational database, since this needs transactions and joins. I index only what the queries filter on, paginate with a cursor, and add a cache or a key-value store later for the one read that is too hot.\"",
   ]),
   consistency: framed(BLOCK_FRAME, [
     "Replicas talk over a network, and networks split. When they do, a replica that cannot reach the others must decide what to answer.",

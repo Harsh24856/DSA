@@ -116,7 +116,7 @@ import { compile, joinFiles, type PlayMode } from "./playground/compile.ts";
 import { STARTERS } from "./playground/starters.ts";
 import { OA } from "./oa/index.ts";
 import { COVERAGE } from "./design-coverage.ts";
-import { DESIGN_FRAME } from "./design-calc.ts";
+import { DESIGN_FRAME, btreeDepth, offsetScan } from "./design-calc.ts";
 import { SUBJECTS_ROAD, withNeeds } from "./roadmap.ts";
 import type { SynLang } from "../syntax/topics.ts";
 import { CODE as SYN_CODE, OUT as SYN_OUT, OUT_BY_LANG as SYN_OUT_BY } from "../syntax/code.ts";
@@ -137,6 +137,11 @@ import { EXTRAS } from "../genai2/extras/index.ts";
   assert.equal(pickNext(chs, done(["a", "b", "s"])), undefined);
   assert.equal(pickNext([mk("x", [], false)], done([]))?.id, "x"); // subjects without core still work
   for (const c of DESIGN.chapters) if (c.core) for (const n of c.needs!) assert.ok(CORE.has(n), `design/${c.id}: core chapter needs stretch ${n}`);
+  for (const id of CORE) assert.ok(DESIGN.chapters.some((c) => c.id === id), `design: core id ${id} is not in ORDER`);
+  assert.equal(btreeDepth(1e9, 500), 4);
+  assert.equal(btreeDepth(1, 500), 0);   // one row: nothing to descend
+  assert.equal(offsetScan(1000, 20), 20020);
+  assert.ok(DESIGN.chapters.find((c) => c.id === "dbpick")?.core, "design/dbpick must be a core chapter");
 }
 const SUBJECTS: Subject[] = [OS, DBMS, CN, SQL, OOPS, APTITUDE, SYNTAX, REACT, NODE, DESIGN];
 // further reading: https only, no repeats, and only on chapters that exist

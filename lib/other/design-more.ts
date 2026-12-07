@@ -1,9 +1,11 @@
 // System Design chapters, part 2: the building blocks and classic designs missing from design.ts.
 // Every estimate is computed here from the stated assumptions, never typed by hand.
 import type { Chapter } from "./types.ts";
+import { btreeDepth, DBPICK as DB, offsetScan } from "./design-calc.ts";
 
 const DAY = 86_400;
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
+const dbDepth = btreeDepth(DB.rows, DB.fanout), dbOffset = offsetScan(DB.page, DB.size);
 const n1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString("en-US");
 
 /* ---------- unique IDs: Snowflake layout ---------- */
@@ -76,6 +78,46 @@ export const MORE_A: Chapter[] = [
       { id: "multi-dc", q: "What is hard about running in two data centres?", a: "- **Routing:** GeoDNS or anycast sends users to the nearest healthy site.\n- **Data:** replication between regions is usually asynchronous, so a failover can lose recent writes, and writes accepted in both regions can conflict.\n- **Operations:** every deploy, migration and alert has to work in each region, and failover must be practised, not assumed." },
       { id: "stateless-why", q: "Why make the web tier stateless?", a: "If a server keeps a user's session in memory, that user must always return to it: the load balancer cannot spread load freely, and a crash logs everyone out. With sessions in a shared store, any server can handle any request, so you can add, remove and replace servers at will." },
       { id: "shard-problems", q: "What new problems does sharding bring?", a: "- **Resharding:** a shard fills up or data is uneven; consistent hashing limits how much moves.\n- **Hot keys:** one celebrity's data overloads one shard; give it its own shard or split the key.\n- **Joins and transactions:** they now cross shards, so denormalize, or do the work in the application.\n- **Unique IDs:** auto-increment no longer works across shards." },
+    ],
+  },
+  {
+    id: "dbpick",
+    title: "Choosing a database: SQL, NoSQL and ACID",
+    summary: "Pick the store from the **access pattern** and the **guarantees** you need, not from fashion. Relational is the safe default; reach for another type when one specific need, such as key lookups at huge volume or a very flexible shape, beats what tables give you.",
+    points: [
+      "**Start from the queries:** list the five most common reads and writes first. The store that serves those cheaply, with the guarantees the money or marks need, is the right one.",
+      "**ACID vs BASE:** ACID (atomic, consistent, isolated, durable) is what a transfer or a seat booking needs. BASE (basically available, soft state, eventually consistent) is what a like counter or a feed can live with. The detail of ACID is in the DBMS chapter \"Transactions and ACID\".",
+      `**An index is a trade:** with ${n0(DB.rows)} rows and ${DB.fanout} keys per node, a B+ tree finds one row in ${dbDepth} hops instead of scanning every row. But each index must be updated on every write, so ${DB.indexes} indexes mean ${DB.indexes + 1} writes per insert. Index what you filter and sort on, nothing more. How the tree works is in the DBMS chapter \"Indexing and B+ trees\".`,
+      "**Normalize first, denormalize for a hot read:** keep one copy of each fact so updates stay correct. When one read is hot and a join makes it slow, store a copy (a count, a name) next to it and update both in the same transaction or by a background job.",
+      `**Pagination:** \`OFFSET\` makes the database walk past every earlier row, so page ${n0(DB.page)} of ${DB.size} reads ${n0(dbOffset)} rows to show ${DB.size}. A cursor (\`WHERE id > last_seen ORDER BY id LIMIT ${DB.size}\`) uses the index and reads ${DB.size} rows at any depth.`,
+      "**SQL or NoSQL in one line:** the short default is in the card \"SQL or NoSQL for a new system?\" of the chapter \"From one server to millions of users\". This chapter gives the store types and the guarantees behind that choice.",
+    ],
+    diagram: `flowchart TB
+  Q["Main queries and guarantees"] --> A{"Money, marks or seats?"}
+  A -->|yes| R["Relational: ACID transactions"]:::ok
+  A -->|no| B{"Mostly lookup by key?"}
+  B -->|yes| K["Key-value or wide-column"]
+  B -->|no| D["Document or graph, by data shape"]`,
+    caption: "A first filter, not a rule. If unsure, start relational and add a second store when a real query needs it.",
+    table: { head: ["Store type", "Data shape", "Strong at", "Weak at", "Example"], rows: [
+      ["Relational", "tables with fixed columns and keys", "joins, constraints, transactions", "very high write volume on one machine", "PostgreSQL, MySQL"],
+      ["Document", "nested JSON, shape varies by record", "reading a whole object in one go", "joins and cross-document transactions", "MongoDB"],
+      ["Wide-column", "rows by key with many sparse columns", "huge write volume, time-ordered data", "ad hoc queries and joins", "Cassandra, HBase"],
+      ["Key-value", "opaque value behind a key", "fastest lookup, simple to scale", "any query that is not by key", "Redis, DynamoDB"],
+      ["Graph", "nodes and edges", "walking connections (friends of friends)", "bulk scans and aggregates", "Neo4j"],
+    ] },
+    cards: [
+      { id: "acid-base", q: "ACID or BASE: how do you choose?", a: "Ask what a wrong answer costs. If a half-done update loses money or double-books a seat, you need ACID: all of a transaction happens or none of it, and committed data survives a crash. If a slightly stale or briefly different value is harmless (a like count, a feed), BASE is enough, and you get easier scaling and availability in return.\n\nMost products use both: ACID for orders and payments, BASE for counters, caches and feeds. The mechanics are in \"Transactions and ACID\" in DBMS.", trap: "Calling NoSQL \"not ACID\" as a rule. Many NoSQL stores offer transactions in limited form, and relational replicas are eventually consistent too. Talk about the guarantee you need, not the label." },
+      { id: "isolation-pick", q: "Which isolation level would you use, and why?", a: "Default to read committed: no dirty reads, and it is cheap. Use repeatable read when one transaction reads the same row twice and must see the same value, and serializable when correctness depends on a whole set of rows, such as \"book a seat only if none is taken\". Higher levels cost more waiting or retries.\n\nThe table shows which anomaly each level stops.", table: { head: ["Isolation level", "Dirty read", "Non-repeatable read", "Phantom row"], rows: [
+        ["Read uncommitted", "possible", "possible", "possible"],
+        ["Read committed", "stopped", "possible", "possible"],
+        ["Repeatable read", "stopped", "stopped", "possible in the standard"],
+        ["Serializable", "stopped", "stopped", "stopped"],
+      ] }, trap: "Choosing serializable everywhere \"to be safe\", then wondering why throughput drops. Or leaving read committed on a check-then-write that needs a lock or a unique constraint." },
+      { id: "index-cost", q: "Why not index every column?", a: `An index makes a read a few hops (${dbDepth} for ${n0(DB.rows)} rows at ${DB.fanout} keys per node) but every insert, update and delete must also change each index. With ${DB.indexes} indexes one insert is ${DB.indexes + 1} writes, and indexes take disk and memory. Index the columns you filter, join and sort on, and drop ones no query uses.\n\nSee \"Indexing and B+ trees\" in DBMS for the structure.`, trap: "Adding an index on a low-cardinality column such as a yes/no flag, or an index the query cannot use because the column is wrapped in a function." },
+      { id: "denormalize", q: "When do you denormalize?", a: "Normalize by default, so each fact lives in one place and updates cannot disagree. Denormalize when you measured one read as hot and slow, for example showing a post with its author name and like count without a join. Copy the value, and decide how it stays right: update both in one transaction, or refresh it from a background job.\n\nYou trade extra writes and a chance of stale copies for a faster read.", trap: "Denormalizing before measuring, or copying data with no plan to update it, so the two copies drift apart." },
+      { id: "cursor-page", q: "How do you paginate a long list?", a: `With offset, page ${n0(DB.page)} of ${DB.size} rows makes the database read ${n0(dbOffset)} rows and throw most away, and it gets slower with every page. With a cursor you send back the last id seen and ask for the next ${DB.size} after it, which the index answers in ${DB.size} rows at any depth. Rows added while the user scrolls also do not shift the pages.\n\nOffset is fine for small lists and when users need to jump to page N.`, trap: "Using a cursor on a column that is not unique or not sorted, so rows are skipped or repeated. Sort by a unique key, or by (time, id)." },
+      { id: "schema-sample", q: "Sketch the schema for a college events app.", a: "Three tables in a relational database:\n\n- `students(id, name, email unique)`\n- `events(id, title, starts_at, capacity)`\n- `registrations(student_id, event_id, created_at)` with the primary key `(student_id, event_id)`\n\nThe composite key stops double sign-ups. Index `registrations(event_id)` to list an event's attendees, and `events(starts_at)` for the upcoming list. Check capacity and insert in one transaction, so two students cannot take the last seat.", trap: "Storing registered students as a list inside the event row. It breaks the \"one student, one seat\" rule and makes \"my events\" a scan of every event." },
     ],
   },
   {

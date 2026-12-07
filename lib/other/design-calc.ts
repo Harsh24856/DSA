@@ -35,3 +35,10 @@ export const framed = (titles: readonly string[], texts: string[]) => {
   if (titles.length !== texts.length) throw new Error(`steps: ${texts.length} texts for ${titles.length} titles`);
   return titles.map((title, i) => ({ title, text: texts[i] }));
 };
+
+/** Smallest depth d with fanout^d >= rows: the hops a B-tree index needs to reach one row (0 when there is one row). */
+export const btreeDepth = (rows: number, fanout: number) => { let d = 0, reach = 1; while (reach < rows) { reach *= fanout; d++; } return d; };
+/** Rows the database reads to serve page number `page` (from 0) with OFFSET: it walks past every earlier row, then reads one page. */
+export const offsetScan = (page: number, size: number) => page * size + size;
+/** Inputs for the "Choosing a database" chapter, shared by its text and steps. */
+export const DBPICK = { rows: 1e9, fanout: 500, indexes: 5, page: 1000, size: 20 };
