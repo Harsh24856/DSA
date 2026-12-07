@@ -6,9 +6,14 @@ import { DESIGN_PLAY } from "./flows-play-design.ts";
 import { EXTRA } from "./design-extra.ts";
 import { READING } from "./design-reading.ts";
 import { CORE, NEEDS } from "./design-roadmap.ts";
+import { fmt, perSec } from "./design-calc.ts";
 import { STEPS_A } from "./design-steps-a.ts";
 import { STEPS_B } from "./design-steps-b.ts";
 import { STEPS_C } from "./design-steps-c.ts";
+
+// A small resume project: 2,000 users a day, 25 requests each. Times 100 for the own-project card.
+const OWN_DAILY = 2_000 * 25;
+const OWN_NOW = perSec(OWN_DAILY), OWN_100X = perSec(OWN_DAILY * 100);
 
 const STEPS = { ...STEPS_A, ...STEPS_B, ...STEPS_C };
 
@@ -31,6 +36,7 @@ const BASE: Subject = {
         "**High-level design (10 min):** client, load balancer, services, storage, cache, queue. One request traced end to end.",
         "**Deep dive (15 min):** the hard part: the hot key, the fan-out, the consistency rule. Offer two options and pick one.",
         "**Wrap up (5 min):** bottlenecks, failure modes, monitoring, what you would build next.",
+        "**Campus round (20 to 30 min):** a working single-server design, the API, the schema with its keys and indexes, one scaling step justified by a number, and one deep dive. Skip consensus and exactly-once delivery unless the interviewer asks.",
       ],
       diagram: `flowchart TB
   R["requirements: features, scale, latency, consistency"]:::hot --> E["estimates: QPS, storage, bandwidth"]
@@ -44,6 +50,9 @@ const BASE: Subject = {
         { id: "clarify", q: "What do you ask before designing anything?", a: "Who uses it and how many (daily active users, peak vs average), what the core actions are and their read to write ratio, how fresh data must be (can a like count be a few seconds stale?), latency targets for the main path, and what must never be lost. Then confirm what is out of scope so you do not design analytics nobody asked for." },
         { id: "functional", q: "Functional vs non-functional requirements?", a: "Functional requirements are features: \"users can post a photo\", \"followers see it in their feed\". Non-functional requirements are qualities: availability (99.9% or 99.99%), latency (p99 under 200 ms), consistency, durability, cost. The non-functional ones drive the architecture; two systems with the same features can look nothing alike." },
         { id: "start-simple", q: "Why start with a single-server design?", a: "It shows you can build something that works, and it gives you a baseline to scale from. Then you add each component (load balancer, cache, replica, queue) only when an estimate or a requirement demands it, and you say which number forced it. Jumping straight to fifty microservices reads as pattern matching.", trap: "Naming technologies (\"use Kafka, Cassandra, Redis\") without saying which requirement each one serves." },
+        { id: "campus-bar", q: "What does a new-grad design round expect from you?", a: "Not a planet-scale architecture. They want to see that you can ask what to build, get a simple design working on one server, and explain it clearly. So: the main API, a schema with primary keys and the indexes your queries need, one scaling step you can justify with a number (a cache, a read replica, a queue), and one deep dive where you compare two options and pick one. Say what you would not build yet. Consensus protocols and exactly-once delivery are rarely expected.", trap: "Drawing twenty boxes and never saying which request goes through which." },
+        { id: "own-project", q: "Scale your own project to 100 times its users: where do you start?", a: `Take the usual resume app: login, a SQL database, a cache, file upload and a deploy. Walk it through the steps.\n- **Requirements:** keep the features, add a target such as p99 under 300 ms and no lost uploads.\n- **Estimates:** say 2,000 users a day at 25 requests each is about ${fmt(OWN_NOW)} requests per second. At 100 times it is about ${fmt(OWN_100X)} per second at the average, and peak is 2 to 10 times that.\n- **API:** same endpoints, but add pagination and rate limits per user.\n- **Data model:** check the indexes on your slowest queries first; most apps break there before anything else.\n- **High-level design:** several stateless app servers behind a load balancer, sessions in a shared store or signed tokens, a cache in front of hot reads, uploads straight to object storage, not through your server.\n- **Deep dive:** pick what the numbers say breaks first, usually the database read path, so add a replica or cache and say what goes stale.\n- **Trade-offs:** one region, simple deploys, and you name monitoring and backups as the next step.`, trap: "Saying microservices or Kubernetes first, instead of finding the part of your own app that breaks first." },
+        { id: "unknown-tech", q: "The interviewer names a tool you have never used. What do you say?", a: "Say so, then reason from its category. For example: \"I have not used Kafka, but a durable log gives us replay and ordered partitions, so I would use it where consumers need to read the same events at their own pace.\" Then state what you would check: ordering scope, retention, and what happens when a consumer is slow. Same for a database you do not know: name whether it behaves like a key-value store, a document store or a relational one, and what that means for your queries. Honesty plus a sound guess about the category scores better than a bluff.", trap: "Bluffing about features of a tool you have not used; one follow-up exposes it." },
       ],
     },
     {
