@@ -159,7 +159,8 @@ export const elevatorPlan = () => {
     return { car: car.name, by, line: `floor ${r.floor} ${r.up ? "up" : "down"} -> car ${car.name} (${by})` };
   });
   const dirName = (d: number) => (d > 0 ? "up" : d < 0 ? "down" : "idle");
-  return { lines, final: cars.map((c) => `car ${c.name}: floor ${c.floor}, ${dirName(c.dir)}, target ${c.target}, queued ${c.queued}`) };
+  const state = (name: string) => { const c = cars.find((x) => x.name === name)!; return { floor: c.floor, dir: dirName(c.dir), target: c.target, queued: c.queued }; };
+  return { lines, state, final: cars.map((c) => `car ${c.name}: floor ${c.floor}, ${dirName(c.dir)}, target ${c.target}, queued ${c.queued}`) };
 };
 
 /** LRU cache scenario: logical clock `t`, an entry lives `ttl` ticks from its last put. */
@@ -175,6 +176,7 @@ export const LRU = {
 /** What the LRU programs print, worked out with an array kept newest first (a different structure from the programs' list and map). Expiry is lazy: an entry that is past its time stays until it is read or becomes the eviction victim. */
 export const lruPlan = () => {
   let order: { k: string; v: number; exp: number }[] = [];
+  let stale: { staleHeld: string; putKey: string; victim: string } | null = null;
   const lines: string[] = []; let evicted = 0, expired = 0;
   for (const o of LRU.ops) {
     lines.push(o.op === "put" ? `put ${o.k}=${o.v} @${o.t}` : `get ${o.k} @${o.t}`);
@@ -185,12 +187,13 @@ export const lruPlan = () => {
       else { const [e] = order.splice(i, 1); order.unshift(e); lines.push(`  = ${e.v}`); }
     } else {
       if (i >= 0) order.splice(i, 1);
-      else if (order.length === LRU.capacity) { const v = order.pop()!; evicted++; lines.push(`  evicted ${v.k}`); }
+      else if (order.length === LRU.capacity) { const v = order.pop()!; const old = order.find((e) => o.t >= e.exp); if (old && !stale) stale = { staleHeld: old.k, putKey: o.k, victim: v.k }; evicted++; lines.push(`  evicted ${v.k}`); }
       order.unshift({ k: o.k, v: o.v, exp: o.t + LRU.ttl });
     }
   }
   lines.push(`evicted ${evicted}, expired ${expired}`, `newest first: ${order.map((e) => e.k).join(" ")}`);
   const evictions = lines.filter((l) => l.startsWith("  evicted ")).map((l) => l.slice(10));
   const expiries = lines.filter((l) => l.startsWith("  expired ")).map((l) => l.slice(10));
-  return { lines, evicted, expired, evictions, expiries, size: order.length, newest: order.map((e) => e.k) };
+  if (!stale) throw new Error("lru: the scenario must evict a live entry while an expired one still holds a slot");
+  return { lines, stale: stale as { staleHeld: string; putKey: string; victim: string }, evicted, expired, evictions, expiries, size: order.length, newest: order.map((e) => e.k) };
 };
