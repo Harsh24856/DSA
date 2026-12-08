@@ -10,6 +10,7 @@ import { ArrowLeft, ArrowRight, ArrowSquareOut, BookOpen, Briefcase, Buildings, 
 import type { Card, Chapter, Code, Step, Table } from "@/lib/other/types";
 import { cardKey, chapterKey, partsOf, pickNext, type ChapterMeta, type SubjectMeta } from "@/lib/other";
 import { usePatterns } from "@/lib/patternStore";
+import { DESIGN_MINUTES } from "@/lib/practice";
 import { useStore } from "@/lib/store";
 import { P } from "@/lib/problems";
 import { Bar, Seg } from "../ui";
@@ -250,8 +251,8 @@ export function SubjectHub({ subject }: { subject: SubjectMeta }) {
           <div className="flex items-center gap-3"><span className="w-24 shrink-0">Chapters</span><Bar value={n} max={chs.length} className="flex-1" /><span className="num">{n} / {chs.length} done</span></div>
           <div className="flex items-center gap-3"><span className="w-24 shrink-0">Questions</span><Bar value={answered} max={cards || 1} className="flex-1" /><span className="num">{answered} / {cards} ticked</span></div>
         </div>
-        {next && <Link href={href(subject.id, next.id)} className="btn btn-primary w-fit text-accent-ink no-underline">{n ? "Continue" : "Start"}: {next.title}<ArrowRight size={16} aria-hidden /></Link>}
-        {subject.id === "design" && <Link href="/mock/design" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-accent no-underline hover:underline">Practise a 45-minute round<ArrowRight size={14} aria-hidden /></Link>}
+        {next && <Link href={href(subject.id, next.id)} className="btn btn-primary h-auto min-h-10 w-fit max-w-full whitespace-normal py-2 text-left text-accent-ink no-underline">{n ? "Continue" : "Start"}: {next.title}<ArrowRight size={16} aria-hidden /></Link>}
+        {subject.id === "design" && <Link href="/mock/design" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-accent no-underline hover:underline">Practise a {DESIGN_MINUTES}-minute round<ArrowRight size={14} aria-hidden /></Link>}
       </section>
       {STARTERS[subject.id] && <SubjectPlayground starters={STARTERS[subject.id]} />}
       <nav aria-label="Chapters" className="grid gap-6">

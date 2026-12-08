@@ -9,10 +9,10 @@ import { Rich } from "@/components/other/Rich";
 import { Card, Skeleton } from "@/components/ui";
 import { fmtDay, parse } from "@/lib/logic";
 import { usePatterns } from "@/lib/patternStore";
-import { clock, DESIGN_PHASES, mockLeft, mockPhase } from "@/lib/practice";
+import { clock, DESIGN_MINUTES, DESIGN_PHASES, mockLeft, mockPhase } from "@/lib/practice";
 import type { Step } from "@/lib/other/types";
 
-const LS = "dsa-dmock-v1", MINUTES = 45;
+const LS = "dsa-dmock-v1", MINUTES = DESIGN_MINUTES;
 const CHECK = ["Clarified scale", "Gave numbers", "Traced one request", "Two options in the deep dive", "Named failure modes"];
 type Prompt = { id: string; title: string; ask: string; steps: Step[] };
 type Round = { id: string; start: number };
@@ -42,7 +42,7 @@ export function DesignMock({ prompts }: { prompts: Prompt[] }) {
 
   if (!ready || !loaded) return <><PracticeTabs /><Skeleton className="h-72" /></>;
 
-  const start = () => { const r = { id: prompts[Math.floor(Math.random() * prompts.length)].id, start: Date.now() }; save(r); setRound(r); setOver(false); setNotes(""); setTicks([]); setSure(false); };
+  const start = () => { const r = { id: prompts[Math.floor(Math.random() * prompts.length)].id, start: Date.now() }; save(r); setTime(r.start); setRound(r); setOver(false); setNotes(""); setTicks([]); setSure(false); };
   const again = () => { save(null); setRound(null); };
   const prompt = prompts.find((p) => p.id === round?.id);
 
@@ -99,7 +99,7 @@ export function DesignMock({ prompts }: { prompts: Prompt[] }) {
   return (
     <><PracticeTabs />
       <div className="flex flex-col gap-6">
-        <Card title={`Design: ${prompt.title}`} sub="Answers stay hidden until the round ends."
+        <Card title={prompt.title} sub="Answers stay hidden until the round ends."
           aside={<p className="num text-3xl font-semibold" role="timer" aria-label={`${Math.ceil(left / 60000)} minutes left`}>{clock(left)}</p>}>
           <Rich text={prompt.ask} />
           <ol className="m-0 mt-4 flex list-none flex-wrap gap-2 p-0" aria-label="Phases">
