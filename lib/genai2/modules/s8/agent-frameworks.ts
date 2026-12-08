@@ -72,7 +72,7 @@ export const AGENT_FRAMEWORKS: GModule = {
       kind: "compare",
       head: ["", "Google ADK", "Microsoft Agent Framework", "Strands Agents"],
       rows: [
-        ["Agent", "LlmAgent", "Agent (Python), AIAgent (.NET)", "An agent that runs inside your own application process"],
+        ["Agent", "LlmAgent", "Agent (Python), AIAgent (.NET)", "Agent (Python)"],
         ["Tool", "Function, MCP and OpenAPI tools", "Tools and MCP servers", "@tool decorator in Python; MCP tools"],
         ["Multi-agent", "Sequential, loop and parallel workflows", "Sequential, concurrent, handoff, group chat, magentic", "Agents as tools, swarm, graph, workflow, A2A"],
         ["Where it deploys", "Google's Agent Runtime, Cloud Run, GKE, any container", "Foundry hosted agents, or self-hosting", "AgentCore, Lambda, Fargate, App Runner, EKS, EC2, Docker"],

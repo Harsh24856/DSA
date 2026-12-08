@@ -2,7 +2,7 @@
 import { useId } from "react";
 
 const LAYERS = [
-  { name: "Managed runtime", sub: "isolation, scaling, memory, gateway, identity, tracing" },
+  { name: "Managed runtime", sub: "isolation, scaling, memory, identity, traces" },
   { name: "Framework", sub: "loop, sessions and state, multi-agent patterns" },
   { name: "Agent", sub: "instructions and tools" },
   { name: "Model", sub: "predicts the next token" },

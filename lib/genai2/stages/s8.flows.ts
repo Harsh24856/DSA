@@ -138,7 +138,7 @@ function exfil(): Flow {
 
 // agent-frameworks: one request on a managed agent runtime (the pieces are the ones AgentCore, Foundry Agent Service and Agent Runtime on Google Cloud each offer under their own names)
 function deploy(): Flow {
-  return { kind: "lanes", title: "One request on a managed agent runtime", lanes: ["User", "Runtime", "Agent code", "Model", "Tool gateway"], steps: [
+  return { kind: "lanes", title: "One request on a managed agent runtime", lanes: ["User", "Runtime", "Agent", "Model", "Gateway"], steps: [
     { from: 0, to: 1, label: "request + session id", note: "The user's request arrives at the runtime's endpoint with a session id and the user's identity token." },
     { from: 1, to: 1, label: "isolated session", note: "The runtime starts or reuses an isolated environment for this session, so one user's state and files never reach another's.", tone: "hot" },
     { from: 1, to: 2, label: "invoke handler", note: "Your agent code runs inside it. The framework (ADK, Agent Framework, Strands) is just a library your code imports." },

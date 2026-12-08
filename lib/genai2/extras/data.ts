@@ -1272,16 +1272,16 @@ export const RESOURCES: ExtraPage = {
    "links": [
     {
      "title": "ADK documentation",
-     "url": "https://google.github.io/adk-docs/",
+     "url": "https://adk.dev/",
      "note": "Google's Agent Development Kit guides and API reference. See [[agent-frameworks]]."
     },
     {
      "title": "Deploying ADK agents",
-     "url": "https://google.github.io/adk-docs/deploy/",
+     "url": "https://adk.dev/deploy/",
      "note": "How to run an ADK agent on a server or in the cloud."
     },
     {
-     "title": "Vertex AI Agent Engine",
+     "title": "Agent Runtime (formerly Vertex AI Agent Engine)",
      "url": "https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview",
      "note": "Google's managed runtime for deployed agents."
     },
@@ -1317,7 +1317,7 @@ export const RESOURCES: ExtraPage = {
     },
     {
      "title": "Strands Agents on GitHub",
-     "url": "https://github.com/strands-agents/sdk-python",
+     "url": "https://github.com/strands-agents/harness-sdk",
      "note": "Python SDK source for Strands Agents."
     },
     {
@@ -1327,7 +1327,7 @@ export const RESOURCES: ExtraPage = {
     },
     {
      "title": "AgentCore samples",
-     "url": "https://github.com/awslabs/amazon-bedrock-agentcore-samples",
+     "url": "https://github.com/awslabs/agentcore-samples",
      "note": "Example projects for deploying agents on AgentCore."
     },
     {
