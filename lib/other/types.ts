@@ -23,6 +23,7 @@ export type Card = {
   table?: Table;
   code?: Code;
   trap?: string;       // the mistake interviewers wait for
+  follow?: { q: string; a: string }[];  // what the interviewer asks next, and what you say
 };
 
 /** A link for further reading: the source's own title, who published it, and where. */

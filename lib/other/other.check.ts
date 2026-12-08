@@ -167,6 +167,17 @@ for (const c of DESIGN.chapters) {
   for (const s of c.steps!) assert.ok(s.text.length > 60 && !/NaN|undefined|Infinity/.test(s.text), `design/${c.id}: step "${s.title}" is too short or has a bad number`);
   if (/^(Design|Case study)/.test(c.title) && !c.id.startsWith("ml") || ["mlplatform", "mlllm"].includes(c.id)) assert.deepEqual(c.steps!.map((s) => s.title), [...DESIGN_FRAME], `design/${c.id}: steps must follow the design round`);
 }
+// Interviewer follow-ups: 1 to 2 per card, real questions with spoken answers; the six core HLD chapters have traps everywhere and at least 2 cards with follow-ups
+for (const c of DESIGN.chapters) for (const k of c.cards) for (const f of k.follow ?? []) {
+  assert.ok(k.follow!.length <= 2, `design/${c.id}/${k.id}: 1 to 2 follow-ups`);
+  assert.ok(f.q.endsWith("?") && f.a.length > 40, `design/${c.id}/${k.id}: follow-up needs a question and an answer over 40 characters`);
+}
+for (const id of ["url", "feed", "messaging", "ratelimit", "tickets", "typeahead"]) {
+  const c = DESIGN.chapters.find((x) => x.id === id)!;
+  for (const k of c.cards) assert.ok(k.trap, `design/${id}/${k.id}: needs a trap`);
+  assert.ok(c.cards.filter((k) => k.follow).length >= 2, `design/${id}: needs at least 2 cards with follow-ups`);
+}
+
 // Low-level design: the method and patterns chapters exist; every LLD case chapter follows LLD_FRAME and ships a class diagram and both programs
 for (const id of ["lldmethod", "lldpatterns"]) assert.ok(DESIGN.chapters.find((c) => c.id === id)?.core, `design/${id} must be a core chapter`);
 for (const c of DESIGN.chapters) if (c.id.startsWith("lld") && !["lldmethod", "lldpatterns"].includes(c.id)) {

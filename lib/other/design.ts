@@ -5,6 +5,7 @@ import { MORE_ML } from "./design-ml.ts";
 import { MORE_LLD } from "./design-lld.ts";
 import { DESIGN_PLAY } from "./flows-play-design.ts";
 import { EXTRA } from "./design-extra.ts";
+import { PUSH } from "./design-follow.ts";
 import { READING } from "./design-reading.ts";
 import { CORE, NEEDS } from "./design-roadmap.ts";
 import { fmt, perSec } from "./design-calc.ts";
@@ -1328,7 +1329,8 @@ export const DESIGN: Subject = {
   parts: [["Interview basics", "approach"], ["Low-level design", "lldmethod"], ["Building blocks", "scaling"], ["Classic designs", "url"], ["Advanced designs", "proximity"], ["Real-world case studies", "ride"], ["ML system design", "mlframe"]],
   chapters: ORDER.map((id) => {
     const c = ALL.get(id)!, x = EXTRA[id], read = READING[id];
-    const merged = x ? { ...c, points: [...(c.points ?? []), ...(x.points ?? [])], cards: [...c.cards, ...x.cards] } : c;
+    const base = x ? { ...c, points: [...(c.points ?? []), ...(x.points ?? [])], cards: [...c.cards, ...x.cards] } : c;
+    const merged = PUSH[id] ? { ...base, cards: base.cards.map((k) => ({ ...k, ...PUSH[id][k.id] })) } : base;
     const play = c.play ?? DESIGN_PLAY[id], steps = STEPS[id];
     return { ...merged, ...(read ? { read } : {}), ...(play ? { play } : {}), ...(steps ? { steps } : {}), needs: NEEDS[id], core: CORE.has(id) };
   }),

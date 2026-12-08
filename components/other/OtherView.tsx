@@ -128,6 +128,12 @@ function QA({ card, n, lang, setLang, tick }: { card: Card; n: number; lang: Lan
               {card.table && <TableView t={card.table} />}
               {card.code && <CodeBlock code={card.code} lang={lang} setLang={setLang} />}
               {card.trap && <div className="gx-callout gx-warn"><span className="gx-label inline-flex items-center gap-1"><WarningCircle size={13} weight="bold" aria-hidden />Trap</span><Rich text={card.trap} /></div>}
+              {card.follow && (
+                <div className="inset grid gap-3 p-4">
+                  <span className="gx-label">They push back</span>
+                  {card.follow.map((f) => <div key={f.q} className="grid gap-2"><p className="m-0 text-sm font-semibold">{f.q}</p><Rich text={f.a} /></div>)}
+                </div>
+              )}
             </div>
           </motion.div>
         )}
