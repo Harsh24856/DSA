@@ -75,7 +75,7 @@ export const AGENT_FRAMEWORKS: GModule = {
         ["Agent", "LlmAgent", "Agent (Python), AIAgent (.NET)", "An agent that runs inside your own application process"],
         ["Tool", "Function, MCP and OpenAPI tools", "Tools and MCP servers", "@tool decorator in Python; MCP tools"],
         ["Multi-agent", "Sequential, loop and parallel workflows", "Sequential, concurrent, handoff, group chat, magentic", "Agents as tools, swarm, graph, workflow, A2A"],
-        ["Where it deploys", "Agent Runtime, Cloud Run, GKE, any container", "Foundry hosted agents, or self-hosting", "AgentCore, Lambda, Fargate, App Runner, EKS, EC2, Docker"],
+        ["Where it deploys", "Google's Agent Runtime, Cloud Run, GKE, any container", "Foundry hosted agents, or self-hosting", "AgentCore, Lambda, Fargate, App Runner, EKS, EC2, Docker"],
       ],
     },
     {
@@ -95,15 +95,20 @@ export const AGENT_FRAMEWORKS: GModule = {
     {
       kind: "mermaid",
       src: `flowchart TB
-  Q["Where do your data and models live?"]
-  Q --> A["On one cloud"]
-  Q --> B["Spread out, or no vendor tie"]
-  A --> A1["Use that cloud's pair"]:::ok
-  A1 --> A2["Google: ADK on Agent Runtime<br/>Microsoft: Agent Framework on Foundry<br/>AWS: Strands on AgentCore"]
-  Q --> C["You already use another framework"]
-  C --> C1["Host it as is: AgentCore, Foundry hosted agents and Agent Runtime take several"]:::hot
-  B --> B1["Portable framework in plain containers"]:::warn
-  B1 --> B2["Cloud Run, GKE or containers on any cloud"]`,
+  subgraph R1["Data and models live on one cloud"]
+    direction TB
+    S1["Use that cloud's pair"]:::ok --> A1["Google: ADK on Google's Agent Runtime<br/>Microsoft: Agent Framework on Foundry<br/>AWS: Strands on AgentCore"]
+  end
+  subgraph R2["You already use another framework"]
+    direction TB
+    S2["Host it as is"]:::hot --> A2["AgentCore, Foundry hosted agents and Google's Agent Runtime take several"]
+  end
+  subgraph R3["No vendor tie"]
+    direction TB
+    S3["Portable framework"]:::warn --> A3["Plain containers: Cloud Run, GKE or any cloud"]
+  end
+  R1 ~~~ R2
+  R2 ~~~ R3`,
       caption: "Choosing a framework and a host. Start from where your data and models are, not from the framework.",
     },
     { kind: "points", title: "How it works", items: [
@@ -125,7 +130,7 @@ export const AGENT_FRAMEWORKS: GModule = {
   keyPoints: [
     "An agent is a model in a loop with tools; agentic AI is systems of agents that plan and act over many steps with little supervision.",
     "A framework supplies the loop, sessions and multi-agent patterns inside your code; a managed runtime supplies isolation, scaling, memory, a tool gateway, identity and traces.",
-    "Each big cloud pairs a framework with a runtime: ADK with Agent Runtime, Agent Framework with Foundry Agent Service, Strands with AgentCore. The runtimes also host other frameworks.",
+    "Each big cloud pairs a framework with a runtime: ADK with Google's Agent Runtime, Agent Framework with Foundry Agent Service, Strands with AgentCore. The runtimes also host other frameworks.",
     "Parallel sub-agents finish when the slowest does and cost the same tokens as sequential ones; fan-out buys time, not savings.",
     "Pick the host from where your data, models and identity already are, and keep memory and tools behind a thin interface to limit lock-in.",
   ],

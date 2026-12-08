@@ -144,6 +144,7 @@ function deploy(): Flow {
     { from: 1, to: 2, label: "invoke handler", note: "Your agent code runs inside it. The framework (ADK, Agent Framework, Strands) is just a library your code imports." },
     { from: 2, to: 1, label: "load memory", note: "The agent asks the platform's memory service for the session's short-term history and what is known about this user from before." },
     { from: 2, to: 3, label: "call the model", note: "Instructions, memory and the question go to the model, which answers with a tool call." },
+    { from: 3, to: 2, label: "tool call", note: "The model does not run anything itself. It replies asking for a tool, with the arguments, and the agent code acts on it." },
     { from: 2, to: 4, label: "tool call + user identity", note: "The call goes through the tool gateway, which turns existing APIs into MCP-style tools and checks that this user may use this tool.", tone: "warn" },
     { from: 4, to: 2, label: "tool result", note: "The result comes back as data. Treat it as untrusted text, as in the security module." },
     { from: 1, to: 1, label: "trace span", note: "Each model call and tool call is recorded as a span in an OpenTelemetry-style trace, so you can replay what happened.", tone: "ok" },

@@ -99,7 +99,7 @@ function fanout(v: Record<string, number>): Flow {
   return { kind: "bars", title: `${agents} sub-agents, ${sec} s and ${n0(tok)} tokens each`, format: (x) => n0(x), steps: [
     { note: `${agents} sub-agents, the first needing ${t(times[0])} and each next one 2 s more, so the last needs ${t(times[agents - 1])}. Run one after another, their times add: ${t(seq)}.`, tone: "warn", bars: bars(seq, 0) },
     { note: agents === 1 ? "With one sub-agent there is nothing to overlap. Add sub-agents to see the gap." : `Run all at once, the slowest sets the pace: ${t(par)}, ${(seq / par).toFixed(1)} times faster. Only independent work can overlap; a step that needs another's result must wait.`, tone: "ok", bars: bars(seq, par) },
-    { note: `Tokens are a different bill. Each sub-agent reads its own context: ${agents} × ${n0(tok)} + ${n0(MERGE)} for the merge call = ${n0(total)} tokens (bars in tokens), against ${n0(single)} for one agent. ${agents > 1 ? "Parallel and sequential cost the same tokens; fan-out buys time, not savings." : "Add sub-agents to see the total grow."}`, tone: "hot", bars: [{ label: "one agent (tokens)", value: single, tone: "ok" as const }, { label: "fan-out (tokens)", value: total, tone: "warn" as const }] },
+    { note: `Tokens are a different bill. Each sub-agent reads its own context: ${agents} × ${n0(tok)} + ${n0(MERGE)} for the merge call = ${n0(total)} tokens, against ${n0(single)} for one agent. ${agents > 1 ? "Parallel and sequential cost the same tokens; fan-out buys time, not savings." : "Add sub-agents to see the total grow."}`, tone: "hot", bars: bars(seq, par) },
   ] };
 }
 
