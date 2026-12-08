@@ -302,7 +302,7 @@ export function SubjectHub({ subject }: { subject: SubjectMeta }) {
 export function StepList({ steps }: { steps: Step[] }) {
   return (
     <section aria-labelledby="ch-steps" className="grid gap-4">
-      <h3 id="ch-steps">Step by step</h3>
+      <h3 id="ch-steps" className="t-h3">Step by step</h3>
       <ol className="m-0 grid list-none gap-4 p-0">
         {steps.map((s, i) => (
           <li key={s.title} className="grid max-w-none grid-cols-[32px_1fr] gap-3">
