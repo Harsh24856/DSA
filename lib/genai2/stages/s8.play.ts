@@ -1,7 +1,7 @@
 // Stage 8 (Agents) slider walk-throughs, placed in modules by a `play` block. Every number is computed here or in s8.calc.ts.
 import type { Flow } from "../../other/flows.ts";
 import { PlayError, type PlayFlow } from "../../other/flows-play-types.ts";
-import { atLeastOnce, callInput, chainOk, glue, loopInput, MEM_QUERY, MEMORIES, rankMemories, pct, stepWithRetries } from "./s8.calc.ts";
+import { atLeastOnce, fanoutTokens, parLatency, seqLatency, callInput, chainOk, glue, loopInput, MEM_QUERY, MEMORIES, rankMemories, pct, stepWithRetries } from "./s8.calc.ts";
 
 const kfmt = (x: number) => (x >= 1e6 ? `${(x / 1e6).toFixed(1)}M` : x >= 1e4 ? `${Math.round(x / 1e3)}k` : x >= 1e3 ? `${(x / 1e3).toFixed(1)}k` : String(Math.round(x)));
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
@@ -90,7 +90,29 @@ function attack(v: Record<string, number>): Flow {
   ] };
 }
 
+// agent-frameworks: sub-agents one after another, or all at once
+const MERGE = 500;
+function fanout(v: Record<string, number>): Flow {
+  const { agents, sec, tok } = v, times = Array.from({ length: agents }, (_, i) => sec + 2 * i), seq = seqLatency(times), par = parLatency(times), total = fanoutTokens(agents, tok, MERGE), single = fanoutTokens(1, tok, 0);
+  const t = (x: number) => `${n0(x)} s`;
+  const bars = (a: number, b: number) => [{ label: "one after another", value: a, tone: "warn" as const }, { label: "all at once", value: b, tone: "ok" as const }];
+  return { kind: "bars", title: `${agents} sub-agent${agents > 1 ? "s" : ""}, the first takes ${sec} s, ${n0(tok)} tokens each`, format: (x) => n0(x), steps: [
+    { note: `${agents} sub-agents, the first needing ${t(times[0])} and each next one 2 s more, so the last needs ${t(times[agents - 1])}. Run one after another, their times add: ${t(seq)}.`, tone: "warn", bars: bars(seq, 0) },
+    { note: agents === 1 ? "With one sub-agent there is nothing to overlap. Add sub-agents to see the gap." : `Run all at once, the slowest sets the pace: ${t(par)}, ${(seq / par).toFixed(1)} times faster. Only independent work can overlap; a step that needs another's result must wait.`, tone: "ok", bars: bars(seq, par) },
+    { note: `Tokens are a different bill. Each sub-agent reads its own context: ${agents} × ${n0(tok)} + ${n0(MERGE)} for the merge call = ${n0(total)} tokens, against ${n0(single)} for one agent. ${agents > 1 ? "Parallel and sequential cost the same tokens; fan-out buys time, not savings." : "Add sub-agents to see the total grow."}`, tone: "hot", bars: bars(seq, par) },
+  ] };
+}
+
 export const PLAY_8: Record<string, PlayFlow> = {
+  "s8-fanout": {
+    title: "Sub-agents: one after another or all at once?",
+    knobs: [
+      { key: "agents", label: "Sub-agents", min: 1, max: 8, step: 1, value: 4 },
+      { key: "sec", label: "Seconds for the first sub-agent", min: 2, max: 30, step: 1, value: 10 },
+      { key: "tok", label: "Tokens per sub-agent", min: 500, max: 8000, step: 500, value: 3000 },
+    ],
+    make: fanout,
+  },
   "s8-mem-decay": {
     title: "Which memories reach the context?",
     knobs: [

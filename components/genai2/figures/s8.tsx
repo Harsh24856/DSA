@@ -5,6 +5,7 @@ import { StateGraph } from "./s8/StateGraph";
 import { Glue } from "./s8/Glue";
 import { MemoryTiers } from "./s8/MemoryTiers";
 import { Trifecta } from "./s8/Trifecta";
+import { AgentStack } from "./s8/AgentStack";
 
 // Exactly the ids in FIGURE_IDS_8: satisfies rejects a missing or an extra key.
 export const FIGURES_8 = {
@@ -14,4 +15,5 @@ export const FIGURES_8 = {
   "s8-state-graph": StateGraph,
   "s8-glue": Glue,
   "s8-memory-tiers": MemoryTiers,
+  "s8-agent-stack": AgentStack,
   } satisfies Record<(typeof FIGURE_IDS_8)[number], () => React.JSX.Element>;

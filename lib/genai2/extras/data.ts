@@ -1264,6 +1264,120 @@ export const RESOURCES: ExtraPage = {
      "note": "Hands-on fine-tuning of small models. Stage 5."
     }
    ]
+  },
+  {
+   "tag": "Agent frameworks",
+   "title": "Official docs for the three clouds",
+   "blocks": [],
+   "links": [
+    {
+     "title": "ADK documentation",
+     "url": "https://adk.dev/",
+     "note": "Google's Agent Development Kit guides and API reference. See [[agent-frameworks]]."
+    },
+    {
+     "title": "Deploying ADK agents",
+     "url": "https://adk.dev/deploy/",
+     "note": "How to run an ADK agent on a server or in the cloud."
+    },
+    {
+     "title": "Agent Runtime (formerly Vertex AI Agent Engine)",
+     "url": "https://cloud.google.com/vertex-ai/generative-ai/docs/agent-engine/overview",
+     "note": "Google's managed runtime for deployed agents."
+    },
+    {
+     "title": "ADK on GitHub",
+     "url": "https://github.com/google/adk-python",
+     "note": "Source code and examples for the Python ADK."
+    },
+    {
+     "title": "Microsoft Agent Framework docs",
+     "url": "https://learn.microsoft.com/en-us/agent-framework/",
+     "note": "Microsoft's framework for single and multi-agent apps."
+    },
+    {
+     "title": "Foundry Agent Service",
+     "url": "https://learn.microsoft.com/en-us/azure/ai-foundry/agents/overview",
+     "note": "Azure's managed service for hosting agents."
+    },
+    {
+     "title": "Agent Framework on GitHub",
+     "url": "https://github.com/microsoft/agent-framework",
+     "note": "Source code and samples for Microsoft Agent Framework."
+    },
+    {
+     "title": "AI Agents for Beginners",
+     "url": "https://github.com/microsoft/ai-agents-for-beginners",
+     "note": "Free lessons with code for agent basics, from Microsoft."
+    },
+    {
+     "title": "Strands Agents docs",
+     "url": "https://strandsagents.com/",
+     "note": "AWS's open source framework built around a model and tools loop."
+    },
+    {
+     "title": "Strands Agents on GitHub",
+     "url": "https://github.com/strands-agents/harness-sdk",
+     "note": "Python SDK source for Strands Agents."
+    },
+    {
+     "title": "Amazon Bedrock AgentCore developer guide",
+     "url": "https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/what-is-bedrock-agentcore.html",
+     "note": "AWS's managed runtime, tools and memory for agents."
+    },
+    {
+     "title": "AgentCore samples",
+     "url": "https://github.com/awslabs/agentcore-samples",
+     "note": "Example projects for deploying agents on AgentCore."
+    },
+    {
+     "title": "AWS guide to agentic AI frameworks",
+     "url": "https://docs.aws.amazon.com/prescriptive-guidance/latest/agentic-ai-frameworks/introduction.html",
+     "note": "Compares agent frameworks and when to use each."
+    }
+   ]
+  },
+  {
+   "tag": "Agent frameworks",
+   "title": "Videos to start with (English and Hindi)",
+   "blocks": [],
+   "links": [
+    {
+     "title": "Getting started with Agent Development Kit",
+     "url": "https://www.youtube.com/watch?v=44C8u0CDtSo",
+     "note": "Google for Developers, 18 min, English."
+    },
+    {
+     "title": "Google ADK Masterclass",
+     "url": "https://www.youtube.com/watch?v=d2VELpoPQzY",
+     "note": "CampusX, 45 min, Hindi."
+    },
+    {
+     "title": "Microsoft Agent Framework Tutorial",
+     "url": "https://www.youtube.com/watch?v=EAeUiipzCTE",
+     "note": "KodeKloud, 1 hr 25 min, English."
+    },
+    {
+     "title": "Complete Microsoft Agent Framework Course for Beginners",
+     "url": "https://www.youtube.com/watch?v=YL9h0Yt6y0w",
+     "note": "Yash Jain, 2 hr 57 min, Hindi."
+    },
+    {
+     "title": "Beginner-Friendly Amazon Bedrock AgentCore and Strands Agents Tutorial",
+     "url": "https://www.youtube.com/watch?v=j2wYT6jqXZY",
+     "note": "AWS Developers, 44 min, English."
+    },
+    {
+     "title": "Build and Deploy AI Agents on AWS AgentCore (EP1)",
+     "url": "https://www.youtube.com/watch?v=QC7lvFFfBgU",
+     "note": "AI with Ram Dewasi, 34 min, Hindi."
+    },
+    {
+     "title": "What is Agentic AI and AI Agents",
+     "url": "https://www.youtube.com/watch?v=hpc5DO2dC-4",
+     "note": "Chai aur Code, 24 min, Hindi."
+    }
+   ]
   }
  ]
 };
