@@ -1,13 +1,13 @@
 // System Design chapters, part 5: low-level design (the machine-coding round). Chapters here start with `lld`; case chapters
 // have titles starting "LLD: " and follow LLD_FRAME. Numbers come from LLD in design-calc.ts, never typed by hand.
 import type { Chapter } from "./types.ts";
-import { bestCoinCount, BOOKING, bookingPlan, greedyCoins, LLD, SPLIT, splitPlan, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
+import { bestCoinCount, BOOKING, bookingPlan, ELEVATOR, elevatorPlan, LRU, lruPlan, greedyCoins, LLD, SPLIT, splitPlan, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
 
 const parkHours = Math.ceil(PARKING.stayMin / 60), parkFee = parkingFee(PARKING.rateMedium, PARKING.stayMin);
 const vChange = vendingChange().amount, vCoinList = vendingChange().coins, vCoins = vCoinList.join("+");
 const hardGreedy = greedyCoins(VENDING.hardAmount, VENDING.hard), hardBest = bestCoinCount(VENDING.hardAmount, VENDING.hard);
 
-const p = bookingPlan(), sp = splitPlan();
+const p = bookingPlan(), sp = splitPlan(), ep = elevatorPlan(), lr = lruPlan();
 
 export const MORE_LLD: Chapter[] = [
   {
@@ -122,10 +122,8 @@ export const MORE_LLD: Chapter[] = [
         System.out.println(wallet.pay(300));               // declined: each strategy owns its own rule
     }
 }`,
-      cpp: `#include <algorithm>
-#include <iostream>
+      cpp: `#include <iostream>
 #include <memory>
-#include <mutex>
 #include <stdexcept>
 #include <string>
 
@@ -1077,6 +1075,427 @@ int main() {
       { id: "settle", q: "How do you minimise the number of payments, and is your answer the best?", a: `Each person has one balance, paid minus owed: here ${SPLIT.friends.map((f, i) => `${f} ${sp.net[i] > 0 ? "+" : ""}${sp.net[i]}`).join(", ")}, adding to zero. Take the largest creditor and the largest debtor, let the debtor pay as much as both allow (the smaller of the two amounts), and repeat until all balances are zero. Each step clears at least one person, so with ${SPLIT.friends.length} people it takes at most ${SPLIT.friends.length - 1} transfers. In the program that is ${sp.transfers.map((t) => `${SPLIT.friends[t.from]} pays ${SPLIT.friends[t.to]} ${t.amount}`).join(" and ")}.\n\nBe honest about the limit: greedy is **not always the fewest**. The true minimum is the number of people minus the most groups of people whose balances add to zero inside the group, and finding such groups is NP-hard. For balances ${SPLIT.hard.join(", ")}, greedy uses ${sp.hardGreedy} transfers, but pairing ${SPLIT.hard[2]} with ${SPLIT.hard[3]}, and the rest among themselves, needs only ${sp.hardBest}. For a friend group, greedy is the answer to give, and you can name the limit.`, trap: "Claiming greedy gives the minimum number of transfers. It gives at most n-1, and a counterexample is easy to build." },
       { id: "extend-groups", q: "Extend it: many groups, and a person in more than one.", a: "Add a `Group` id and keep one `Group` object per id, each with its own people and balances. A person is an id that can appear in many groups, and the app shows the net per group and the total across groups. Settling stays inside a group, since friends in a trip group do not pay for a flatmates' group.\n\nIf two groups are updated at once, each group has its own lock, so a busy group does not block another. An expense is applied to one group under that group's lock, so the balances never show half an expense.", trap: "One global list of balances for all groups. Settling mixes up people's money from different groups." },
       { id: "extend-currency", q: "Extend it: expenses in different currencies.", a: "Store each amount with its currency, as integers in that currency's smallest unit. Choose one **group currency** and convert each expense into it when it is added, using the rate of that day, and keep the original amount and the rate on the expense so it can be shown and audited. Balances are then in one currency and the settle step is unchanged.\n\nRates come from a `RateProvider` interface, so a test can give fixed rates. Rounding after the conversion is done with the same rule as shares, so the total still matches.", trap: "Converting at settle time with today's rate. The same trip then settles for a different amount each day." },
+    ],
+  },  {
+    id: "lldelevator",
+    title: "LLD: Elevator system",
+    summary: `Design the control logic of a building with ${ELEVATOR.cars.length} elevator cars and ${ELEVATOR.floors} floors: a rider presses up or down on a floor, and the system decides which car comes. The choice is a Strategy, tried in order: the nearest idle car, then a car already moving the rider's way (SCAN), then the nearest car. A Dispatcher owns the cars and one lock.`,
+    points: [
+      "**Requirements to confirm:** only hall calls (up or down on a floor) or also the buttons inside the car, how many cars, whether cars can be out of service, and whether you simulate time. In a machine-coding round the cars move only when asked, so the output is which car is sent.",
+      "**Entities:** `Car` (name, floor, direction, target, queued stops), `Request` (floor and the direction the rider wants), `Strategy` (picks a car) and `Dispatcher` (owns the cars and the list of strategies). The dispatcher does not know how any rule works.",
+      "**The rule, in order:** the nearest idle car first. If none is idle, the nearest car already moving in the rider's direction and not yet past the floor, because it can stop on the way. If there is none of those, the nearest car, which queues the stop for later. Ties go to the first car in the list.",
+      `**SCAN is the elevator idea you already know:** the OS chapter "File systems and disk scheduling" has the same rule for a disk head, which sweeps one way serving every request on the path before it turns around. Here a car that is going up picks up every rider who wants up and is above it.`,
+      "**One lock covers the whole decision:** reading the cars and changing the chosen one happen together under one lock on the dispatcher, so two riders pressing at once cannot send the same idle car.",
+    ],
+    diagram: `classDiagram
+  class Dispatcher {
+    -cars
+    -chain
+    +dispatch(request)
+  }
+  class Strategy {
+    <<interface>>
+    +pick(cars, request)
+    +assign(car, request)
+  }
+  class NearestIdle
+  class Scan
+  Dispatcher --> Strategy
+  Strategy <|.. NearestIdle
+  Strategy <|.. Scan`,
+    caption: "The dispatcher asks each strategy in turn and uses the first car one returns. Nearest is a third class of the same shape. A new rule is a new class in the list.",
+    table: { head: ["Request", "Who is asked", "Car and rule"], rows: ELEVATOR.requests.map((r, i) => [`floor ${r.floor} ${r.up ? "up" : "down"}`, i === 0 ? "nearest idle" : "in order until one answers", `car ${ep.lines[i].car} (${ep.lines[i].by})`]) },
+    code: {
+      file: "Dispatcher with pluggable strategies (nearest idle, SCAN, nearest)",
+      java: `import java.util.*;
+import java.util.function.Predicate;
+
+public class ElevatorDemo {
+    static class Car {
+        final String name;
+        int floor, dir, target, queued;                           // dir: 1 up, -1 down, 0 idle
+        Car(String name, int floor) { this.name = name; this.floor = floor; this.target = floor; }
+    }
+    record Request(int floor, boolean up) { int dir() { return up ? 1 : -1; } }
+
+    static Car nearest(List<Car> cars, int floor, Predicate<Car> ok) {   // ties go to the first car in the list
+        Car best = null;
+        for (Car c : cars) if (ok.test(c) && (best == null || Math.abs(c.floor - floor) < Math.abs(best.floor - floor))) best = c;
+        return best;
+    }
+
+    interface Strategy {
+        String name();
+        Car pick(List<Car> cars, Request r);                      // null when this rule has no car
+        void assign(Car c, Request r);
+    }
+    static class NearestIdle implements Strategy {
+        public String name() { return "nearest idle"; }
+        public Car pick(List<Car> cars, Request r) { return nearest(cars, r.floor(), c -> c.dir == 0); }
+        public void assign(Car c, Request r) { c.dir = Integer.signum(r.floor() - c.floor); c.target = r.floor(); }
+    }
+    static class Scan implements Strategy {
+        public String name() { return "scan"; }
+        public Car pick(List<Car> cars, Request r) {
+            return nearest(cars, r.floor(), c -> c.dir == r.dir() && (r.up() ? c.floor <= r.floor() : c.floor >= r.floor()));
+        }
+        public void assign(Car c, Request r) { c.target = r.up() ? Math.max(c.target, r.floor()) : Math.min(c.target, r.floor()); }
+    }
+    static class Nearest implements Strategy {
+        public String name() { return "nearest"; }
+        public Car pick(List<Car> cars, Request r) { return nearest(cars, r.floor(), c -> true); }
+        public void assign(Car c, Request r) { c.queued++; }      // the car finishes its trip first
+    }
+
+    static class Dispatcher {
+        private final List<Car> cars;
+        private final List<Strategy> chain;
+        Dispatcher(List<Car> cars, List<Strategy> chain) { this.cars = cars; this.chain = chain; }
+        synchronized void dispatch(Request r) {                   // one lock: pick and assign together
+            for (Strategy s : chain) {
+                Car c = s.pick(cars, r);
+                if (c == null) continue;
+                s.assign(c, r);
+                System.out.println("floor " + r.floor() + (r.up() ? " up" : " down") + " -> car " + c.name + " (" + s.name() + ")");
+                return;
+            }
+        }
+        synchronized void report() {
+            for (Car c : cars) System.out.println("car " + c.name + ": floor " + c.floor + ", " + (c.dir > 0 ? "up" : c.dir < 0 ? "down" : "idle") + ", target " + c.target + ", queued " + c.queued);
+        }
+    }
+
+    public static void main(String[] args) {
+        Dispatcher d = new Dispatcher(List.of(${ELEVATOR.cars.map((c) => `new Car("${c.name}", ${c.floor})`).join(", ")}), List.of(new NearestIdle(), new Scan(), new Nearest()));
+        ${ELEVATOR.requests.map((r) => `d.dispatch(new Request(${r.floor}, ${r.up}));`).join("\n        ")}
+        d.report();
+    }
+}`,
+      cpp: `#include <algorithm>
+#include <cstdlib>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <vector>
+
+struct Car {
+    std::string name;
+    int floor;
+    int dir = 0;                                                  // 1 up, -1 down, 0 idle
+    int target;
+    int queued = 0;
+    Car(std::string n, int f) : name(std::move(n)), floor(f), target(f) {}
+};
+struct Request {
+    int floor;
+    bool up;
+    int dir() const { return up ? 1 : -1; }
+};
+
+template <class Ok>
+Car* nearest(std::vector<Car>& cars, int floor, Ok ok) {          // ties go to the first car in the list
+    Car* best = nullptr;
+    for (Car& c : cars) if (ok(c) && (!best || std::abs(c.floor - floor) < std::abs(best->floor - floor))) best = &c;
+    return best;
+}
+
+struct Strategy {
+    virtual ~Strategy() = default;
+    virtual std::string name() const = 0;
+    virtual Car* pick(std::vector<Car>& cars, const Request& r) const = 0;   // null when this rule has no car
+    virtual void assign(Car& c, const Request& r) const = 0;
+};
+struct NearestIdle : Strategy {
+    std::string name() const override { return "nearest idle"; }
+    Car* pick(std::vector<Car>& cars, const Request& r) const override { return nearest(cars, r.floor, [](const Car& c) { return c.dir == 0; }); }
+    void assign(Car& c, const Request& r) const override { c.dir = (r.floor > c.floor) - (r.floor < c.floor); c.target = r.floor; }
+};
+struct Scan : Strategy {
+    std::string name() const override { return "scan"; }
+    Car* pick(std::vector<Car>& cars, const Request& r) const override {
+        return nearest(cars, r.floor, [&r](const Car& c) { return c.dir == r.dir() && (r.up ? c.floor <= r.floor : c.floor >= r.floor); });
+    }
+    void assign(Car& c, const Request& r) const override { c.target = r.up ? std::max(c.target, r.floor) : std::min(c.target, r.floor); }
+};
+struct Nearest : Strategy {
+    std::string name() const override { return "nearest"; }
+    Car* pick(std::vector<Car>& cars, const Request& r) const override { return nearest(cars, r.floor, [](const Car&) { return true; }); }
+    void assign(Car& c, const Request&) const override { c.queued++; }       // the car finishes its trip first
+};
+
+class Dispatcher {
+    std::vector<Car> cars_;
+    std::vector<std::unique_ptr<Strategy>> chain_;
+    std::mutex lock_;
+public:
+    Dispatcher(std::vector<Car> cars, std::vector<std::unique_ptr<Strategy>> chain) : cars_(std::move(cars)), chain_(std::move(chain)) {}
+    void dispatch(const Request& r) {                             // one lock: pick and assign together
+        std::lock_guard<std::mutex> g(lock_);
+        for (auto& s : chain_) {
+            Car* c = s->pick(cars_, r);
+            if (!c) continue;
+            s->assign(*c, r);
+            std::cout << "floor " << r.floor << (r.up ? " up" : " down") << " -> car " << c->name << " (" << s->name() << ")\\n";
+            return;
+        }
+    }
+    void report() {
+        std::lock_guard<std::mutex> g(lock_);
+        for (const Car& c : cars_) std::cout << "car " << c.name << ": floor " << c.floor << ", " << (c.dir > 0 ? "up" : c.dir < 0 ? "down" : "idle") << ", target " << c.target << ", queued " << c.queued << "\\n";
+    }
+};
+
+int main() {
+    std::vector<std::unique_ptr<Strategy>> chain;
+    chain.push_back(std::make_unique<NearestIdle>());
+    chain.push_back(std::make_unique<Scan>());
+    chain.push_back(std::make_unique<Nearest>());
+    Dispatcher d({${ELEVATOR.cars.map((c) => `Car("${c.name}", ${c.floor})`).join(", ")}}, std::move(chain));
+    ${ELEVATOR.requests.map((r) => `d.dispatch({${r.floor}, ${r.up}});`).join("\n    ")}
+    d.report();
+}`,
+    },
+    cards: [
+      { id: "strategy", q: "How do you make the car choice pluggable?", a: `Make the rule a \`Strategy\` with \`pick(cars, request)\`, which returns a car or nothing, and \`assign(car, request)\`, which updates that car. The \`Dispatcher\` keeps an ordered list and uses the first strategy that returns a car. In the program the four requests go to ${ep.lines.map((l) => `car ${l.car} (${l.by})`).join(", ")}.\n\nA new rule, like prefer the car with the fewest riders, is a new class put in the list. The dispatcher is not edited.`, trap: "An if-else inside `dispatch` that checks idle, then direction, then distance. Each new rule edits it and the order of the rules gets lost in nested conditions." },
+      { id: "scan", q: "Which car do you send when none is idle, and how is that SCAN?", a: `Send the nearest car that is already moving the rider's way and has not passed the floor, because it can stop on the way at no extra trip. For the request to floor ${ELEVATOR.requests[2].floor} going ${ELEVATOR.requests[2].up ? "up" : "down"}, car ${ep.lines[2].car} is moving up from floor ${ELEVATOR.cars.find((c) => c.name === ep.lines[2].car)!.floor} and takes it, and its target stays ${ep.final[0].split("target ")[1].split(",")[0]}. A car going the other way or already past the floor does not count.\n\nThis is the SCAN idea from the OS chapter "File systems and disk scheduling": the head, or the car, sweeps one way serving everything on the path, then turns. It avoids the long back and forth of serving requests strictly by arrival.`, trap: "Picking the nearest car even if it is moving away. The rider waits for it to turn around while a car coming their way goes past." },
+      { id: "fallback", q: "What if no car is idle and none is moving the right way?", a: `Fall back to the nearest car and queue the stop: the car finishes its current trip and then goes there. The last request, floor ${ELEVATOR.requests[3].floor} going ${ELEVATOR.requests[3].up ? "up" : "down"}, goes to car ${ep.lines[3].car} by the "${ep.lines[3].by}" rule, and the report shows ${ep.final[1].split(", ").slice(-1)[0]} for it, with its direction and target unchanged.\n\nThe program only counts queued stops. A real car keeps a sorted set of stops for each direction, so the stops at the end of a trip are served in order as it turns.`, trap: "Changing the car's direction and target to the new stop. It abandons the riders already inside it." },
+      { id: "extend-vip", q: "Extend it: a VIP or service car that only some people can use.", a: "Add a `VipStrategy` at the front of the chain that picks only from cars marked as reserved, and only when the request says it is a VIP call. The other strategies skip reserved cars by a shared filter. The `Dispatcher`, `Car` movement and the existing rules are not edited, which is the point of the list.\n\nAsk what happens when no reserved car is free: either the call waits, or it falls through to the normal rules. That is one line in the strategy, and you should say which you chose.", trap: "Adding a `riderType` check inside every strategy. The same condition is repeated and one of the copies gets forgotten." },
+      { id: "extend-maintenance", q: "Extend it: a car goes out of service.", a: "Give `Car` an in-service flag and have every strategy ignore cars that are not in service, through the shared `nearest` helper. A car taken out of service finishes the stops it already has, takes no new ones, and the dispatcher keeps it in the list so its riders and queued stops are not lost.\n\nBringing it back is flipping the flag. Both the flag and the pick run under the same dispatcher lock, so a car cannot be chosen at the moment it is being taken out.", trap: "Removing the car from the list. Its current riders and queued stops disappear with it." },
+    ],
+  },
+  {
+    id: "lldlru",
+    title: "LLD: LRU cache with TTL",
+    summary: `Design an in-memory cache of fixed size ${LRU.capacity}: \`get\` and \`put\` are O(1), the least recently used entry is dropped when the cache is full, and each entry also expires ${LRU.ttl} ticks after it was last put. The answer is a hash map for lookup and a doubly linked list for recency order. Expiry is checked lazily, when an entry is read, using a logical clock passed in so every run is the same.`,
+    points: [
+      "**Why two structures:** a hash map finds an entry in O(1) but has no order. A doubly linked list keeps the order and moves or removes a node in O(1) once you hold it. The map stores the node, so you get both. This is the LeetCode 146 problem \"LRU Cache\", whose solution is in the solve sheet.",
+      "**Sentinel head and tail:** two dummy nodes at the ends mean unlinking or inserting never checks for null. The front is the most recently used and the node before the tail is the next victim.",
+      "**Get and put:** a get that hits moves the node to the front. A put of a new key adds at the front and, if the cache was full, removes the node before the tail and its map entry first. A put of an existing key updates the value and the expiry and moves it to the front.",
+      "**Lazy expiry:** each node stores `now + ttl` when it is put. A get that finds a node past its time removes it and reports a miss. No timer runs, so there is nothing to race with, but an expired entry that nobody reads still takes a slot until it is read or evicted.",
+      "**Thread-safe wrapper:** the map and the list change together, so a wrapper puts one lock around each `get` and `put`. Even a get writes, because it moves the node, so a read lock would not be enough.",
+    ],
+    diagram: `classDiagram
+  class SafeLruCache {
+    -lock
+    +get(key, now)
+    +put(key, value, now)
+  }
+  class LruCache {
+    -map
+    -head
+    -tail
+    +get(key, now)
+    +put(key, value, now)
+  }
+  class Node {
+    key
+    value
+    expiresAt
+  }
+  SafeLruCache --> LruCache
+  LruCache --> Node`,
+    caption: "The wrapper only adds the lock. The cache holds the map from key to node and the list the nodes sit in, with a head and a tail that never hold data.",
+    table: { head: ["Operation", "Map", "List", "Cost"], rows: [
+      ["get hit", "find node", "unlink, add at front", "O(1)"],
+      ["get expired", "find node, erase", "unlink", "O(1)"],
+      ["put new, full", "erase victim, insert", "unlink node before tail, add at front", "O(1)"],
+      ["put existing", "find node, update value and expiry", "unlink, add at front", "O(1)"],
+    ] },
+    code: {
+      file: "LRU cache with TTL: map plus doubly linked list, and a locked wrapper",
+      java: `import java.util.*;
+import java.util.function.BiConsumer;
+
+public class LruDemo {
+    static class Node {
+        final String key;
+        int value, expiresAt;
+        Node prev, next;
+        Node(String key, int value, int expiresAt) { this.key = key; this.value = value; this.expiresAt = expiresAt; }
+    }
+
+    static class LruCache {
+        private final int capacity, ttl;
+        private final Map<String, Node> map = new HashMap<>();
+        private final Node head = new Node(null, 0, 0), tail = new Node(null, 0, 0);   // sentinels: no null checks
+        private final BiConsumer<String, String> onRemove;
+        LruCache(int capacity, int ttl, BiConsumer<String, String> onRemove) {
+            this.capacity = capacity; this.ttl = ttl; this.onRemove = onRemove;
+            head.next = tail; tail.prev = head;
+        }
+        private void unlink(Node n) { n.prev.next = n.next; n.next.prev = n.prev; }
+        private void addFront(Node n) { n.prev = head; n.next = head.next; head.next.prev = n; head.next = n; }
+
+        Integer get(String key, int now) {
+            Node n = map.get(key);
+            if (n == null) return null;
+            if (now >= n.expiresAt) {                             // lazy expiry: checked only when read
+                unlink(n); map.remove(key); onRemove.accept(key, "expired");
+                return null;
+            }
+            unlink(n); addFront(n);
+            return n.value;
+        }
+        void put(String key, int value, int now) {
+            Node n = map.get(key);
+            if (n != null) { n.value = value; n.expiresAt = now + ttl; unlink(n); addFront(n); return; }
+            if (map.size() == capacity) {
+                Node victim = tail.prev;                          // least recently used
+                unlink(victim); map.remove(victim.key); onRemove.accept(victim.key, "evicted");
+            }
+            n = new Node(key, value, now + ttl);
+            map.put(key, n); addFront(n);
+        }
+        String order() {
+            StringBuilder sb = new StringBuilder();
+            for (Node n = head.next; n != tail; n = n.next) sb.append(n == head.next ? "" : " ").append(n.key);
+            return sb.toString();
+        }
+    }
+
+    static class SafeLruCache {                                   // one lock: get also writes, so every call takes it
+        private final LruCache cache;
+        SafeLruCache(LruCache cache) { this.cache = cache; }
+        synchronized Integer get(String key, int now) { return cache.get(key, now); }
+        synchronized void put(String key, int value, int now) { cache.put(key, value, now); }
+        synchronized String order() { return cache.order(); }
+    }
+
+    static final int[] counts = new int[2];                       // evicted, expired
+    static final SafeLruCache cache = new SafeLruCache(new LruCache(${LRU.capacity}, ${LRU.ttl}, (key, why) -> {
+        System.out.println("  " + why + " " + key);
+        counts[why.equals("evicted") ? 0 : 1]++;
+    }));
+
+    static void put(String key, int value, int now) {
+        System.out.println("put " + key + "=" + value + " @" + now);
+        cache.put(key, value, now);
+    }
+    static void get(String key, int now) {
+        System.out.println("get " + key + " @" + now);
+        Integer v = cache.get(key, now);
+        System.out.println("  = " + (v == null ? "miss" : v));
+    }
+
+    public static void main(String[] args) {
+        ${LRU.ops.map((o) => (o.op === "put" ? `put("${o.k}", ${o.v}, ${o.t});` : `get("${o.k}", ${o.t});`)).join("\n        ")}
+        System.out.println("evicted " + counts[0] + ", expired " + counts[1]);
+        System.out.println("newest first: " + cache.order());
+    }
+}`,
+      cpp: `#include <functional>
+#include <iostream>
+#include <memory>
+#include <mutex>
+#include <optional>
+#include <string>
+#include <unordered_map>
+
+struct Node {
+    std::string key;
+    int value = 0;
+    int expiresAt = 0;
+    Node* prev = nullptr;
+    Node* next = nullptr;
+};
+
+class LruCache {
+public:
+    using Listener = std::function<void(const std::string&, const char*)>;
+    LruCache(size_t capacity, int ttl, Listener onRemove) : capacity_(capacity), ttl_(ttl), onRemove_(std::move(onRemove)) {
+        head_.next = &tail_; tail_.prev = &head_;                 // sentinels: no null checks
+    }
+    LruCache(const LruCache&) = delete;                           // the nodes point at head_ and tail_
+    LruCache& operator=(const LruCache&) = delete;
+
+    std::optional<int> get(const std::string& key, int now) {
+        auto it = map_.find(key);
+        if (it == map_.end()) return std::nullopt;
+        Node* n = it->second.get();
+        if (now >= n->expiresAt) {                                // lazy expiry: checked only when read
+            unlink(n);
+            std::string k = key;
+            map_.erase(it);
+            onRemove_(k, "expired");
+            return std::nullopt;
+        }
+        unlink(n); addFront(n);
+        return n->value;
+    }
+    void put(const std::string& key, int value, int now) {
+        auto it = map_.find(key);
+        if (it != map_.end()) {
+            Node* n = it->second.get();
+            n->value = value; n->expiresAt = now + ttl_;
+            unlink(n); addFront(n);
+            return;
+        }
+        if (map_.size() == capacity_) {
+            Node* victim = tail_.prev;                            // least recently used
+            std::string k = victim->key;
+            unlink(victim);
+            map_.erase(k);
+            onRemove_(k, "evicted");
+        }
+        auto n = std::make_unique<Node>();
+        n->key = key; n->value = value; n->expiresAt = now + ttl_;
+        addFront(n.get());
+        map_[key] = std::move(n);
+    }
+    std::string order() const {
+        std::string s;
+        for (const Node* n = head_.next; n != &tail_; n = n->next) s += (n == head_.next ? "" : " ") + n->key;
+        return s;
+    }
+private:
+    static void unlink(Node* n) { n->prev->next = n->next; n->next->prev = n->prev; }
+    void addFront(Node* n) { n->prev = &head_; n->next = head_.next; head_.next->prev = n; head_.next = n; }
+
+    size_t capacity_;
+    int ttl_;
+    Listener onRemove_;
+    std::unordered_map<std::string, std::unique_ptr<Node>> map_;
+    Node head_, tail_;
+};
+
+class SafeLruCache {                                              // one lock: get also writes, so every call takes it
+public:
+    SafeLruCache(size_t capacity, int ttl, LruCache::Listener on) : cache_(capacity, ttl, std::move(on)) {}
+    std::optional<int> get(const std::string& key, int now) { std::lock_guard<std::mutex> g(lock_); return cache_.get(key, now); }
+    void put(const std::string& key, int value, int now) { std::lock_guard<std::mutex> g(lock_); cache_.put(key, value, now); }
+    std::string order() { std::lock_guard<std::mutex> g(lock_); return cache_.order(); }
+private:
+    std::mutex lock_;
+    LruCache cache_;
+};
+
+int main() {
+    int evicted = 0, expired = 0;
+    SafeLruCache cache(${LRU.capacity}, ${LRU.ttl}, [&](const std::string& key, const char* why) {
+        std::cout << "  " << why << " " << key << "\\n";
+        (std::string(why) == "evicted" ? evicted : expired)++;
+    });
+    auto put = [&](const std::string& key, int value, int now) {
+        std::cout << "put " << key << "=" << value << " @" << now << "\\n";
+        cache.put(key, value, now);
+    };
+    auto get = [&](const std::string& key, int now) {
+        std::cout << "get " << key << " @" << now << "\\n";
+        auto v = cache.get(key, now);
+        std::cout << "  = " << (v ? std::to_string(*v) : "miss") << "\\n";
+    };
+    ${LRU.ops.map((o) => (o.op === "put" ? `put("${o.k}", ${o.v}, ${o.t});` : `get("${o.k}", ${o.t});`)).join("\n    ")}
+    std::cout << "evicted " << evicted << ", expired " << expired << "\\n";
+    std::cout << "newest first: " << cache.order() << "\\n";
+}`,
+    },
+    cards: [
+      { id: "structure", q: "Why a hash map and a doubly linked list, and why sentinels?", a: `A map alone gives O(1) lookup but no order, and a list alone gives order but O(n) lookup. The map stores a pointer to each node, so a get finds the node in O(1) and the doubly linked list unlinks it and moves it to the front in O(1). A singly linked list cannot unlink a node without finding its previous one. In the program the cache of ${LRU.capacity} ends as "${lr.newest.join(" ")}" newest first.\n\nTwo **sentinel** nodes, a head and a tail that hold no data, remove every null check: the first and last real node always have a neighbour. The LeetCode 146 solution "LRU Cache" in the solve sheet uses the same shape, without the expiry.`, trap: "A singly linked list, or an array that shifts on every access. Moving a node becomes O(n) and the design is no better than a scan." },
+      { id: "lazy-ttl", q: "How do you add a TTL, and why check it lazily?", a: `Store \`now + ttl\` in the node when it is put, and compare on a get: if \`now\` is at or past it, remove the node and report a miss. In the program the TTL is ${LRU.ttl} ticks, so ${lr.expiries.map((k) => `\`${k}\``).join(" and ")} were found expired when read, and counted as ${lr.expired} expiries. The clock is passed in as \`now\`, so the same calls always print the same lines and tests need no sleeping.\n\nNo timer thread means no extra race and no cost when nobody reads. The price is that an expired entry nobody reads keeps its slot: in the program an expired \`c\` still holds a slot when \`f\` is put, so the entry that is evicted is ${lr.evictions.slice(-1).map((k) => `\`${k}\``)[0]}, which is still valid, because it was the least recently used.`, trap: "Checking expiry only in a background sweep. A read can return a stale value in the gap, and the sweep thread needs the lock too." },
+      { id: "locking", q: "How do you make it thread-safe, and why not a read lock?", a: "The map and the list must change together, so one lock wraps `get` and `put` in a small wrapper class: `synchronized` methods in Java, a `std::mutex` with `lock_guard` in C++. A `get` is not a read-only call here, because a hit moves the node to the front and an expired hit removes it, so even gets write to the list.\n\nThe race without the lock: two threads call `put` on a full cache, both see it full, and both unlink the same victim, so the list is corrupted. The programs call the wrapper from one thread so the lines are the same every time, but the lock is real in both. If one lock becomes the limit, split the cache into shards by key hash, each with its own lock and list.", trap: "Using `ConcurrentHashMap` and calling it safe. The map is, but the list that holds the order is not, and the two can disagree." },
+      { id: "extend-lfu", q: "Extend it: least frequently used instead of least recently used.", a: "Make eviction a small `EvictionPolicy` with `onGet`, `onPut` and `victim`. LRU is the list as it is. LFU keeps a count for each key and groups keys by count, one list per count, with the lowest count remembered, so the victim is the oldest key in the lowest-count list, still O(1). The map, the TTL and the lock do not change.\n\nSay what you do on a tie, here the least recently used among the lowest count, and note that an old popular key can stay forever, so some systems decay the counts.", trap: "Copying the whole cache class for LFU. The map, TTL and locking are duplicated and the two copies drift apart." },
+      { id: "extend-ttl", q: "Extend it: a different TTL for each entry, and expired entries that free their slot.", a: "Add an optional `ttl` parameter to `put` and store the expiry in the node, which the node already does. To free slots without waiting for a read, keep a **min-heap of expiry times** (with the key), and at the start of each `put` pop the entries whose time has passed. That costs O(log n) per entry, not O(1), and an entry that was updated needs its old heap item ignored or removed.\n\nA background sweeper thread is the other option, and it must take the same lock. Lazy expiry plus a sweep at put time is usually enough and has no extra thread.", trap: "One timer or thread per entry. A cache of a million entries makes a million timers, and each one needs the lock." },
     ],
   },
 ];

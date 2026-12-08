@@ -1,9 +1,9 @@
 // Step-by-step versions of the low-level design chapters (method, patterns and the LLD cases). Merged by design.ts.
 // Numbers come from LLD in design-calc.ts, never typed by hand.
-import { BLOCK_FRAME, BOOKING, bookingPlan, SPLIT, splitPlan, framed, LLD, LLD_FRAME, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
+import { BLOCK_FRAME, BOOKING, bookingPlan, ELEVATOR, elevatorPlan, LRU, lruPlan, SPLIT, splitPlan, framed, LLD, LLD_FRAME, PARKING, parkingFee, VENDING, vendingChange } from "./design-calc.ts";
 import type { Step } from "./types.ts";
 
-const bp = bookingPlan(), sp = splitPlan();
+const bp = bookingPlan(), sp = splitPlan(), ep = elevatorPlan(), lr = lruPlan();
 
 export const STEPS_D: Record<string, Step[]> = {
   lldmethod: framed(BLOCK_FRAME, [
@@ -59,5 +59,23 @@ export const STEPS_D: Record<string, Step[]> = {
     "The shared state is the balance array. If two expenses are added at once, a read-modify-write on a balance can lose an update, so `addExpense` and `settle` run under one lock per group (`synchronized` in Java, a `std::mutex` in C++), and the balances never show half an expense. The programs call it from one thread to keep the output fixed.",
     `Split by shares is a new strategy. Several groups are one \`Group\` per id, each with its own lock. Foreign currency converts to one group currency when the expense is added, with the rate stored. Greedy is not always the fewest transfers: for ${SPLIT.hard.join(", ")} it takes ${sp.hardGreedy} but ${sp.hardBest} is possible.`,
     `"Each bill is a strategy that returns integer shares, and each person has one balance. Settling is greedy, so at most n-1 transfers, and I would say it is not always the minimum. The main prints the shares, the balances and the transfers."`,
+  ]),
+  lldelevator: framed(LLD_FRAME, [
+    `Run ${ELEVATOR.cars.length} cars in a building of ${ELEVATOR.floors} floors: a rider presses up or down on a floor and the system sends one car. Confirm that only hall calls are in scope, that cars move only when asked, and what happens when a car is out of service. The program prints which car is sent for each of ${ELEVATOR.requests.length} requests.`,
+    "`Car` has a name, floor, direction, target and a count of queued stops. `Request` has a floor and the direction the rider wants. `Strategy` picks a car and updates it, and `Dispatcher` owns the cars and an ordered list of strategies.",
+    "`Dispatcher.dispatch(request)` asks each strategy in order and uses the first car one returns, then calls that strategy's `assign`. `report()` prints each car's state. A strategy returns nothing when it has no car, so the next one is tried.",
+    `**Strategy** with an ordered chain: nearest idle car, then SCAN (a car already moving the rider's way that has not passed the floor), then the nearest car, which queues the stop. The requests go to ${ep.lines.map((l) => `${l.car} by ${l.by}`).join(", ")}. SCAN is the same idea as the OS chapter "File systems and disk scheduling".`,
+    "The shared state is every car's direction and target. Two riders pressing at once could both see the same car as idle and both send it. So `dispatch` and `report` run under **one lock on the dispatcher** (`synchronized` in Java, a `std::mutex` in C++), and the pick and the update happen together. The programs call it from one thread to keep the output fixed.",
+    "A VIP or service car is a new strategy at the front of the chain. A car going out of service is a flag that every strategy skips, and the car keeps its current stops. Real stops per direction need a sorted set on each car, which the program replaces with a counter.",
+    "\"The car choice is a strategy in a list: nearest idle, then SCAN, then nearest. The dispatcher picks and updates under one lock. The main prints which car takes each request and the final state of the cars.\"",
+  ]),
+  lldlru: framed(LLD_FRAME, [
+    `Build a cache of ${LRU.capacity} entries with O(1) get and put, least recently used eviction, and a TTL of ${LRU.ttl} ticks from the last put. Confirm that time is a logical clock passed in, that expiry may be lazy, and that the cache is shared by threads. The same problem without TTL is LeetCode 146, "LRU Cache", in the solve sheet.`,
+    "`Node` holds key, value, expiry and two links. `LruCache` holds a map from key to node and a doubly linked list with a head and a tail sentinel. `SafeLruCache` wraps it with a lock. A listener reports every eviction and expiry.",
+    "`get(key, now)` returns the value and moves the node to the front, or removes an expired node and misses. `put(key, value, now)` updates or adds at the front and, when full, first removes the node before the tail. Every operation is O(1).",
+    `No pattern beyond the data structure: the map points into the list, and the sentinels remove null checks. Expiry is lazy, so the program finds ${lr.expiries.length} expired entries only when they are read, and evicts ${lr.evictions.join(" and ")}. An observer-style listener keeps printing out of the cache.`,
+    "The shared state is the map and the list, which must change together, and even `get` writes by moving a node. So `SafeLruCache` puts **one lock** around `get` and `put` (`synchronized` in Java, a `std::mutex` in C++); without it two puts on a full cache can unlink the same victim. Shard by key hash if one lock is too slow. The programs use one thread for a fixed output.",
+    "LFU is a different eviction policy behind the same calls. A per-entry TTL goes on the node, with a min-heap of expiry times if expired entries must free their slots at once. In Java, `LinkedHashMap` with access order and `removeEldestEntry` is the library shortcut, but the interviewer expects the list written by hand.",
+    "\"A map from key to node plus a doubly linked list with sentinels gives O(1) for both calls. A TTL is an expiry in the node, checked when read. One lock wraps get and put because get moves the node. The main prints evictions and expiries.\"",
   ]),
 };

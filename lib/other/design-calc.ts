@@ -136,3 +136,61 @@ export const splitPlan = () => {
   SPLIT.expenses.forEach((e, k) => { net[e.payer] += e.total; shares[k].forEach((s, i) => { net[i] -= s; }); });
   return { shares, net, transfers: settle(net), hardGreedy: settle(SPLIT.hard).length, hardBest: fewestTransfers(SPLIT.hard) };
 };
+
+/** Elevator scenario: cars with a floor, requests that arrive one after another (cars have not moved yet), `up` is the direction the rider wants. */
+export const ELEVATOR = {
+  floors: 10,
+  cars: [{ name: "A", floor: 0 }, { name: "B", floor: 8 }],
+  requests: [{ floor: 3, up: true }, { floor: 2, up: false }, { floor: 2, up: true }, { floor: 9, up: false }],
+};
+/** The dispatch rule as the programs run it: nearest idle car, else the nearest car already moving in the rider's direction toward the floor (SCAN), else the nearest car, which queues the stop. Ties go to the lowest index. */
+export const elevatorPlan = () => {
+  type Car = { name: string; floor: number; dir: number; target: number; queued: number };
+  const cars: Car[] = ELEVATOR.cars.map((c) => ({ name: c.name, floor: c.floor, dir: 0, target: c.floor, queued: 0 }));
+  const nearest = (list: Car[], f: number) => list.reduce<Car | null>((b, c) => (b === null || Math.abs(c.floor - f) < Math.abs(b.floor - f) ? c : b), null);
+  const lines = ELEVATOR.requests.map((r) => {
+    const d = r.up ? 1 : -1;
+    const idle = nearest(cars.filter((c) => c.dir === 0), r.floor);
+    const scan = nearest(cars.filter((c) => c.dir === d && (d > 0 ? c.floor <= r.floor : c.floor >= r.floor)), r.floor);
+    let car: Car, by: string;
+    if (idle) { car = idle; by = "nearest idle"; car.dir = Math.sign(r.floor - car.floor); car.target = r.floor; }
+    else if (scan) { car = scan; by = "scan"; car.target = d > 0 ? Math.max(car.target, r.floor) : Math.min(car.target, r.floor); }
+    else { car = nearest(cars, r.floor)!; by = "nearest"; car.queued++; }
+    return { car: car.name, by, line: `floor ${r.floor} ${r.up ? "up" : "down"} -> car ${car.name} (${by})` };
+  });
+  const dirName = (d: number) => (d > 0 ? "up" : d < 0 ? "down" : "idle");
+  return { lines, final: cars.map((c) => `car ${c.name}: floor ${c.floor}, ${dirName(c.dir)}, target ${c.target}, queued ${c.queued}`) };
+};
+
+/** LRU cache scenario: logical clock `t`, an entry lives `ttl` ticks from its last put. */
+export const LRU = {
+  capacity: 3, ttl: 5,
+  ops: [
+    { op: "put", k: "a", v: 1, t: 0 }, { op: "put", k: "b", v: 2, t: 1 }, { op: "put", k: "c", v: 3, t: 2 },
+    { op: "get", k: "a", v: 0, t: 3 }, { op: "put", k: "d", v: 4, t: 4 }, { op: "get", k: "b", v: 0, t: 5 },
+    { op: "get", k: "c", v: 0, t: 6 }, { op: "get", k: "a", v: 0, t: 7 }, { op: "put", k: "e", v: 5, t: 8 },
+    { op: "put", k: "f", v: 6, t: 8 }, { op: "get", k: "c", v: 0, t: 9 },
+  ] as { op: "put" | "get"; k: string; v: number; t: number }[],
+};
+/** What the LRU programs print, worked out with an array kept newest first (a different structure from the programs' list and map). Expiry is lazy: an entry that is past its time stays until it is read or becomes the eviction victim. */
+export const lruPlan = () => {
+  let order: { k: string; v: number; exp: number }[] = [];
+  const lines: string[] = []; let evicted = 0, expired = 0;
+  for (const o of LRU.ops) {
+    lines.push(o.op === "put" ? `put ${o.k}=${o.v} @${o.t}` : `get ${o.k} @${o.t}`);
+    const i = order.findIndex((e) => e.k === o.k);
+    if (o.op === "get") {
+      if (i >= 0 && o.t >= order[i].exp) { order.splice(i, 1); expired++; lines.push(`  expired ${o.k}`); lines.push("  = miss"); }
+      else if (i < 0) lines.push("  = miss");
+      else { const [e] = order.splice(i, 1); order.unshift(e); lines.push(`  = ${e.v}`); }
+    } else {
+      if (i >= 0) order.splice(i, 1);
+      else if (order.length === LRU.capacity) { const v = order.pop()!; evicted++; lines.push(`  evicted ${v.k}`); }
+      order.unshift({ k: o.k, v: o.v, exp: o.t + LRU.ttl });
+    }
+  }
+  lines.push(`evicted ${evicted}, expired ${expired}`, `newest first: ${order.map((e) => e.k).join(" ")}`);
+  const evictions = lines.filter((l) => l.startsWith("  evicted ")).map((l) => l.slice(10));
+  const expiries = lines.filter((l) => l.startsWith("  expired ")).map((l) => l.slice(10));
+  return { lines, evicted, expired, evictions, expiries, size: order.length, newest: order.map((e) => e.k) };
+};
