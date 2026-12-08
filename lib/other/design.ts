@@ -2,15 +2,24 @@ import type { Subject } from "./types";
 import { MORE_A } from "./design-more.ts";
 import { MORE_B } from "./design-more2.ts";
 import { MORE_ML } from "./design-ml.ts";
+import { MORE_LLD } from "./design-lld.ts";
 import { DESIGN_PLAY } from "./flows-play-design.ts";
 import { EXTRA } from "./design-extra.ts";
+import { PUSH } from "./design-follow.ts";
 import { READING } from "./design-reading.ts";
-import { NEEDS } from "./design-roadmap.ts";
+import { CORE, NEEDS } from "./design-roadmap.ts";
+import { fmt, perSec } from "./design-calc.ts";
 import { STEPS_A } from "./design-steps-a.ts";
 import { STEPS_B } from "./design-steps-b.ts";
 import { STEPS_C } from "./design-steps-c.ts";
+import { STEPS_D } from "./design-steps-d.ts";
 
-const STEPS = { ...STEPS_A, ...STEPS_B, ...STEPS_C };
+// A small resume project: 2,000 users a day, 25 requests each. Times 100 for the own-project card.
+const OWN_USERS = 2_000, OWN_REQS = 25;
+const OWN_DAILY = OWN_USERS * OWN_REQS;
+const OWN_NOW = perSec(OWN_DAILY).toFixed(1), OWN_100X = fmt(perSec(OWN_DAILY * 100));
+
+const STEPS = { ...STEPS_A, ...STEPS_B, ...STEPS_C, ...STEPS_D };
 
 const BASE: Subject = {
   id: "design",
@@ -31,6 +40,7 @@ const BASE: Subject = {
         "**High-level design (10 min):** client, load balancer, services, storage, cache, queue. One request traced end to end.",
         "**Deep dive (15 min):** the hard part: the hot key, the fan-out, the consistency rule. Offer two options and pick one.",
         "**Wrap up (5 min):** bottlenecks, failure modes, monitoring, what you would build next.",
+        "**Campus round (20 to 30 min):** a working single-server design, the API, the schema with its keys and indexes, one scaling step justified by a number, and one deep dive. Skip consensus and exactly-once delivery unless the interviewer asks.",
       ],
       diagram: `flowchart TB
   R["requirements: features, scale, latency, consistency"]:::hot --> E["estimates: QPS, storage, bandwidth"]
@@ -44,6 +54,9 @@ const BASE: Subject = {
         { id: "clarify", q: "What do you ask before designing anything?", a: "Who uses it and how many (daily active users, peak vs average), what the core actions are and their read to write ratio, how fresh data must be (can a like count be a few seconds stale?), latency targets for the main path, and what must never be lost. Then confirm what is out of scope so you do not design analytics nobody asked for." },
         { id: "functional", q: "Functional vs non-functional requirements?", a: "Functional requirements are features: \"users can post a photo\", \"followers see it in their feed\". Non-functional requirements are qualities: availability (99.9% or 99.99%), latency (p99 under 200 ms), consistency, durability, cost. The non-functional ones drive the architecture; two systems with the same features can look nothing alike." },
         { id: "start-simple", q: "Why start with a single-server design?", a: "It shows you can build something that works, and it gives you a baseline to scale from. Then you add each component (load balancer, cache, replica, queue) only when an estimate or a requirement demands it, and you say which number forced it. Jumping straight to fifty microservices reads as pattern matching.", trap: "Naming technologies (\"use Kafka, Cassandra, Redis\") without saying which requirement each one serves." },
+        { id: "campus-bar", q: "What does a new-grad design round expect from you?", a: "Not a planet-scale architecture. They want to see that you can ask what to build, get a simple design working on one server, and explain it clearly. So: the main API, a schema with primary keys and the indexes your queries need, one scaling step you can justify with a number (a cache, a read replica, a queue), and one deep dive where you compare two options and pick one. Say what you would not build yet. Consensus protocols and exactly-once delivery are rarely expected.", trap: "Drawing twenty boxes and never saying which request goes through which." },
+        { id: "own-project", q: "Scale your own project to 100 times its users: where do you start?", a: `Take the usual resume app: login, a SQL database, a cache, file upload and a deploy. Walk it through the steps.\n\n- **Requirements:** keep the features, add a target such as p99 under 300 ms and no lost uploads.\n- **Estimates:** say ${fmt(OWN_USERS)} users a day at ${OWN_REQS} requests each is about ${OWN_NOW} requests per second, so one server is plenty. At 100 times it is about ${OWN_100X} per second at the average, and peak is 2 to 10 times that.\n- **API:** same endpoints, but add pagination and rate limits per user.\n- **Data model:** check the indexes on your slowest queries first; most apps break there before anything else.\n- **High-level design:** several stateless app servers behind a load balancer, sessions in a shared store or signed tokens, a cache in front of hot reads, uploads straight to object storage, not through your server.\n- **Deep dive:** pick what the numbers say breaks first, usually the database read path, so add a replica or cache and say what goes stale.\n- **Trade-offs:** one region, simple deploys, and you name monitoring and backups as the next step.`, trap: "Saying microservices or Kubernetes first, instead of finding the part of your own app that breaks first." },
+        { id: "unknown-tech", q: "The interviewer names a tool you have never used. What do you say?", a: "Say so, then reason from its category. For example: \"I have not used Kafka, but a durable log gives us replay and ordered partitions, so I would use it where consumers need to read the same events at their own pace.\" Then state what you would check: ordering scope, retention, and what happens when a consumer is slow. Same for a database you do not know: name whether it behaves like a key-value store, a document store or a relational one, and what that means for your queries. Honesty plus a sound guess about the category scores better than a bluff.", trap: "Bluffing about features of a tool you have not used; one follow-up exposes it." },
       ],
     },
     {
@@ -974,7 +987,7 @@ print(b)`,
         ["Unique IDs", "one auto-increment database is a bottleneck", "Snowflake IDs: time + machine + sequence, or UUIDv7"],
         ["Top K trending", "exact counts for every item do not fit in memory", "Count-Min Sketch + a heap, per time window"],
         ["Distinct users", "storing every user id per day", "HyperLogLog: about 12 KB for billions, about 1% error"],
-        ["Nearby search", "scanning every point", "geohash, quadtree or H3 cells"],
+        ["Nearby search", "scanning every point", "geohash, quadtree or H3 cells (proximity search is taught later in Proximity service)"],
         ["Exactly-once effects", "retries and redeliveries", "idempotency keys and dedupe tables"],
       ] },
       diagram: `flowchart TB
@@ -1297,26 +1310,40 @@ print("all rules ok")`,
 // The full subject: the chapters above plus those in design-more*.ts, with the additions from design-extra.ts merged in,
 // in teaching order. Every chapter id must appear in ORDER exactly once.
 const ORDER = [
-  "approach", "estimation", "growth",
-  "scaling", "caching", "data", "consistency", "kvstore", "ids", "queues", "mq", "ratelimit", "reliability",
-  "url", "crawler", "notifications", "feed", "messaging", "typeahead", "video", "storage",
-  "proximity", "nearby", "maps", "metrics", "adclick", "hotel", "email", "objectstore", "leaderboard", "payments", "wallet", "exchange",
-  "ride", "tickets", "docs", "live", "delivery", "tricky", "production",
+  "approach", "estimation", "growth", "lldmethod", "lldpatterns", "lldparking", "lldvending", "lldbooking", "lldsplit", "lldelevator", "lldlru",
+  "scaling", "caching", "data", "dbpick", "consistency", "ids", "queues", "ratelimit", "apibasics", "reliability",
+  "url", "crawler", "notifications", "feed", "messaging", "typeahead", "video", "storage", "tricky",
+  "proximity", "nearby", "maps", "kvstore", "mq", "metrics", "adclick", "hotel", "email", "objectstore", "leaderboard", "payments", "wallet", "exchange",
+  "ride", "tickets", "docs", "live", "delivery", "production",
   "mlframe", "mlrecs", "mlsearch", "mlads", "mlplatform", "mlllm",
 ];
-const ALL = new Map([...BASE.chapters, ...MORE_A, ...MORE_B, ...MORE_ML].map((c) => [c.id, c]));
+const ALL = new Map([...BASE.chapters, ...MORE_A, ...MORE_B, ...MORE_ML, ...MORE_LLD].map((c) => [c.id, c]));
 if (ALL.size !== ORDER.length || ORDER.some((id) => !ALL.has(id))) throw new Error("design: ORDER and the chapter list differ");
 // the roadmap: every chapter lists what it needs, and only chapters that come earlier in ORDER
 ORDER.forEach((id, i) => { if (!NEEDS[id]) throw new Error(`design: ${id} has no roadmap entry`); for (const n of NEEDS[id]) if (!(ORDER.indexOf(n) >= 0 && ORDER.indexOf(n) < i)) throw new Error(`design: ${id} needs ${n}, which must come before it`); });
+for (const id of CORE) for (const n of NEEDS[id] ?? []) if (!CORE.has(n)) throw new Error(`design: core chapter ${id} needs stretch ${n}`);
 if (Object.keys(NEEDS).length !== ORDER.length) throw new Error("design: roadmap names a chapter that does not exist");
+
+// follow-ups and traps (design-follow.ts) must name real chapters and cards, and never replace a trap the card already has
+for (const [ch, m] of Object.entries(PUSH)) {
+  const c = ALL.get(ch);
+  if (!c) throw new Error(`design-follow: unknown chapter ${ch}`);
+  const cards = [...c.cards, ...(EXTRA[ch]?.cards ?? [])];
+  for (const [id, v] of Object.entries(m)) {
+    const k = cards.find((x) => x.id === id);
+    if (!k) throw new Error(`design-follow: ${ch} has no card ${id}`);
+    if (k.trap && v.trap) throw new Error(`design-follow: ${ch}/${id} already has a trap`);
+  }
+}
 
 export const DESIGN: Subject = {
   ...BASE,
-  parts: [["Interview basics", "approach"], ["Building blocks", "scaling"], ["Classic designs", "url"], ["Advanced designs", "proximity"], ["Real-world case studies", "ride"], ["ML system design", "mlframe"]],
+  parts: [["Interview basics", "approach"], ["Low-level design", "lldmethod"], ["Building blocks", "scaling"], ["Classic designs", "url"], ["Advanced designs", "proximity"], ["Real-world case studies", "ride"], ["ML system design", "mlframe"]],
   chapters: ORDER.map((id) => {
     const c = ALL.get(id)!, x = EXTRA[id], read = READING[id];
-    const merged = x ? { ...c, points: [...(c.points ?? []), ...(x.points ?? [])], cards: [...c.cards, ...x.cards] } : c;
+    const base = x ? { ...c, points: [...(c.points ?? []), ...(x.points ?? [])], cards: [...c.cards, ...x.cards] } : c;
+    const merged = PUSH[id] ? { ...base, cards: base.cards.map((k) => ({ ...k, ...PUSH[id][k.id] })) } : base;
     const play = c.play ?? DESIGN_PLAY[id], steps = STEPS[id];
-    return { ...merged, ...(read ? { read } : {}), ...(play ? { play } : {}), ...(steps ? { steps } : {}), needs: NEEDS[id] };
+    return { ...merged, ...(read ? { read } : {}), ...(play ? { play } : {}), ...(steps ? { steps } : {}), needs: NEEDS[id], core: CORE.has(id) };
   }),
 };

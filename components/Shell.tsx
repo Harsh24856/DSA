@@ -7,6 +7,7 @@ import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/
 import { CloudCheck, CloudSlash, GearSix, MagnifyingGlass } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { diffDays, parse } from "@/lib/logic";
+import { DESIGN_MINUTES } from "@/lib/practice";
 import { Settings } from "./Settings";
 import { SolveProvider } from "./SolvePanel";
 import { LookLayer } from "./LookLayer";
@@ -30,7 +31,7 @@ const DESIGN = "/other/design";
 const STANDALONE = ["/auth", "/welcome", "/privacy", "/terms"];
 const isAppPath = (p: string) => p === "/" || ["/analytics", "/patterns", "/problems", "/drill", "/mock", "/genai", "/other", "/syntax"].some((a) => p === a || p.startsWith(a + "/"));
 const EASE = [0.22, 1, 0.36, 1] as const;
-const SEARCH_NAV = [...NAV.filter((n) => n.href !== "/drill"), { href: "/drill", label: "Pattern drill" }, { href: "/mock", label: "Mock OA" }, { href: "/other/oa", label: "CS core OA questions" }, { href: "/syntax", label: "Syntax in six languages" }, { href: "/other/revise", label: "Last-day revision" }, { href: "/other/revise/dsa", label: "DSA cheat sheet" }];
+const SEARCH_NAV = [...NAV.filter((n) => n.href !== "/drill"), { href: "/drill", label: "Pattern drill" }, { href: "/mock", label: "Mock OA" }, { href: "/mock/design", label: `Design round (${DESIGN_MINUTES} minutes)` }, { href: "/other/oa", label: "CS core OA questions" }, { href: "/syntax", label: "Syntax in six languages" }, { href: "/other/revise", label: "Last-day revision" }, { href: "/other/revise/dsa", label: "DSA cheat sheet" }];
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();

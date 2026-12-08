@@ -104,6 +104,8 @@ import { SYNTAX } from "./syntax.ts";
 import { REACT } from "./react.ts";
 import { NODE } from "./node.ts";
 import { DESIGN } from "./design.ts";
+import { CORE } from "./design-roadmap.ts";
+import { pickNext } from "./index.ts";
 import { FLOWS, type BarStep, type Flow, type GridStep, type LaneStep } from "./flows.ts";
 import { TOPIC_FLOWS } from "./flows-dsa.ts";
 import { knobDefaults, PATTERN_PLAY, PLAY_FLOWS, PlayError } from "./flows-play.ts";
@@ -114,7 +116,7 @@ import { compile, joinFiles, type PlayMode } from "./playground/compile.ts";
 import { STARTERS } from "./playground/starters.ts";
 import { OA } from "./oa/index.ts";
 import { COVERAGE } from "./design-coverage.ts";
-import { DESIGN_FRAME } from "./design-calc.ts";
+import { DESIGN_FRAME, LLD_FRAME, btreeDepth, offsetScan } from "./design-calc.ts";
 import { SUBJECTS_ROAD, withNeeds } from "./roadmap.ts";
 import type { SynLang } from "../syntax/topics.ts";
 import { CODE as SYN_CODE, OUT as SYN_OUT, OUT_BY_LANG as SYN_OUT_BY } from "../syntax/code.ts";
@@ -125,6 +127,23 @@ import { CPP_TEMPLATES } from "../revise/cpp.ts";
 import { short } from "../revise/extract.ts";
 import { EXTRAS } from "../genai2/extras/index.ts";
 
+{
+  const mk = (id: string, needs: string[], core: boolean) => ({ id, needs, core });
+  const chs = [mk("a", [], true), mk("s", ["a"], false), mk("b", ["a"], true)];
+  const done = (ids: string[]) => (c: { id: string }) => ids.includes(c.id);
+  assert.equal(pickNext(chs, done([]))?.id, "a");
+  assert.equal(pickNext(chs, done(["a"]))?.id, "b"); // core before an earlier stretch chapter
+  assert.equal(pickNext(chs, done(["a", "b"]))?.id, "s");
+  assert.equal(pickNext(chs, done(["a", "b", "s"])), undefined);
+  assert.equal(pickNext([mk("x", [], false)], done([]))?.id, "x"); // subjects without core still work
+  for (const c of DESIGN.chapters) if (c.core) for (const n of c.needs!) assert.ok(CORE.has(n), `design/${c.id}: core chapter needs stretch ${n}`);
+  for (const id of CORE) assert.ok(DESIGN.chapters.some((c) => c.id === id), `design: core id ${id} is not in ORDER`);
+  assert.equal(btreeDepth(1e9, 500), 4);
+  assert.equal(btreeDepth(1, 500), 0);   // one row: nothing to descend
+  assert.equal(offsetScan(1000, 20), 20020);
+  assert.ok(DESIGN.chapters.find((c) => c.id === "dbpick")?.core, "design/dbpick must be a core chapter");
+  assert.ok(DESIGN.chapters.find((c) => c.id === "apibasics")?.core, "design/apibasics must be a core chapter");
+}
 const SUBJECTS: Subject[] = [OS, DBMS, CN, SQL, OOPS, APTITUDE, SYNTAX, REACT, NODE, DESIGN];
 // further reading: https only, no repeats, and only on chapters that exist
 {
@@ -147,6 +166,24 @@ for (const c of DESIGN.chapters) {
   assert.equal(new Set(c.steps!.map((s) => s.title)).size, 7, `design/${c.id}: step titles repeat`);
   for (const s of c.steps!) assert.ok(s.text.length > 60 && !/NaN|undefined|Infinity/.test(s.text), `design/${c.id}: step "${s.title}" is too short or has a bad number`);
   if (/^(Design|Case study)/.test(c.title) && !c.id.startsWith("ml") || ["mlplatform", "mlllm"].includes(c.id)) assert.deepEqual(c.steps!.map((s) => s.title), [...DESIGN_FRAME], `design/${c.id}: steps must follow the design round`);
+}
+// Interviewer follow-ups: 1 to 2 per card, real questions with spoken answers; the six core HLD chapters have traps everywhere and at least 2 cards with follow-ups
+for (const c of DESIGN.chapters) for (const k of c.cards) if (k.follow) {
+  assert.ok(k.follow.length >= 1 && k.follow.length <= 2, `design/${c.id}/${k.id}: 1 to 2 follow-ups`);
+  for (const f of k.follow) assert.ok(f.q.endsWith("?") && f.a.length > 40, `design/${c.id}/${k.id}: follow-up needs a question and an answer over 40 characters`);
+}
+for (const id of ["url", "feed", "messaging", "ratelimit", "tickets", "typeahead"]) {
+  const c = DESIGN.chapters.find((x) => x.id === id)!;
+  for (const k of c.cards) assert.ok(k.trap, `design/${id}/${k.id}: needs a trap`);
+  assert.ok(c.cards.filter((k) => k.follow).length >= 2, `design/${id}: needs at least 2 cards with follow-ups`);
+}
+
+// Low-level design: the method and patterns chapters exist; every LLD case chapter follows LLD_FRAME and ships a class diagram and both programs
+for (const id of ["lldmethod", "lldpatterns"]) assert.ok(DESIGN.chapters.find((c) => c.id === id)?.core, `design/${id} must be a core chapter`);
+for (const c of DESIGN.chapters) if (c.id.startsWith("lld") && !["lldmethod", "lldpatterns"].includes(c.id)) {
+  assert.deepEqual(c.steps!.map((s) => s.title), [...LLD_FRAME], `design/${c.id}: steps must follow the LLD frame`);
+  assert.ok(c.diagram?.startsWith("classDiagram"), `design/${c.id}: needs a classDiagram`);
+  assert.ok(c.code?.java && c.code?.cpp, `design/${c.id}: needs Java and C++ code`);
 }
 assert.equal(geohash(57.64911, 10.40744, 11), "u4pruydqqvj", "geohash matches the reference implementation");
 assert.deepEqual(matchBuy([{ id: "a", px: 10, qty: 5 }, { id: "b", px: 11, qty: 5 }], 11, 7).fills, [["a", 10, 5], ["b", 11, 2]], "price-time matching");

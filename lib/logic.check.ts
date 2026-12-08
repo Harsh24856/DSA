@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import { afterRevisit, diffDays, mockPick, normQuota, pace, parse, phases, revisitsDue, TAG_TOPIC, todayPlan, upcoming, weakTopics, windowInfo, ymd, type State } from "./logic.ts";
 import { P } from "./problems.ts";
-import { clock, drillRound, hasPuzzle, mockLeft, nextStepOptions, oaRound, patternOptions, puzzleLines, puzzleRight, puzzleSolved, puzzleTiles } from "./practice.ts";
+import { clock, DESIGN_PHASES, drillRound, hasPuzzle, mockLeft, mockPhase, nextStepOptions, oaRound, patternOptions, puzzleLines, puzzleRight, puzzleSolved, puzzleTiles } from "./practice.ts";
 
 const FRI = new Date(2026, 9, 23), SAT = new Date(2026, 9, 24), SUN = new Date(2026, 9, 25), MON = new Date(2026, 9, 26), TUE = new Date(2026, 9, 27);
 const fresh = (): State => ({ done: {}, quota: normQuota() });
@@ -155,6 +155,9 @@ const mock = mockPick(s, todayPlan(s, MON).main, 3, 60, stream(3));
 assert.equal(new Set(mock).size, 3);
 assert.ok(mock.every((i) => P[i][0] === "L" && !s.done[i] && !todayPlan(s, MON).main.includes(i)));
 assert.deepEqual([clock(mockLeft(0, 0)), clock(mockLeft(0, 90 * 60000 + 5)), clock(1)], ["90:00", "0:00", "0:01"]);
+// design round: 45 minutes in six phases
+assert.equal(DESIGN_PHASES.reduce((n, [, m]) => n + m, 0), 45);
+assert.deepEqual([0, 5 * 60000, 25 * 60000 + 1, 45 * 60000, 99 * 60000].map(mockPhase), [0, 1, 4, 6, 6]);
 
 console.log("logic checks pass");
 

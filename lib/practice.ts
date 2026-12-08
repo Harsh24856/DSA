@@ -91,3 +91,9 @@ export function oaRound<T extends { key: string; subject: string }>(pool: T[], m
 export const MOCK_MINUTES = 90;
 export const mockLeft = (start: number, now: number, minutes = MOCK_MINUTES) => Math.max(0, start + minutes * 60000 - now);
 export const clock = (ms: number) => { const t = Math.ceil(ms / 1000), m = Math.floor(t / 60); return `${m}:${String(t % 60).padStart(2, "0")}`; };
+
+/** The 45-minute design round: phase name and minutes (the approach points of the chapter). */
+export const DESIGN_PHASES = [["Requirements", 5], ["Estimates", 5], ["API and data model", 5], ["High-level design", 10], ["Deep dive", 15], ["Wrap up", 5]] as const;
+export const DESIGN_MINUTES = DESIGN_PHASES.reduce((n, [, m]) => n + m, 0);
+/** Index of the phase the clock is in; DESIGN_PHASES.length once the round is over. */
+export const mockPhase = (elapsedMs: number) => { let end = 0; const k = DESIGN_PHASES.findIndex(([, m]) => elapsedMs < (end += m * 60000)); return k < 0 ? DESIGN_PHASES.length : k; };
