@@ -130,7 +130,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   const value = useMemo<Ctx>(() => ({
     ready, state, now, status, synced, connected: !!email, email, authChecked, palette, mode, toast, say,
-    signOut: async () => { await supabase().auth.signOut(); clearLocal(LS_KEY, "dsa-patterns-v1", "dsa-mock-v1"); location.href = "/"; },
+    signOut: async () => { await supabase().auth.signOut(); clearLocal(LS_KEY, "dsa-patterns-v1", "dsa-mock-v1", "dsa-dmock-v1"); location.href = "/"; },
     look, setPalette: setPaletteRaw, setMode: setModeRaw, setLook: setLookRaw,
     toggle: (i, on, how = "s") => commit((s) => {
       const done = { ...s.done };

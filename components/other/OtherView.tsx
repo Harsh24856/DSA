@@ -251,7 +251,7 @@ export function SubjectHub({ subject }: { subject: SubjectMeta }) {
           <div className="flex items-center gap-3"><span className="w-24 shrink-0">Questions</span><Bar value={answered} max={cards || 1} className="flex-1" /><span className="num">{answered} / {cards} ticked</span></div>
         </div>
         {next && <Link href={href(subject.id, next.id)} className="btn btn-primary w-fit text-accent-ink no-underline">{n ? "Continue" : "Start"}: {next.title}<ArrowRight size={16} aria-hidden /></Link>}
-        {road && <Link href="/mock/design" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-accent no-underline hover:underline">Practise a 45-minute round<ArrowRight size={14} aria-hidden /></Link>}
+        {subject.id === "design" && <Link href="/mock/design" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-accent no-underline hover:underline">Practise a 45-minute round<ArrowRight size={14} aria-hidden /></Link>}
       </section>
       {STARTERS[subject.id] && <SubjectPlayground starters={STARTERS[subject.id]} />}
       <nav aria-label="Chapters" className="grid gap-6">

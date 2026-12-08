@@ -53,7 +53,8 @@ export function DesignMock({ prompts }: { prompts: Prompt[] }) {
         <div className="flex flex-col gap-6">
           <Card title="Sit a design round" sub={`One prompt, ${MINUTES} minutes, six phases, no answer until the end.`}>
             <p className="text-sm leading-relaxed">You get a system to design, picked from the campus core chapters. Think out loud as you would in the room and jot notes below. When time is up, the chapter's 7 steps open so you can compare, then score yourself on five habits.</p>
-            <button type="button" className="btn btn-primary mt-4" onClick={start}><Timer size={16} aria-hidden />Start the clock</button>
+            {prompts.length ? <button type="button" className="btn btn-primary mt-4" onClick={start}><Timer size={16} aria-hidden />Start the clock</button>
+              : <p className="empty">No design prompts are available yet.</p>}
           </Card>
           {past.length > 0 && (
             <Card title="Past rounds">
@@ -88,7 +89,7 @@ export function DesignMock({ prompts }: { prompts: Prompt[] }) {
             </div>
           </Card>
           <Card title="Your notes"><p className="whitespace-pre-wrap text-sm">{notes || "You wrote no notes."}</p></Card>
-          <Card title="The chapter's steps"><StepList steps={prompt.steps} /></Card>
+          <StepList steps={prompt.steps} />
         </div>
       </>
     );
