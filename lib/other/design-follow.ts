@@ -7,7 +7,7 @@ type Push = Pick<Card, "trap" | "follow">;
 export const PUSH: Record<string, Record<string, Push>> = {
   url: {
     ids: {
-      trap: "Saying \"just hash it and take 7 characters\" and stopping. Two URLs can share those characters, so you must say what happens on a collision.",
+      trap: "Saying \"just hash it and cut it short\" and stopping. Two URLs can end up with the same short code, so you must say what happens on a collision.",
       follow: [
         { q: "Two users shorten the same long URL at the same moment. What happens?", a: "With a counter or ID range they just get two different codes, which is fine, or I look up the long URL first and return the existing code. With a hash, both compute the same code, so I put a unique constraint on the code column and let the second insert fail, then read the row that won. The database decides, not my application code." },
         { q: "The ID service goes down. Do writes stop?", a: "Each app server takes a range of IDs ahead of time, so it can keep issuing codes from its own range for a while. The ID service is only needed to hand out the next range, so a short outage hurts nobody. I would also run two of them so one can take over." },
