@@ -11,7 +11,7 @@ const CLOUDS = [
   ["Google Cloud: Agent Runtime", "Microsoft: Foundry Agent Service", "AWS: Bedrock AgentCore"],
   ["Google: ADK", "Microsoft: Agent Framework", "AWS: Strands Agents"],
 ];
-const LH = 58, GAP = 8, LW = 150, W = 380;
+const LH = 70, GAP = 8, LW = 150, W = 380;
 
 export function AgentStack() {
   const t = useId();
@@ -29,7 +29,7 @@ export function AgentStack() {
               <p style={{ margin: 0, fontSize: 11, lineHeight: 1.25, color: "var(--muted)" }}>{l.sub}</p>
             </foreignObject>
             {i < 2 && CLOUDS[i].map((c, j) => (
-              <text key={c} x={LW + 14} y={y + 16 + j * 17} fontSize={11} fill="var(--ink)">{c}</text>
+              <text key={c} x={LW + 14} y={y + 22 + j * 17} fontSize={11} fill="var(--ink)">{c}</text>
             ))}
           </g>
         );
