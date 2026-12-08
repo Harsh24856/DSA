@@ -1324,6 +1324,18 @@ ORDER.forEach((id, i) => { if (!NEEDS[id]) throw new Error(`design: ${id} has no
 for (const id of CORE) for (const n of NEEDS[id] ?? []) if (!CORE.has(n)) throw new Error(`design: core chapter ${id} needs stretch ${n}`);
 if (Object.keys(NEEDS).length !== ORDER.length) throw new Error("design: roadmap names a chapter that does not exist");
 
+// follow-ups and traps (design-follow.ts) must name real chapters and cards, and never replace a trap the card already has
+for (const [ch, m] of Object.entries(PUSH)) {
+  const c = ALL.get(ch);
+  if (!c) throw new Error(`design-follow: unknown chapter ${ch}`);
+  const cards = [...c.cards, ...(EXTRA[ch]?.cards ?? [])];
+  for (const [id, v] of Object.entries(m)) {
+    const k = cards.find((x) => x.id === id);
+    if (!k) throw new Error(`design-follow: ${ch} has no card ${id}`);
+    if (k.trap && v.trap) throw new Error(`design-follow: ${ch}/${id} already has a trap`);
+  }
+}
+
 export const DESIGN: Subject = {
   ...BASE,
   parts: [["Interview basics", "approach"], ["Low-level design", "lldmethod"], ["Building blocks", "scaling"], ["Classic designs", "url"], ["Advanced designs", "proximity"], ["Real-world case studies", "ride"], ["ML system design", "mlframe"]],

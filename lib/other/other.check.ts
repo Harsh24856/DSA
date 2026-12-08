@@ -168,9 +168,9 @@ for (const c of DESIGN.chapters) {
   if (/^(Design|Case study)/.test(c.title) && !c.id.startsWith("ml") || ["mlplatform", "mlllm"].includes(c.id)) assert.deepEqual(c.steps!.map((s) => s.title), [...DESIGN_FRAME], `design/${c.id}: steps must follow the design round`);
 }
 // Interviewer follow-ups: 1 to 2 per card, real questions with spoken answers; the six core HLD chapters have traps everywhere and at least 2 cards with follow-ups
-for (const c of DESIGN.chapters) for (const k of c.cards) for (const f of k.follow ?? []) {
-  assert.ok(k.follow!.length <= 2, `design/${c.id}/${k.id}: 1 to 2 follow-ups`);
-  assert.ok(f.q.endsWith("?") && f.a.length > 40, `design/${c.id}/${k.id}: follow-up needs a question and an answer over 40 characters`);
+for (const c of DESIGN.chapters) for (const k of c.cards) if (k.follow) {
+  assert.ok(k.follow.length >= 1 && k.follow.length <= 2, `design/${c.id}/${k.id}: 1 to 2 follow-ups`);
+  for (const f of k.follow) assert.ok(f.q.endsWith("?") && f.a.length > 40, `design/${c.id}/${k.id}: follow-up needs a question and an answer over 40 characters`);
 }
 for (const id of ["url", "feed", "messaging", "ratelimit", "tickets", "typeahead"]) {
   const c = DESIGN.chapters.find((x) => x.id === id)!;

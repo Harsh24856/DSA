@@ -63,15 +63,15 @@ export const PUSH: Record<string, Record<string, Push>> = {
       trap: "Promising server-side search and moderation with end-to-end encryption. The server only sees ciphertext, so those features move to the device or are given up.",
     },
     groups: {
-      trap: "Saving one copy of the message per member. Store it once and track each member's read position instead.",
+      trap: "Saving one copy of the message per member. Without end-to-end encryption, store it once and track each member's read position instead (with it, the message is encrypted per member or with a shared sender key, as the encryption card says).",
       follow: [
-        { q: "A member reads a thousand old messages in one go. Do you send a thousand receipts?", a: "No. The client sends one cursor update saying how far it has read, and the server updates that member's cursor. A group then shows a count or the last reader, not one receipt per message." },
+        { q: "A member scrolls through a long backlog in one go. Do you send a receipt per message?", a: "No. The client sends one cursor update saying how far it has read, and the server updates that member's cursor. A group then shows a count or the last reader, not one receipt per message." },
         { q: "Someone is added to the group later. Do they see the old messages?", a: "That is a product choice, so I would ask. The simple version is that history starts when you join: the member's cursor starts at the current last message, and old messages stay hidden by that rule alone." },
       ],
     },
     presence: {
       trap: "Writing every heartbeat to the main database. Presence is throwaway data and belongs in a memory store with a short expiry.",
-      follow: [{ q: "Someone with thousands of contacts comes online. Do you tell all of them?", a: "No. I only notify people who currently have that chat or contact list open, and everyone else sees the status when they open it. That turns a big broadcast into a few targeted messages." }],
+      follow: [{ q: "Someone with a huge contact list comes online. Do you tell all of them?", a: "No. I only notify people who currently have that chat or contact list open, and everyone else sees the status when they open it. That turns a big broadcast into a few targeted messages." }],
     },
     protocols: {
       trap: "Choosing WebSocket for everything, including login and profile pages. Only the message path needs a persistent connection; the rest stays ordinary stateless HTTP.",
@@ -103,7 +103,7 @@ export const PUSH: Record<string, Record<string, Push>> = {
     race: {
       trap: "Reading the count and writing it back as two steps. Two servers can both read before either writes, which is exactly how the limit leaks.",
       follow: [
-        { q: "One user has ten thousand requests a second. Is one Redis key a hot spot?", a: "It can be, since all of them hit the same key on one node. I can split the user's budget across a few keys and sum them, or keep a small local allowance on each server and sync with Redis in batches. This trades exact accuracy for lower load." },
+        { q: "One user sends a flood of requests a second. Is one Redis key a hot spot?", a: "It can be, since all of them hit the same key on one node. I can split the user's budget across a few keys and sum them, or keep a small local allowance on each server and sync with Redis in batches. This trades exact accuracy for lower load." },
         { q: "How do you stop the counter keys from piling up forever?", a: "Set an expiry on each key equal to the window, so Redis removes it by itself. An idle user then costs nothing." },
       ],
     },
@@ -116,12 +116,12 @@ export const PUSH: Record<string, Record<string, Push>> = {
       trap: "Reading the seat, checking it is free, then writing. Two buyers read at the same time and both see it free, so the check and the write must be one conditional statement.",
       follow: [
         { q: "The payment times out after the seat is held. What happens to the seat?", a: "The hold has an expiry, so if no confirmation arrives the seat becomes free again by itself. If the payment actually went through late, the payment callback checks the hold: if it is still valid, it confirms; if not, it refunds. Money and seat are never left half done." },
-        { q: "A hundred thousand people want the same seat. Does the database survive?", a: "The conditional write is cheap, but that many requests on one row will queue up. A waiting room limits how many users reach the booking step, and anything that loses the race gets an instant answer and picks another seat." },
+        { q: "A huge crowd wants the same seat. Does the database survive?", a: "The conditional write is cheap, but that many requests on one row will queue up. A waiting room limits how many users reach the booking step, and anything that loses the race gets an instant answer and picks another seat." },
       ],
     },
     fairness: {
       trap: "Saying first come first served. The fastest clients are bots, so a random position among those who arrived before the start is fairer.",
-      follow: [{ q: "A bot farm makes thousands of accounts. How do you spot them?", a: "No single check works, so I stack signals: verified phone or payment method, limits per card and per device, rate limits per IP range, and a CAPTCHA before entering the queue. Suspicious accounts are slowed or removed, and I would watch for many accounts sharing one card or device." }],
+      follow: [{ q: "A bot farm makes a huge number of accounts. How do you spot them?", a: "No single check works, so I stack signals: verified phone or payment method, limits per card and per device, rate limits per IP range, and a CAPTCHA before entering the queue. Suspicious accounts are slowed or removed, and I would watch for many accounts sharing one card or device." }],
     },
     inventory: {
       trap: "Treating seats like a plain stock counter. Seats are distinct, so a number cannot say which seat the buyer gets.",
