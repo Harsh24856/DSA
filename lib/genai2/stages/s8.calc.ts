@@ -36,3 +36,9 @@ export const rankMemories = (halfLife: number, w = [1, 1, 1]) =>
 export const atLeastOnce = (p: number, n: number) => 1 - (1 - p) ** n;
 type Caps = { secrets: boolean; untrusted: boolean; outbound: boolean };
 export const trifecta = (c: Caps) => c.secrets && c.untrusted && c.outbound;
+
+// Sub-agents: one after another the times add up, all at once the slowest one sets the pace. Each agent has its own context, so tokens add up either way, plus one merge call.
+export const seqLatency = (steps: number[]) => steps.reduce((a, b) => a + b, 0);
+export const parLatency = (steps: number[]) => Math.max(...steps);
+export const fanoutTokens = (agents: number, perAgent: number, merge: number) => agents * perAgent + merge;
+if (seqLatency([2, 3, 4]) !== 9 || parLatency([2, 3, 4]) !== 4 || fanoutTokens(3, 1000, 500) !== 3500) throw new Error("fan-out helpers are wrong");

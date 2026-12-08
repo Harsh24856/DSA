@@ -33,9 +33,9 @@ const DEFS: Def[] = [
     ["hybrid-rerank", "Hybrid search and reranking"], ["rag-evals", "RAG evals"]] },
   { title: "Evals and safety", part: 2, blurb: "Measure a model before you trust it, and keep attackers out of its prompts.", rows: [
     ["evals-judge", "Evals and LLM as judge", "m10"], ["security-guardrails", "Security (prompt injection, guardrails)", "m7"]] },
-  { title: "Agents", part: 2, old: "m5", blurb: "Let a model call tools, loop, keep state and remember.", rows: [
+  { title: "Agents", part: 2, old: "m5", blurb: "Let a model call tools, loop, keep state and remember, then ship it on a cloud agent platform.", rows: [
     ["tool-calling", "Tool calling"], ["agent-loop-react", "The agent loop and ReAct"], ["state-graphs", "State graphs (LangGraph)"], ["mcp-a2a", "MCP and A2A"],
-    ["agent-memory", "Memory"]] },
+    ["agent-memory", "Memory"], ["agent-frameworks", "Agent frameworks and cloud deployment"]] },
   { title: "Serving", part: 2, old: "m7", blurb: "Make it fast and cheap once real users arrive, and watch how it behaves.", rows: [
     ["time-memory", "Where time and memory go", "m12"], ["kv-cache-paged", "KV cache and paged attention"], ["batching-engines", "Batching and serving engines"],
     ["quantisation", "Quantisation", "m12"], ["speculative-decoding", "Speculative decoding", "m12"], ["observability-rollouts", "Observability and rollouts"]] },

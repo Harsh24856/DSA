@@ -136,6 +136,21 @@ function exfil(): Flow {
   ] };
 }
 
+// agent-frameworks: one request on a managed agent runtime (the pieces are the ones AgentCore, Foundry Agent Service and Agent Runtime on Google Cloud each offer under their own names)
+function deploy(): Flow {
+  return { kind: "lanes", title: "One request on a managed agent runtime", lanes: ["User", "Runtime", "Agent code", "Model", "Tool gateway"], steps: [
+    { from: 0, to: 1, label: "request + session id", note: "The user's request arrives at the runtime's endpoint with a session id and the user's identity token." },
+    { from: 1, to: 1, label: "isolated session", note: "The runtime starts or reuses an isolated environment for this session, so one user's state and files never reach another's.", tone: "hot" },
+    { from: 1, to: 2, label: "invoke handler", note: "Your agent code runs inside it. The framework (ADK, Agent Framework, Strands) is just a library your code imports." },
+    { from: 2, to: 1, label: "load memory", note: "The agent asks the platform's memory service for the session's short-term history and what is known about this user from before." },
+    { from: 2, to: 3, label: "call the model", note: "Instructions, memory and the question go to the model, which answers with a tool call." },
+    { from: 2, to: 4, label: "tool call + user identity", note: "The call goes through the tool gateway, which turns existing APIs into MCP-style tools and checks that this user may use this tool.", tone: "warn" },
+    { from: 4, to: 2, label: "tool result", note: "The result comes back as data. Treat it as untrusted text, as in the security module." },
+    { from: 1, to: 1, label: "trace span", note: "Each model call and tool call is recorded as a span in an OpenTelemetry-style trace, so you can replay what happened.", tone: "ok" },
+    { from: 1, to: 0, label: "answer", note: "The final answer returns to the user. The session can be kept for the next turn or ended and cleaned up.", tone: "ok" },
+  ] };
+}
+
 export const FLOWS_8: Record<string, Flow> = {
   "s8-exfil": exfil(),
   "s8-mem-rank": memRank(),
@@ -144,4 +159,5 @@ export const FLOWS_8: Record<string, Flow> = {
   "s8-reducer": reducerFlow(),
   "s8-tool-retry": toolRetry(),
   "s8-react": react(),
+  "s8-deploy": deploy(),
 };
