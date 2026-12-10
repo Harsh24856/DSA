@@ -50,7 +50,7 @@ html{scroll-padding-top:72px}
 @media(prefers-reduced-motion:no-preference){.day{transition:opacity .25s}.day.fade{opacity:.4}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <header class="band"><div class="wrap">
-<h1>Every pattern, Gen AI module and design chapter done by 13 April</h1>
+<h1>Every pattern, Gen AI module and design chapter done by 19 March</h1>
 <p class="lead">On top of the 3 daily questions. Holidays carry the heavy lifting, class days keep a steady 2 hours, Sundays catch up, and the last 12 days are pure revision before 1 May.</p>
 <div class="figs" id="figs"></div>
 </div></header>
@@ -58,9 +58,9 @@ html{scroll-padding-top:72px}
 <section class="band"><div class="wrap">
 <h2>Four phases</h2>
 <div class="phases">
-<div><b>Holiday sprint</b><span>11 Dec to 10 Jan</span><p>7.5 hours a day: 3 questions, 4 h patterns, 1.5 h Gen AI, 30 min design. Ends with patterns into Heaps and all of Gen AI Part 1 plus the GPT lab.</p></div>
-<div><b>Semester</b><span>11 Jan to 13 Apr</span><p>Weekdays: 1 h pattern before class, questions after, 1 h Gen AI or design at night. Saturday 5 h. Sunday catch-up.</p></div>
-<div><b>Buffer</b><span>14 Apr to 18 Apr</span><p>Nothing new. Finish anything that slipped (mid-sems will push things), redo pattern questions you got with help.</p></div>
+<div><b>Holiday sprint</b><span>11 Dec to 10 Jan</span><p>7.5 hours a day: 3 questions, 4 h patterns, 1.25 h Gen AI revision, 45 min design. Gen AI is a revision pass (45 min a module, 1 h a lab) and ends 23 Jan.</p></div>
+<div><b>Semester</b><span>11 Jan to 19 Mar</span><p>Weekdays: 1 h pattern before class, questions after, 1 h Gen AI or design at night. Saturday 5 h. Sunday catch-up.</p></div>
+<div><b>Buffer</b><span>20 Mar to 18 Apr</span><p>Nothing new. Finish anything that slipped (mid-sems will push things), then extra questions from the pattern practice lists and redo the ones you needed help with.</p></div>
 <div><b>Revision</b><span>19 Apr to 30 Apr</span><p>Revise sheets, two 90-minute mocks, timed OA test, weak spots from Analytics.</p></div>
 </div></div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -70,7 +70,7 @@ html{scroll-padding-top:72px}
 <li><b>A pattern session</b> = read theory, write the C++ template from memory, solve 2 questions from its practice list. Rest of the list goes to Sunday or the buffer.</li>
 <li><b>A Gen AI module</b> = read, run every code block, answer its questions out loud, tick "I can answer" only when true.</li>
 <li><b>A design chapter</b> = read the 7 steps, then redraw the design on paper without looking.</li>
-<li><b>Behind?</b> Never skip ahead. Use Sunday catch-up, then the 14 to 18 April buffer. Items that span two days show "continue".</li>
+<li><b>Behind?</b> Never skip ahead. Use Sunday catch-up, then the buffer from 20 March. Items that span two days show "continue".</li>
 <li><b>Exam weeks:</b> drop to daily questions + the 1 h pattern block; push Gen AI and design to the next Sunday.</li>
 <li><b>Sunday week review:</b> open the revise sheet for that week's pattern topics and redo one question you needed help with.</li>
 <li>Progress lives in the app. The ticks on this page stay in this browser only.</li>
@@ -86,7 +86,7 @@ const PLAN = /*PLAN*/;
 const NAME = {P:"Patterns",G:"Gen AI",D:"System design",Q:"Daily 3 questions",C:"Catch-up",W:"Week review",R:"Revision"};
 const KIND = {holiday:"Holiday",light:"Light holiday",mon:"Class day",tue:"Class day",wed:"Class day",thu:"Class day",fri:"Class day",sat:"Saturday",catch:"Catch-up day",revise:"Revision"};
 const T = {
- holiday:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","16:00","P"],["16:30","18:00","G"],["21:00","21:30","D"]],
+ holiday:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","16:00","P"],["16:30","17:45","G"],["21:00","21:45","D"]],
  light:[["10:00","11:30","Q"],["12:00","14:00","P"],["17:00","17:30","G"]],
  wk:[["06:45","07:45","P"],["18:00","19:30","Q"],["21:00","22:00","X"]],
  sat:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","15:30","G"],["16:00","17:30","D"]],

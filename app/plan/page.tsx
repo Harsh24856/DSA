@@ -19,7 +19,7 @@ const AT = Object.fromEntries(DAYS.map((r, i) => [r.d, i]));
 const NAME: Record<string, string> = { P: "Patterns", G: "Gen AI", D: "System design" };
 const KIND: Record<string, string> = { holiday: "Holiday", light: "Light holiday", mon: "Class day", tue: "Class day", wed: "Class day", thu: "Class day", fri: "Class day", sat: "Saturday", catch: "Catch-up day", revise: "Revision" };
 const SLOTS: Record<string, [string, string, string][]> = {
-  holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "18:00", "G"], ["21:00", "21:30", "D"]],
+  holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:45", "G"], ["21:00", "21:45", "D"]],
   light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["17:00", "17:30", "G"]],
   wk: [["06:45", "07:45", "P"], ["18:00", "19:30", "Q"], ["21:00", "22:00", "X"]],
   sat: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "15:30", "G"], ["16:00", "17:30", "D"]],
@@ -33,6 +33,7 @@ const TEXT: Record<string, [string, string]> = {
 };
 const fmt = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }) => parse(d).toLocaleDateString("en-GB", o);
 const kind = (r: Day) => (!Object.keys(r.items).length && !r.rev && r.k !== "catch" ? "Buffer day" : KIND[r.k]);
+const BUFFER = ymd(addDays(parse([PLAN.fin.P, PLAN.fin.G, PLAN.fin.D].sort().at(-1)!), 1));   // first day with nothing new
 const short = (d: string) => fmt(d, { day: "numeric", month: "short" });
 
 /** The day's time blocks: a finished stream's slot goes to the stream that took its time. */
@@ -133,7 +134,7 @@ export default function Plan() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Patterns done {short(PLAN.fin.P)}, Gen AI {short(PLAN.fin.G)}, System Design {short(PLAN.fin.D)}. Holidays carry the load, class days keep 2 hours, Sundays catch up, 14 to 18 April is buffer and 19 to 30 April is revision. Ticks here are the same ticks as on each page.</p>
+        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(PLAN.fin.G)}, patterns {short(PLAN.fin.P)}, System Design {short(PLAN.fin.D)}. Holidays carry the load, class days keep 2 hours, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Ticks here are the same ticks as on each page.</p>
       </header>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {(["P", "G", "D"] as S[]).map((s) => (
@@ -165,7 +166,7 @@ export default function Plan() {
                       <button type="button" className="mb-2 text-left font-semibold underline-offset-2 hover:underline" onClick={() => { setI(AT[r.d]); scrollTo({ top: 0, behavior: "smooth" }); }}>
                         {fmt(r.d, { weekday: "short", day: "numeric", month: "short" })} <span className="text-xs font-normal text-muted">{kind(r)}</span>
                       </button>
-                      {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : "Buffer: finish anything that slipped"}</p>
+                      {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
                         : <div className="grid gap-4 md:grid-cols-3">{(["P", "G", "D"] as S[]).filter((s) => r.items[s]).map((s) => <div key={s} className="min-w-0"><p className="caption-1 mb-2 text-muted">{NAME[s]}</p><Items list={r.items[s]!.list} /></div>)}</div>}
                     </div>
                   ))}
