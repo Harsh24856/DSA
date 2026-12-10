@@ -68,7 +68,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <LookLayer />
     <a href="#main" className="sr-only z-50 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
 
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4">
+    <div className={`nav-zone fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4 ${search || settings ? "nav-pinned" : ""}`}>
       <header className="top-nav pointer-events-auto flex w-full items-center gap-2 p-2 lg:w-auto">
         <Link href="/" aria-label="DSA Daily, today's plan" className="flex shrink-0 items-center rounded-lg px-2 py-1 transition-opacity duration-300 hover:opacity-80"><Logo className="h-6 w-auto" /></Link>
 

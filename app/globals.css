@@ -128,6 +128,14 @@
   /* the one navigation: a compact bar floating off the top edge */
   .top-nav{background:color-mix(in oklab,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--line);border-radius:16px}
   .nav-panel{background:color-mix(in oklab,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
+  /* with a mouse the navbar hides until the pointer reaches the top edge (a 16px strip) or keyboard focus moves into it; touch screens keep it shown */
+  .nav-zone{pointer-events:none}
+  @media (hover:hover) and (pointer:fine){
+    .nav-zone{pointer-events:auto;height:16px;align-items:flex-start}
+    .nav-zone .top-nav{transform:translateY(calc(-100% - 16px));opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .3s cubic-bezier(.22,1,.36,1)}
+    .nav-zone:hover .top-nav,.nav-zone:has(:focus-visible) .top-nav,.nav-pinned .top-nav{transform:none;opacity:1;pointer-events:auto}
+  }
+  @media (prefers-reduced-motion:reduce){.nav-zone .top-nav{transition:none}}
   @media (prefers-reduced-transparency:reduce){.top-nav,.nav-panel{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
 
   /* hero headings only: text gradient, left to right */

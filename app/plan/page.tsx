@@ -6,8 +6,9 @@ import { useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
 import { usePatterns } from "@/lib/patternStore";
-import { parse, ymd } from "@/lib/logic";
+import { addDays, parse, ymd } from "@/lib/logic";
 import { Bar, Card, Skeleton, Stat } from "@/components/ui";
+import { PaceChart } from "@/components/charts";
 import PLAN from "@/lib/plan.json";
 
 type S = "P" | "G" | "D";
@@ -107,10 +108,23 @@ export default function Plan() {
   const today = ymd(now), first = today < DAYS[0].d ? 0 : today > DAYS.at(-1)!.d ? DAYS.length - 1 : AT[today];
   const [i, setI] = useState(first);
   const stats = useMemo(() => {
-    const n = { P: [0, 0], G: [0, 0], D: [0, 0] } as Record<S, number[]>; let behind = 0;
-    for (const [k, { s, d }] of DUE) { n[s][1]++; if (done[k]) n[s][0]++; else if (d < today) behind++; }
+    // n[s] = [done, total, planned by today]
+    const n = { P: [0, 0, 0], G: [0, 0, 0], D: [0, 0, 0] } as Record<S, number[]>; let behind = 0;
+    for (const [k, { s, d }] of DUE) { n[s][1]++; if (d <= today) n[s][2]++; if (done[k]) n[s][0]++; else if (d < today) behind++; }
     return { n, behind };
   }, [done, today]);
+  // planned against done, day by day; a tick from before the plan starts counts on its first day
+  const pace = useMemo(() => {
+    const plan: Record<string, number> = {}, got: Record<string, number> = {};
+    for (const [k, { d }] of DUE) { plan[d] = (plan[d] ?? 0) + 1; const t = done[k]?.d; if (t) { const c = t < DAYS[0].d ? DAYS[0].d : t; got[c] = (got[c] ?? 0) + 1; } }
+    let p = 0, g = 0;
+    const rows = DAYS.map((r) => { p += plan[r.d] ?? 0; g += got[r.d] ?? 0; return { d: r.d, label: short(r.d), target: p, solved: r.d <= today ? g : null }; });
+    const at = (d: string) => rows.filter((r) => r.d <= d).at(-1);
+    const week = addDays(now, -7), wk = ymd(week);
+    const nowRow = at(today), weekRow = at(wk);
+    const doneNow = nowRow?.solved ?? 0, planNow = nowRow?.target ?? 0;
+    return { rows, doneNow, planNow, gap: doneNow - planNow, last7: doneNow - (weekRow?.solved ?? 0), plan7: planNow - (weekRow?.target ?? 0) };
+  }, [done, today, now]);
   const go = (k: number) => setI(Math.max(0, Math.min(DAYS.length - 1, k)));
   if (!ready) return <div className="grid gap-6" aria-busy="true"><Skeleton className="h-28" /><Skeleton className="h-96" /></div>;
 
@@ -121,10 +135,18 @@ export default function Plan() {
       </header>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {(["P", "G", "D"] as S[]).map((s) => (
-          <Stat key={s} label={NAME[s]} note={`of ${stats.n[s][1]} done`}><span className="num">{stats.n[s][0]}</span><Bar value={stats.n[s][0]} max={stats.n[s][1]} className="mt-2" /></Stat>
+          <Stat key={s} label={NAME[s]} note={`of ${stats.n[s][1]} done, ${stats.n[s][2]} planned by today`}><span className="num">{stats.n[s][0]}</span><Bar value={stats.n[s][0]} max={stats.n[s][1]} className="mt-2" /></Stat>
         ))}
         <Stat label="Behind" note={stats.behind ? "items past their day" : "on track"}><span className="num">{stats.behind}</span></Stat>
       </div>
+      <Card title="How well you are following it" sub="Items ticked against items the plan has finished by each day. Topic overviews and labs have no tick, so they are not counted.">
+        <div className="mb-4 grid grid-cols-3 gap-2">
+          <div className="tile p-4"><p className="caption-1 text-muted">Against plan</p><p className={`num t-h2 ${pace.gap < 0 ? "text-hard" : pace.gap > 0 ? "text-easy" : ""}`}>{pace.gap > 0 ? "+" : ""}{pace.gap}</p><p className="text-xs text-muted">{pace.gap < 0 ? "items behind" : pace.gap > 0 ? "items ahead" : "on plan"}</p></div>
+          <div className="tile p-4"><p className="caption-1 text-muted">Done so far</p><p className="num t-h2">{pace.doneNow}</p><p className="text-xs text-muted">plan says {pace.planNow}</p></div>
+          <div className="tile p-4"><p className="caption-1 text-muted">Last 7 days</p><p className="num t-h2">{pace.last7}</p><p className="text-xs text-muted">plan says {pace.plan7}</p></div>
+        </div>
+        <PaceChart rows={pace.rows} names={["Plan", "Done"]} label={`Items done compared with the plan: ${pace.doneNow} done, ${pace.planNow} planned by today, ${DUE.size} in all.`} />
+      </Card>
       <DayCard i={i} go={go} />
       {i !== first && <button type="button" className="btn self-start" onClick={() => setI(first)}>Back to today</button>}
       <Card title="Week by week" sub="Tap a date to open that day above.">
