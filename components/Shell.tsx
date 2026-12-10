@@ -39,6 +39,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState(false);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
+  const [near, setNear] = useState(false);   // pointer near the top: shows the hidden navbar (globals.css, .nav-zone)
+  useEffect(() => {
+    // the last move before the pointer leaves through the top keeps it shown, so overshooting into the tab bar is fine
+    const onMove = (e: PointerEvent) => { if (e.pointerType === "mouse") setNear(e.clientY < 200); };
+    addEventListener("pointermove", onMove, { passive: true });
+    return () => removeEventListener("pointermove", onMove);
+  }, []);
   const reduce = useReducedMotion();
   const left = Math.max(0, diffDays(parse(state.quota.placement), now));
   const inDesign = path === DESIGN || path.startsWith(DESIGN + "/");
@@ -68,7 +75,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
     <LookLayer />
     <a href="#main" className="sr-only z-50 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
 
-    <div className={`nav-zone fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4 ${search || settings ? "nav-pinned" : ""}`}>
+    <div className={`nav-zone fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4 ${search || settings || near ? "nav-pinned" : ""}`}>
       <header className="top-nav pointer-events-auto flex w-full items-center gap-2 p-2 lg:w-auto">
         <Link href="/" aria-label="DSA Daily, today's plan" className="flex shrink-0 items-center rounded-lg px-2 py-1 transition-opacity duration-300 hover:opacity-80"><Logo className="h-6 w-auto" /></Link>
 

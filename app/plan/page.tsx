@@ -122,8 +122,10 @@ export default function Plan() {
     const at = (d: string) => rows.filter((r) => r.d <= d).at(-1);
     const week = addDays(now, -7), wk = ymd(week);
     const nowRow = at(today), weekRow = at(wk);
-    const doneNow = nowRow?.solved ?? 0, planNow = nowRow?.target ?? 0;
-    return { rows, doneNow, planNow, gap: doneNow - planNow, last7: doneNow - (weekRow?.solved ?? 0), plan7: planNow - (weekRow?.target ?? 0) };
+    // counted from the ticks themselves, so ticks made before the plan starts show up too
+    const ticks = [...DUE.keys()].map((k) => done[k]?.d).filter((d): d is string => !!d);
+    const doneNow = ticks.length, planNow = nowRow?.target ?? 0;
+    return { rows, doneNow, planNow, gap: doneNow - planNow, last7: ticks.filter((d) => d > wk).length, plan7: planNow - (weekRow?.target ?? 0) };
   }, [done, today, now]);
   const go = (k: number) => setI(Math.max(0, Math.min(DAYS.length - 1, k)));
   if (!ready) return <div className="grid gap-6" aria-busy="true"><Skeleton className="h-28" /><Skeleton className="h-96" /></div>;
