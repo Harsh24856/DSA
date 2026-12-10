@@ -37,7 +37,7 @@ test("every page shows its content right after a nav click", async ({ page }) =>
         // phones keep the links behind the menu button in the floating bar
         const menu = page.getByRole("button", { name: "Open menu" });
         if (await menu.isVisible()) await menu.click();
-        else await page.mouse.move(640, 4);   // with a mouse the navbar shows only when the pointer is at the top edge
+        else await page.mouse.move(640, 30);   // with a mouse the navbar shows only when the pointer is in its band at the top
         await page.getByRole("navigation", { name: "Sections" }).filter({ visible: true }).locator(`a[href="${r}"]`).click();
       }
       await expect(page).toHaveURL(r);
