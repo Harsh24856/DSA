@@ -19,6 +19,7 @@ const VIEWS: { name: string; path: string; open?: (p: Page) => Promise<void>; pr
   { name: "landing", path: "/welcome" },
   { name: "privacy", path: "/privacy" },
   { name: "today", path: "/" },
+  { name: "plan", path: "/plan" },
   { name: "analytics", path: "/analytics" },
   { name: "patterns", path: "/patterns" },
   { name: "topic", path: "/patterns/array" },
