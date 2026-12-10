@@ -25,10 +25,11 @@ AFTER = {"transformer-block": "transformer", "rl-verifiable": "lora", "rag-evals
 G = []
 for s in d1["stages"]:
     for m in s["modules"]:
-        G.append([m["title"], 1.5, f"{BASE}/genai/{m['id']}", s["title"], f"genai2:{m['id']}"])
+        # Gen AI was already studied once: each module is a revision pass (read, rerun code, answer its questions aloud)
+        G.append([m["title"], 0.75, f"{BASE}/genai/{m['id']}", s["title"], f"genai2:{m['id']}"])
         if m["id"] in AFTER:
             l = LABS[AFTER[m["id"]]]
-            G.append([f"Lab: {l[1]}", 4.0 if l[0] == "transformer" else 2.5, f"{BASE}/genai/lab/{l[0]}", s["title"], ""])
+            G.append([f"Lab: {l[1]}", 1.5 if l[0] == "transformer" else 1.0, f"{BASE}/genai/lab/{l[0]}", s["title"], ""])
 parts = {cid: name for name, cid in d2["parts"]}
 D, part = [], ""
 for cid, title in d2["design"]:
@@ -57,7 +58,7 @@ def kind(day):
     if day > STUDY_END: return "revise"
     return ["mon", "tue", "wed", "thu", "fri", "sat", "catch"][day.weekday()]
 
-HOURS = {"holiday": {"P": 4, "G": 1.5, "D": 0.5}, "light": {"P": 2, "G": 0.5, "D": 0},
+HOURS = {"holiday": {"P": 4, "G": 1.25, "D": 0.75}, "light": {"P": 2, "G": 0.5, "D": 0},
          "mon": {"P": 1, "G": 1}, "tue": {"P": 1, "D": 1}, "wed": {"P": 1, "G": 1}, "thu": {"P": 1, "D": 1},
          "sat": {"P": 2, "G": 1.5, "D": 1.5}, "catch": {}, "revise": {}}
 total = {k: sum(i[1] for i in q) for k, q in Q.items()}
@@ -94,6 +95,7 @@ for r in days:
         if v["list"] and s not in fin and used[s] >= total[s] and v["list"][-1]["t"] == Q[s][-1][0] and v["list"][-1]["fin"]: fin[s] = r["d"]
 assert all(used[s] >= total[s] - 1e-9 for s in Q), (used, total)
 assert all(fin[s] <= STUDY_END.isoformat() for s in Q), fin
+assert fin["G"] <= "2027-01-31", fin   # Gen AI revision done by the end of January
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}, "hours": total}
 if APP: (H/"../../lib/plan.json").write_text(json.dumps(out, separators=(",", ":")))
 print(fin, {s: len(q) for s, q in Q.items()}, total)
