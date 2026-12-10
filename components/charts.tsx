@@ -85,9 +85,9 @@ export function Heatmap({ days, now }: { days: Map<string, number>; now: Date })
 }
 
 /* ---------- pace: cumulative solved vs needed ---------- */
-export function PaceChart({ rows }: { rows: { label: string; solved: number | null; target: number }[] }) {
+export function PaceChart({ rows, label = "Cumulative problems solved compared with the pace needed to finish by placements", names = ["Needed", "Solved"] }: { rows: { label: string; solved: number | null; target: number }[]; label?: string; names?: [string, string] }) {
   return (
-    <div className="h-64" role="img" aria-label="Cumulative problems solved compared with the pace needed to finish by placements">
+    <div className="h-64" role="img" aria-label={label}>
       <ResponsiveContainer>
         <ComposedChart data={rows} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
           <defs>
@@ -100,8 +100,8 @@ export function PaceChart({ rows }: { rows: { label: string; solved: number | nu
           <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={36} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={44} />
           <Tooltip content={<Tip />} cursor={{ stroke: "var(--line-strong)" }} />
-          <Line dataKey="target" name="Needed" stroke="var(--muted)" strokeDasharray="5 5" dot={false} strokeWidth={1.5} animationDuration={900} />
-          <Area dataKey="solved" name="Solved" stroke="var(--accent)" strokeWidth={2.5} fill="url(#paceFill)" dot={false} connectNulls={false} animationDuration={1100} />
+          <Line dataKey="target" name={names[0]} stroke="var(--muted)" strokeDasharray="5 5" dot={false} strokeWidth={1.5} animationDuration={900} />
+          <Area dataKey="solved" name={names[1]} stroke="var(--accent)" strokeWidth={2.5} fill="url(#paceFill)" dot={false} connectNulls={false} animationDuration={1100} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>
