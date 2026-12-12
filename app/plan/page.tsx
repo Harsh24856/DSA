@@ -134,7 +134,7 @@ export default function Plan() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(PLAN.fin.G)}, patterns {short(PLAN.fin.P)}, System Design {short(PLAN.fin.D)}. Holidays carry the load, class days keep 2 hours, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Ticks here are the same ticks as on each page.</p>
+        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(PLAN.fin.G)}, patterns {short(PLAN.fin.P)}, System Design {short(PLAN.fin.D)}. Patterns go most asked first: the common ones by 7 Jan, the rest after. Holidays carry the load, class days keep 2 hours, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Ticks here are the same ticks as on each page.</p>
       </header>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {(["P", "G", "D"] as S[]).map((s) => (

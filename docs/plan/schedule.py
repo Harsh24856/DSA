@@ -10,15 +10,42 @@ BASE = "" if APP else "https://dsa-visualizer-ashy-omega.vercel.app"
 
 # already studied before the plan starts (topic overview + patterns up to Two pointers)
 DONE = {"array:0", "array:8", "array:1", "array:2"}
+# How often each pattern comes up in placement OAs and interviews: 1 asked all the time, 2 sometimes, 3 rarely
+# (advanced or contest-only). Patterns are learned tier by tier, each tier in the study order, and a pattern's
+# prerequisites (needs.json, from lib/patterns/order.ts) are always pulled in before it.
+TIER = {k: 1 for k in """array:8 array:1 array:2 array:3 array:7 array:4 array:5 string:3 string:1 string:4 string:2
+  logic-to-code:1 logic-to-code:2 bit-and-math:1 bit-and-math:2 linkedlist:5 linkedlist:2 linkedlist:1 linkedlist:3
+  linkedlist:6 stack:2 stack:1 stack:5 stack:4 recursion-backtracking:1 recursion-backtracking:4 recursion-backtracking:5
+  binary-tree:1 binary-tree:2 binary-tree:3 binary-tree:4 binary-tree:6 heap:1 heap:2 heap:3 heap:4 intervals:1
+  intervals:3 intervals:6 greedy:3 greedy:2 greedy:6 trie:1 graph:1 graph:2 graph:8 graph:10 graph:3 graph:4 graph:5
+  dp:1 dp:5 dp:2 dp:3 dp:4""".split()}
+TIER |= {k: 3 for k in """string:7 string:9 string:8 array:14 array:15 bit-and-math:5 bit-and-math:12 bit-and-math:11
+  recursion-backtracking:6 binary-tree:9 binary-tree:8 heap:6 intervals:5 trie:4 graph:13 graph:11 graph:12 graph:14
+  dp:8 dp:9""".split()}
+NEEDS = json.load(open(H/"needs.json"))
+# already scheduled on 11 and 12 Dec, before the order changed: kept first so those days stay as they were
+FROZEN = ["array:3", "array:7", "array:4", "array:9", "array:5", "array:10"]
+NAMES = {key: name for key, _, name in d1["path"]}
+STUDY = [key for key, _, _ in d1["path"]]
+assert set(TIER) <= set(STUDY), set(TIER) - set(STUDY)
+order = []
+def take(key):
+    if key in order or key in DONE: return
+    for n in NEEDS.get(key, []): take(n)
+    order.append(key)
+for key in FROZEN: take(key)
+for tier in (1, 2, 3):
+    for key in STUDY:
+        if TIER.get(key, 2) == tier: take(key)
+assert sorted(order) == sorted(k for k in STUDY if k not in DONE)
 # queues of [label, hours, url, group, tick key in the app's patterns store or ""]
 P, seen = [], set()
-for key, _, name in d1["path"]:
+for key in order:
     t, n = key.split(":")
-    hard = t in ("dp", "graph")
     if t not in seen:
         seen.add(t)
         if f"{t}:0" not in DONE: P.append([f"{TOP[t]}: overview", 1.5, f"{BASE}/patterns/{t}", TOP[t], ""])
-    if key not in DONE: P.append([name, 2.0 if hard else 1.5, f"{BASE}/patterns/{t}#p-{n}", TOP[t], f"pattern:{key}"])
+    P.append([NAMES[key], 2.0 if t in ("dp", "graph") else 1.5, f"{BASE}/patterns/{t}#p-{n}", TOP[t], f"pattern:{key}"])
 LABS = {l[0]: l for l in d2["labs"]}
 AFTER = {"transformer-block": "transformer", "rl-verifiable": "lora", "rag-evals": "rag", "security-guardrails": "evals",
          "agent-frameworks": "agent", "observability-rollouts": "serving"}
