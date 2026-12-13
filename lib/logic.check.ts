@@ -2,6 +2,8 @@
 import assert from "node:assert";
 import { afterRevisit, diffDays, mockPick, normQuota, pace, parse, phases, revisitsDue, TAG_TOPIC, todayPlan, upcoming, weakTopics, windowInfo, ymd, type State } from "./logic.ts";
 import { P } from "./problems.ts";
+import { applyLater, finishes, itemId, parseOps, type Day } from "./planLater.ts";
+import PLAN from "./plan.json" with { type: "json" };
 import { clock, drillRound, hasPuzzle, mockLeft, nextStepOptions, oaRound, patternOptions, puzzleLines, puzzleRight, puzzleSolved, puzzleTiles } from "./practice.ts";
 
 const FRI = new Date(2026, 9, 23), SAT = new Date(2026, 9, 24), SUN = new Date(2026, 9, 25), MON = new Date(2026, 9, 26), TUE = new Date(2026, 9, 27);
@@ -185,4 +187,29 @@ console.log("logic checks pass");
   if (long.length > 190 || !long.endsWith(" ...")) throw new Error(`keyPoint long: ${long}`);
   if (keyPoint("Use `a b c d e f g h` " + "x ".repeat(100) + ".", 12).includes("`a b")) throw new Error("keyPoint cut inside code");
   console.log("key points ok");
+}
+
+{
+  // study plan Later: Tomorrow shifts one stream only, Last keeps every item once, no ops is the plan itself
+  const days = PLAN.days as Day[];
+  const flat = (ds: Day[], s: "P" | "G" | "D") => ds.flatMap((r) => (r.items[s]?.list ?? []).map((it) => `${r.d} ${itemId(it)}`));
+  const ids = (ds: Day[], s: "P" | "G" | "D") => [...new Set(ds.flatMap((r) => (r.items[s]?.list ?? []).map(itemId)))].sort();
+  assert.equal(applyLater(days, []), days);
+  const g = days.find((r) => r.d === "2026-12-15")!.items.G!.list[0];
+  const t = applyLater(days, parseOps([`later:1:t:G:2026-12-15:${itemId(g)}`]));
+  assert.deepEqual(flat(t, "P"), flat(days, "P"));
+  assert.deepEqual(flat(t, "D"), flat(days, "D"));
+  assert.ok(!t.find((r) => r.d === "2026-12-15")!.items.G, "Tomorrow empties the day from that item on");
+  assert.equal(t.find((r) => r.d === "2026-12-16")!.items.G!.list[0], g, "the item lands on the next Gen AI day");
+  assert.deepEqual(ids(t, "G"), ids(days, "G"));
+  assert.ok(finishes(t).G > finishes(days).G, "Gen AI ends a day later");
+  const p = days.find((r) => r.d === "2026-12-20")?.items.P?.list[0] ?? days.find((r) => r.d === "2026-12-21")!.items.P!.list[0];
+  const pd = days.find((r) => r.items.P?.list.includes(p))!.d;
+  const l = applyLater(days, parseOps([`later:2:l:P:${pd}:${itemId(p)}`]));
+  assert.deepEqual(ids(l, "P"), ids(days, "P"));
+  const lp = flat(l, "P");
+  assert.ok(lp.at(-1)!.endsWith(itemId(p)) && lp.filter((x) => x.endsWith(" " + itemId(p))).length === 1, "Last puts the item once, at the end");
+  assert.deepEqual(flat(l, "G"), flat(days, "G"));
+  assert.deepEqual(applyLater(days, parseOps(["later:3:t:G:2026-12-15:nope"])), days.map((r) => ({ ...r, items: { ...r.items } })));
+  console.log("plan later ok");
 }

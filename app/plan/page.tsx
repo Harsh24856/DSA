@@ -10,10 +10,8 @@ import { addDays, parse, ymd } from "@/lib/logic";
 import { Bar, Card, Skeleton, Stat } from "@/components/ui";
 import { PaceChart } from "@/components/charts";
 import PLAN from "@/lib/plan.json";
+import { applyLater, finishes, itemId, laterKey, parseOps, type Day, type Item, type Op, type S } from "@/lib/planLater";
 
-type S = "P" | "G" | "D";
-type Item = { t: string; u: string; g: string; k: string; cont: boolean; fin: boolean };
-type Day = { d: string; k: string; items: Partial<Record<S, { h: number; list: Item[] }>>; rev?: [string, string] };
 const DAYS = PLAN.days as Day[];
 const AT = Object.fromEntries(DAYS.map((r, i) => [r.d, i]));
 const NAME: Record<string, string> = { P: "Patterns", G: "Gen AI", D: "System design" };
@@ -21,7 +19,7 @@ const KIND: Record<string, string> = { holiday: "Holiday", light: "Light holiday
 const SLOTS: Record<string, [string, string, string][]> = {
   holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:45", "G"], ["21:00", "21:45", "D"]],
   light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["17:00", "17:30", "G"]],
-  wk: [["06:45", "07:45", "P"], ["18:00", "19:30", "Q"], ["21:00", "22:00", "X"]],
+  wk: [["06:45", "08:00", "P"], ["18:00", "19:30", "Q"], ["20:30", "21:00", "G"], ["21:15", "22:30", "D"]],
   sat: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "15:30", "G"], ["16:00", "17:30", "D"]],
   catch: [["10:00", "11:30", "Q"], ["11:45", "13:45", "C"], ["17:00", "18:00", "W"]],
   revise: [["09:00", "10:30", "Q"], ["10:45", "13:00", "R"], ["14:30", "17:00", "R"]],
@@ -33,7 +31,6 @@ const TEXT: Record<string, [string, string]> = {
 };
 const fmt = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }) => parse(d).toLocaleDateString("en-GB", o);
 const kind = (r: Day) => (!Object.keys(r.items).length && !r.rev && r.k !== "catch" ? "Buffer day" : KIND[r.k]);
-const BUFFER = ymd(addDays(parse([PLAN.fin.P, PLAN.fin.G, PLAN.fin.D].sort().at(-1)!), 1));   // first day with nothing new
 const short = (d: string) => fmt(d, { day: "numeric", month: "short" });
 
 /** The day's time blocks: a finished stream's slot goes to the stream that took its time. */
@@ -49,11 +46,13 @@ function slots(r: Day) {
     const o = out.find((x) => x.s === s);
     if (o) o.times.push([a, b]); else out.push({ s, times: [[a, b]] });
   }
+  for (const s of keys) if (!out.some((o) => o.s === s)) out.push({ s, times: [] });   // work moved here by Later, on a day with no slot for it
   return out;
 }
 
-function Items({ list }: { list: Item[] }) {
+function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
   const { done, toggle } = usePatterns();
+  const [open, setOpen] = useState("");
   return (
     <ul className="flex flex-col gap-2">
       {list.map((it) => { const on = !!it.k && !!done[it.k]; return (
@@ -67,6 +66,13 @@ function Items({ list }: { list: Item[] }) {
             {it.cont && <span className="text-muted">continue </span>}
             <Link href={it.u} className={`font-medium underline-offset-2 hover:underline ${on ? "text-muted line-through" : ""}`}>{it.t}</Link>
             <span className="text-xs text-muted"> {it.g}{it.fin ? "" : ", carries on next session"}</span>
+            {!on && (open === itemId(it) ? (
+              <span className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="btn btn-sm" onClick={() => { setOpen(""); toggle(laterKey("t", s, d, itemId(it)), true); }}>Tomorrow</button>
+                <button type="button" className="btn btn-sm" onClick={() => { setOpen(""); toggle(laterKey("l", s, d, itemId(it)), true); }}>Last</button>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen("")}>Cancel</button>
+              </span>
+            ) : <button type="button" className="btn btn-sm btn-ghost ml-2 align-middle" aria-label={`Do ${it.t} later`} onClick={() => setOpen(itemId(it))}>Later</button>)}
           </span>
         </li>
       ); })}
@@ -74,8 +80,9 @@ function Items({ list }: { list: Item[] }) {
   );
 }
 
-function DayCard({ i, go }: { i: number; go(i: number): void }) {
-  const r = DAYS[i];
+function DayCard({ r, i, go, ops }: { r: Day; i: number; go(i: number): void; ops: Op[] }) {
+  const { toggle } = usePatterns();
+  const name = (o: Op) => DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((it) => itemId(it) === o.id)?.t ?? o.id;
   return (
     <Card title={fmt(r.d)} sub={`${kind(r)}, day ${i + 1} of ${DAYS.length}`}
       aside={<div className="flex flex-wrap gap-2">
@@ -90,36 +97,47 @@ function DayCard({ i, go }: { i: number; go(i: number): void }) {
             <div className="min-w-0">
               {o.s === "R" && r.rev ? <><p className="font-semibold">{r.rev[0]}</p><Link href={r.rev[1]} className="text-sm text-accent underline-offset-2 hover:underline">Open it</Link></>
                 : TEXT[o.s] ? <><p className="font-semibold">{TEXT[o.s][0]}</p><p className="text-sm text-muted">{TEXT[o.s][1]}</p></>
-                : <><p className="mb-2 font-semibold">{NAME[o.s]} <span className="text-xs font-normal text-muted">{r.items[o.s as S]!.h} h</span></p><Items list={r.items[o.s as S]!.list} /></>}
+                : <><p className="mb-2 font-semibold">{NAME[o.s]} {r.items[o.s as S]!.h && <span className="text-xs font-normal text-muted">{r.items[o.s as S]!.h} h</span>}</p><Items list={r.items[o.s as S]!.list} s={o.s as S} d={r.d} /></>}
             </div>
           </div>
+        ))}
+        {ops.filter((o) => o.d === r.d).map((o) => (
+          <p key={o.key} className="flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm text-muted">
+            {name(o)} {o.type === "t" ? `and the rest of ${NAME[o.s]} moved on a day` : `moved to the end of ${NAME[o.s]}`}
+            <button type="button" className="btn btn-sm" onClick={() => toggle(o.key, false)}>Undo</button>
+          </p>
         ))}
       </div>
     </Card>
   );
 }
 
-const WEEKS = DAYS.reduce<Day[][]>((w, r) => { if (!w.length || parse(r.d).getDay() === 1) w.push([]); w.at(-1)!.push(r); return w; }, []);
+const weeks = (days: Day[]) => days.reduce<Day[][]>((w, r) => { if (!w.length || parse(r.d).getDay() === 1) w.push([]); w.at(-1)!.push(r); return w; }, []);
 // every tickable item once, with the day it should be finished
-const DUE = (() => { const m = new Map<string, { s: S; d: string }>(); for (const r of DAYS) for (const [s, v] of Object.entries(r.items) as [S, { list: Item[] }][]) for (const it of v.list) if (it.k && it.fin) m.set(it.k, { s, d: r.d }); return m; })();
+const due = (days: Day[]) => { const m = new Map<string, { s: S; d: string }>(); for (const r of days) for (const [s, v] of Object.entries(r.items) as [S, { list: Item[] }][]) for (const it of v.list) if (it.k && it.fin) m.set(it.k, { s, d: r.d }); return m; };
 
 export default function Plan() {
   const { now } = useStore();
   const { ready, done } = usePatterns();
   const today = ymd(now), first = today < DAYS[0].d ? 0 : today > DAYS.at(-1)!.d ? DAYS.length - 1 : AT[today];
   const [i, setI] = useState(first);
+  // the plan with your Later moves applied; each move is a key in the patterns store, so it syncs like a tick
+  const ops = useMemo(() => parseOps(Object.keys(done)), [done]);
+  const days = useMemo(() => applyLater(DAYS, ops), [ops]);
+  const { DUE, WEEKS, fin } = useMemo(() => ({ DUE: due(days), WEEKS: weeks(days), fin: finishes(days) }), [days]);
+  const BUFFER = ymd(addDays(parse([fin.P, fin.G, fin.D].sort().at(-1)!), 1));   // first day with nothing new
   const stats = useMemo(() => {
     // n[s] = [done, total, planned by today]
     const n = { P: [0, 0, 0], G: [0, 0, 0], D: [0, 0, 0] } as Record<S, number[]>; let behind = 0;
     for (const [k, { s, d }] of DUE) { n[s][1]++; if (d <= today) n[s][2]++; if (done[k]) n[s][0]++; else if (d < today) behind++; }
     return { n, behind };
-  }, [done, today]);
+  }, [done, today, DUE]);
   // planned against done, day by day; a tick from before the plan starts counts on its first day
   const pace = useMemo(() => {
     const plan: Record<string, number> = {}, got: Record<string, number> = {};
     for (const [k, { d }] of DUE) { plan[d] = (plan[d] ?? 0) + 1; const t = done[k]?.d; if (t) { const c = t < DAYS[0].d ? DAYS[0].d : t; got[c] = (got[c] ?? 0) + 1; } }
     let p = 0, g = 0;
-    const rows = DAYS.map((r) => { p += plan[r.d] ?? 0; g += got[r.d] ?? 0; return { d: r.d, label: short(r.d), target: p, solved: r.d <= today ? g : null }; });
+    const rows = days.map((r) => { p += plan[r.d] ?? 0; g += got[r.d] ?? 0; return { d: r.d, label: short(r.d), target: p, solved: r.d <= today ? g : null }; });
     const at = (d: string) => rows.filter((r) => r.d <= d).at(-1);
     const week = addDays(now, -7), wk = ymd(week);
     const nowRow = at(today), weekRow = at(wk);
@@ -127,14 +145,14 @@ export default function Plan() {
     const ticks = [...DUE.keys()].map((k) => done[k]?.d).filter((d): d is string => !!d);
     const doneNow = ticks.length, planNow = nowRow?.target ?? 0;
     return { rows, doneNow, planNow, gap: doneNow - planNow, last7: ticks.filter((d) => d > wk).length, plan7: planNow - (weekRow?.target ?? 0) };
-  }, [done, today, now]);
+  }, [done, today, now, DUE, days]);
   const go = (k: number) => setI(Math.max(0, Math.min(DAYS.length - 1, k)));
   if (!ready) return <div className="grid gap-6" aria-busy="true"><Skeleton className="h-28" /><Skeleton className="h-96" /></div>;
 
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(PLAN.fin.G)}, patterns {short(PLAN.fin.P)}, System Design {short(PLAN.fin.D)}. Patterns go most asked first: the common ones by 7 Jan, the rest after. Holidays carry the load, class days keep 2 hours, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Ticks here are the same ticks as on each page.</p>
+        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(fin.G)}, System Design {short(fin.D)}, patterns {short(fin.P)}. Patterns go most asked first: the common ones by 7 Jan, the rest after. Holidays carry the load, class days take 3 hours with all three every day, Later moves one item or a whole section without touching the others, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Ticks here are the same ticks as on each page.</p>
       </header>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {(["P", "G", "D"] as S[]).map((s) => (
@@ -150,7 +168,7 @@ export default function Plan() {
         </div>
         <PaceChart rows={pace.rows} names={["Plan", "Done"]} label={`Items done compared with the plan: ${pace.doneNow} done, ${pace.planNow} planned by today, ${DUE.size} in all.`} />
       </Card>
-      <DayCard i={i} go={go} />
+      <DayCard r={days[i]} i={i} go={go} ops={ops} />
       {i !== first && <button type="button" className="btn self-start" onClick={() => setI(first)}>Back to today</button>}
       <Card title="Week by week" sub="Tap a date to open that day above.">
         <div className="flex flex-col">
@@ -167,7 +185,7 @@ export default function Plan() {
                         {fmt(r.d, { weekday: "short", day: "numeric", month: "short" })} <span className="text-xs font-normal text-muted">{kind(r)}</span>
                       </button>
                       {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
-                        : <div className="grid gap-4 md:grid-cols-3">{(["P", "G", "D"] as S[]).filter((s) => r.items[s]).map((s) => <div key={s} className="min-w-0"><p className="caption-1 mb-2 text-muted">{NAME[s]}</p><Items list={r.items[s]!.list} /></div>)}</div>}
+                        : <div className="grid gap-4 md:grid-cols-3">{(["P", "G", "D"] as S[]).filter((s) => r.items[s]).map((s) => <div key={s} className="min-w-0"><p className="caption-1 mb-2 text-muted">{NAME[s]}</p><Items list={r.items[s]!.list} s={s} d={r.d} /></div>)}</div>}
                     </div>
                   ))}
                 </div>

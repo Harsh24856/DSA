@@ -86,17 +86,15 @@ def kind(day):
     return ["mon", "tue", "wed", "thu", "fri", "sat", "catch"][day.weekday()]
 
 HOURS = {"holiday": {"P": 4, "G": 1.25, "D": 0.75}, "light": {"P": 2, "G": 0.5, "D": 0},
-         "mon": {"P": 1, "G": 1}, "tue": {"P": 1, "D": 1}, "wed": {"P": 1, "G": 1}, "thu": {"P": 1, "D": 1},
+         **{d: {"P": 1.25, "G": 0.5, "D": 1.25} for d in ("mon", "tue", "wed", "thu", "fri")},   # 3 h on class days, all three
          "sat": {"P": 2, "G": 1.5, "D": 1.5}, "catch": {}, "revise": {}}
 total = {k: sum(i[1] for i in q) for k, q in Q.items()}
 used = {k: 0.0 for k in Q}
-days, fri = [], 0
+days = []
 day = START
 while day <= END:
     k = kind(day)
     h = dict(HOURS.get(k, {}))
-    if k == "fri":
-        fri += 1; h = {"P": 1, ("G" if fri % 2 else "D"): 1}
     # a finished stream hands its time to the stream with the most left
     for s in list(h):
         if used[s] >= total[s]:
@@ -123,6 +121,8 @@ for r in days:
 assert all(used[s] >= total[s] - 1e-9 for s in Q), (used, total)
 assert all(fin[s] <= STUDY_END.isoformat() for s in Q), fin
 assert fin["G"] <= "2027-01-31", fin   # Gen AI revision done by the end of January
+assert fin["D"] <= "2027-02-28", fin   # System Design by the end of February
+assert fin["P"] <= "2027-03-31", fin   # patterns by the end of March
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}, "hours": total}
 if APP: (H/"../../lib/plan.json").write_text(json.dumps(out, separators=(",", ":")))
 print(fin, {s: len(q) for s, q in Q.items()}, total)

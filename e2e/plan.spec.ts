@@ -1,0 +1,53 @@
+import { expect, test, type Page } from "@playwright/test";
+
+// The day card's items per section, by link text
+const sections = (page: Page) => page.evaluate(() => {
+  const out: Record<string, string[]> = {};
+  const card = document.querySelector("input[aria-label='Pick a date']")!.closest(".card")!;
+  for (const p of card.querySelectorAll("p.font-semibold")) {
+    const name = p.firstChild?.textContent?.trim() ?? "";
+    if (/^(Patterns|Gen AI|System design)$/.test(name)) out[name] = [...p.nextElementSibling!.querySelectorAll("a")].map((a) => a.textContent!);
+  }
+  return out;
+});
+const later = (page: Page) => page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem("dsa-patterns-v1") ?? "{}")).filter((k) => k.startsWith("later:")));
+const day = (page: Page, d: string) => page.getByLabel("Pick a date").fill(d);
+
+test("Later moves one section by a day, or one item to the end, and Undo puts it back", async ({ page }) => {
+  await page.goto("/plan");
+  await day(page, "2027-01-12");
+  const before = await sections(page);
+  expect(Object.keys(before)).toEqual(["Patterns", "Gen AI", "System design"]);
+  await day(page, "2027-01-13");
+  const nextBefore = await sections(page);
+  await day(page, "2027-01-12");
+
+  // Tomorrow on the first Gen AI item: Gen AI leaves the day, the others stay
+  const g = before["Gen AI"][0];
+  await page.getByRole("button", { name: `Do ${g} later` }).first().click();
+  await page.getByRole("button", { name: "Tomorrow", exact: true }).click();
+  const after = await sections(page);
+  expect(after["Gen AI"]).toBeUndefined();
+  expect(after.Patterns).toEqual(before.Patterns);
+  expect(after["System design"]).toEqual(before["System design"]);
+  expect(await later(page)).toHaveLength(1);
+  await day(page, "2027-01-13");
+  const next = await sections(page);
+  expect(next["Gen AI"]).toEqual(before["Gen AI"]);
+  expect(next.Patterns).toEqual(nextBefore.Patterns);
+  await day(page, "2027-01-12");
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(await sections(page)).toEqual(before);
+  expect(await later(page)).toHaveLength(0);
+
+  // Last on the last Patterns item: only that item leaves the day
+  const p = before.Patterns.at(-1)!;
+  await page.getByRole("button", { name: `Do ${p} later` }).first().click();
+  await page.getByRole("button", { name: "Last", exact: true }).click();
+  const last = await sections(page);
+  expect(last.Patterns ?? []).toEqual(before.Patterns.filter((t) => t !== p));
+  expect(last["Gen AI"]).toEqual(before["Gen AI"]);
+  await expect(page.getByText(`${p} moved to the end of Patterns`)).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  expect(await sections(page)).toEqual(before);
+});
