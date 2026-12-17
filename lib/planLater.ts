@@ -60,3 +60,24 @@ export const finishes = (days: Day[]) => {
   for (const r of days) for (const s of Object.keys(r.items) as S[]) f[s] = r.d;
   return f as Record<S, string>;
 };
+
+/** Days from this one on move themselves: a past day with plan work and no click at all is pushed on a day. */
+export const AUTO_FROM = "2026-12-17";
+
+/**
+ * Every past day from `from` to before `today` on which nothing was clicked (`active` holds the dates with any
+ * tick, Later move or habit tick) gets a Tomorrow on each of its streams, from its first item, one day at a time,
+ * so idle days in a row keep pushing the same work on.
+ */
+export function autoShift(days: Day[], from: string, today: string, active: Set<string>): { days: Day[]; moved: string[] } {
+  const moved: string[] = [];
+  for (const d0 of days.map((r) => r.d)) {
+    if (d0 < from || d0 >= today || active.has(d0)) continue;
+    const r = days.find((x) => x.d === d0)!;
+    const ops = (Object.keys(r.items) as S[]).map((s): Op => ({ key: `auto:${d0}:${s}`, ms: 0, type: "t", s, d: d0, id: itemId(r.items[s]!.list[0]) }));
+    if (!ops.length) continue;
+    days = applyLater(days, ops);
+    moved.push(d0);
+  }
+  return { days, moved };
+}

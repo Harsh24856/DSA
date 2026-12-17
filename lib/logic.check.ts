@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import { afterRevisit, diffDays, mockPick, normQuota, pace, parse, phases, revisitsDue, TAG_TOPIC, todayPlan, upcoming, weakTopics, windowInfo, ymd, type State } from "./logic.ts";
 import { P } from "./problems.ts";
-import { applyLater, finishes, itemId, parseOps, type Day } from "./planLater.ts";
+import { applyLater, autoShift, finishes, itemId, parseOps, type Day } from "./planLater.ts";
 import PLAN from "./plan.json" with { type: "json" };
 import { clock, drillRound, hasPuzzle, mockLeft, nextStepOptions, oaRound, patternOptions, puzzleLines, puzzleRight, puzzleSolved, puzzleTiles } from "./practice.ts";
 
@@ -211,5 +211,15 @@ console.log("logic checks pass");
   assert.ok(lp.at(-1)!.endsWith(itemId(p)) && lp.filter((x) => x.endsWith(" " + itemId(p))).length === 1, "Last puts the item once, at the end");
   assert.deepEqual(flat(l, "G"), flat(days, "G"));
   assert.deepEqual(applyLater(days, parseOps(["later:3:t:G:2026-12-15:nope"])), days.map((r) => ({ ...r, items: { ...r.items } })));
+  // a day with no click moves its work on; two idle days push it two study days; a clicked day stays
+  const busy = days.filter((r) => r.items.P && r.items.G).slice(0, 3).map((r) => r.d);
+  const a1 = autoShift(days, busy[0], busy[1], new Set());
+  assert.deepEqual(a1.moved, [busy[0]]);
+  assert.ok(!a1.days.find((r) => r.d === busy[0])!.items.P, "the idle day is emptied");
+  assert.deepEqual(a1.days.find((r) => r.d === busy[1])!.items.P!.list, days.find((r) => r.d === busy[0])!.items.P!.list);
+  assert.deepEqual(ids(a1.days, "P"), ids(days, "P"));
+  const a2 = autoShift(days, busy[0], busy[2], new Set());
+  assert.deepEqual(a2.days.find((r) => r.d === busy[2])!.items.G!.list, days.find((r) => r.d === busy[0])!.items.G!.list, "two idle days push it two on");
+  assert.equal(autoShift(days, busy[0], busy[1], new Set([busy[0]])).days, days, "a day with a click stays");
   console.log("plan later ok");
 }

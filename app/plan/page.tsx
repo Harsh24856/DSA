@@ -11,7 +11,7 @@ import { Bar, Card, Skeleton, Stat } from "@/components/ui";
 import { PaceChart } from "@/components/charts";
 import PLAN from "@/lib/plan.json";
 import { TWISTERS } from "@/lib/twisters";
-import { applyLater, finishes, itemId, laterKey, parseOps, type Day, type Item, type Op, type S } from "@/lib/planLater";
+import { applyLater, AUTO_FROM, autoShift, finishes, itemId, laterKey, parseOps, type Day, type Item, type Op, type S } from "@/lib/planLater";
 
 const DAYS = PLAN.days as Day[];
 const AT = Object.fromEntries(DAYS.map((r, i) => [r.d, i]));
@@ -86,7 +86,7 @@ function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
   );
 }
 
-function DayCard({ r, i, go, ops }: { r: Day; i: number; go(i: number): void; ops: Op[] }) {
+function DayCard({ r, i, go, ops, moved }: { r: Day; i: number; go(i: number): void; ops: Op[]; moved: boolean }) {
   const { done, toggle } = usePatterns();
   const name = (o: Op) => DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((it) => itemId(it) === o.id)?.t ?? o.id;
   return (
@@ -115,6 +115,7 @@ function DayCard({ r, i, go, ops }: { r: Day; i: number; go(i: number): void; op
             </div>
           </div>
         ))}
+        {moved && <p className="border-t border-line pt-4 text-sm text-muted">Nothing was ticked this day, so its work moved on a day.</p>}
         {ops.filter((o) => o.d === r.d).map((o) => (
           <p key={o.key} className="flex flex-wrap items-center gap-2 border-t border-line pt-4 text-sm text-muted">
             {name(o)} {o.type === "t" ? `and the rest of ${NAME[o.s]} moved on a day` : `moved to the end of ${NAME[o.s]}`}
@@ -137,7 +138,8 @@ export default function Plan() {
   const [i, setI] = useState(first);
   // the plan with your Later moves applied; each move is a key in the patterns store, so it syncs like a tick
   const ops = useMemo(() => parseOps(Object.keys(done)), [done]);
-  const days = useMemo(() => applyLater(DAYS, ops), [ops]);
+  // then any past day with no click at all pushes its work on a day (every tick, habit tick and Later move is dated)
+  const { days, moved } = useMemo(() => autoShift(applyLater(DAYS, ops), AUTO_FROM, today, new Set(Object.values(done).map((v) => v.d))), [ops, today, done]);
   const { DUE, WEEKS, fin } = useMemo(() => ({ DUE: due(days), WEEKS: weeks(days), fin: finishes(days) }), [days]);
   const BUFFER = ymd(addDays(parse([fin.P, fin.G, fin.D].sort().at(-1)!), 1));   // first day with nothing new
   const stats = useMemo(() => {
@@ -166,7 +168,7 @@ export default function Plan() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(fin.G)}, System Design {short(fin.D)}, patterns {short(fin.P)}. Patterns go most asked first: the common ones by 7 Jan, the rest after. Holidays carry the load, class days take 3 hours with all three every day, Later moves one item or a whole section without touching the others, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Every day to 30 April also has 30 minutes of Stimuler and 30 minutes of voice clarity. Ticks here are the same ticks as on each page.</p>
+        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(fin.G)}, System Design {short(fin.D)}, patterns {short(fin.P)}. Patterns go most asked first: the common ones by 7 Jan, the rest after. Holidays carry the load, class days take 3 hours with all three every day, Later moves one item or a whole section without touching the others, a day with nothing ticked moves its work to the next day on its own, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Every day to 30 April also has 30 minutes of Stimuler and 30 minutes of voice clarity. Ticks here are the same ticks as on each page.</p>
       </header>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {(["P", "G", "D"] as S[]).map((s) => (
@@ -182,7 +184,7 @@ export default function Plan() {
         </div>
         <PaceChart rows={pace.rows} names={["Plan", "Done"]} label={`Items done compared with the plan: ${pace.doneNow} done, ${pace.planNow} planned by today, ${DUE.size} in all.`} />
       </Card>
-      <DayCard r={days[i]} i={i} go={go} ops={ops} />
+      <DayCard r={days[i]} i={i} go={go} ops={ops} moved={moved.includes(days[i].d)} />
       {i !== first && <button type="button" className="btn self-start" onClick={() => setI(first)}>Back to today</button>}
       <Card title="Week by week" sub="Tap a date to open that day above.">
         <div className="flex flex-col">
@@ -198,7 +200,7 @@ export default function Plan() {
                       <button type="button" className="mb-2 text-left font-semibold underline-offset-2 hover:underline" onClick={() => { setI(AT[r.d]); scrollTo({ top: 0, behavior: "smooth" }); }}>
                         {fmt(r.d, { weekday: "short", day: "numeric", month: "short" })} <span className="text-xs font-normal text-muted">{kind(r)}</span>
                       </button>
-                      {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
+                      {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : moved.includes(r.d) ? "Nothing ticked, its work moved on a day" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
                         : <div className="grid gap-4 md:grid-cols-3">{(["P", "G", "D"] as S[]).filter((s) => r.items[s]).map((s) => <div key={s} className="min-w-0"><p className="caption-1 mb-2 text-muted">{NAME[s]}</p><Items list={r.items[s]!.list} s={s} d={r.d} /></div>)}</div>}
                     </div>
                   ))}
