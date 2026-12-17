@@ -17,17 +17,19 @@ const AT = Object.fromEntries(DAYS.map((r, i) => [r.d, i]));
 const NAME: Record<string, string> = { P: "Patterns", G: "Gen AI", D: "System design" };
 const KIND: Record<string, string> = { holiday: "Holiday", light: "Light holiday", mon: "Class day", tue: "Class day", wed: "Class day", thu: "Class day", fri: "Class day", sat: "Saturday", catch: "Catch-up day", revise: "Revision" };
 const SLOTS: Record<string, [string, string, string][]> = {
-  holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:45", "G"], ["21:00", "21:45", "D"]],
-  light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["17:00", "17:30", "G"]],
-  wk: [["06:45", "08:00", "P"], ["18:00", "19:30", "Q"], ["20:30", "21:00", "G"], ["21:15", "22:30", "D"]],
-  sat: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "15:30", "G"], ["16:00", "17:30", "D"]],
-  catch: [["10:00", "11:30", "Q"], ["11:45", "13:45", "C"], ["17:00", "18:00", "W"]],
-  revise: [["09:00", "10:30", "Q"], ["10:45", "13:00", "R"], ["14:30", "17:00", "R"]],
+  holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:45", "G"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"], ["21:00", "21:45", "D"]],
+  light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["17:00", "17:30", "G"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
+  wk: [["06:10", "06:40", "V"], ["06:45", "08:00", "P"], ["18:00", "19:30", "Q"], ["19:45", "20:15", "E"], ["20:30", "21:00", "G"], ["21:15", "22:30", "D"]],
+  sat: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "15:30", "G"], ["16:00", "17:30", "D"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
+  catch: [["10:00", "11:30", "Q"], ["11:45", "13:45", "C"], ["17:00", "18:00", "W"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
+  revise: [["09:00", "10:30", "Q"], ["10:45", "13:00", "R"], ["14:30", "17:00", "R"], ["17:30", "18:00", "E"], ["18:15", "18:45", "V"]],
 };
 const TEXT: Record<string, [string, string]> = {
   Q: ["Daily 3 questions", "Today's list, then any Revisit"],
   C: ["Catch-up", "Finish what slipped this week, then extra questions from this week's patterns"],
   W: ["Week review", "Revise sheet for this week's topics, redo one question you needed help with"],
+  E: ["Stimuler", "30 min of spoken English practice in the Stimuler app"],
+  V: ["Voice clarity", "30 min: breathing, humming warm-up, tongue twisters, then read aloud and record one minute"],
 };
 const fmt = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }) => parse(d).toLocaleDateString("en-GB", o);
 const kind = (r: Day) => (!Object.keys(r.items).length && !r.rev && r.k !== "catch" ? "Buffer day" : KIND[r.k]);
@@ -36,7 +38,7 @@ const short = (d: string) => fmt(d, { day: "numeric", month: "short" });
 /** The day's time blocks: a finished stream's slot goes to the stream that took its time. */
 function slots(r: Day) {
   const keys = Object.keys(r.items) as S[];
-  if (!keys.length && !r.rev && r.k !== "catch") return [{ s: "Q", times: [["09:00", "10:30"]] }, { s: "C", times: [["10:45", "12:45"]] }];   // buffer days: nothing new
+  if (!keys.length && !r.rev && r.k !== "catch") return [{ s: "Q", times: [["09:00", "10:30"]] }, { s: "C", times: [["10:45", "12:45"]] }, { s: "E", times: [["14:00", "14:30"]] }, { s: "V", times: [["14:45", "15:15"]] }];   // buffer days: nothing new
   const t = (SLOTS[r.k] ?? SLOTS.wk).map(([a, b, s]) => [a, b, s === "X" ? keys.find((x) => x !== "P") ?? "P" : s]);
   const spare = keys.filter((x) => !t.some((s) => s[2] === x));
   for (const s of t) if ("PGD".includes(s[2]) && !keys.includes(s[2] as S)) s[2] = spare.shift() ?? s[2];
@@ -152,7 +154,7 @@ export default function Plan() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(fin.G)}, System Design {short(fin.D)}, patterns {short(fin.P)}. Patterns go most asked first: the common ones by 7 Jan, the rest after. Holidays carry the load, class days take 3 hours with all three every day, Later moves one item or a whole section without touching the others, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Ticks here are the same ticks as on each page.</p>
+        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision done {short(fin.G)}, System Design {short(fin.D)}, patterns {short(fin.P)}. Patterns go most asked first: the common ones by 7 Jan, the rest after. Holidays carry the load, class days take 3 hours with all three every day, Later moves one item or a whole section without touching the others, Sundays catch up, {short(BUFFER)} to 18 April is buffer and 19 to 30 April is revision. Every day to 30 April also has 30 minutes of Stimuler and 30 minutes of voice clarity. Ticks here are the same ticks as on each page.</p>
       </header>
       <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
         {(["P", "G", "D"] as S[]).map((s) => (
