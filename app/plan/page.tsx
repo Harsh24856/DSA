@@ -10,10 +10,12 @@ import { addDays, parse, ymd } from "@/lib/logic";
 import { Bar, Card, Skeleton, Stat } from "@/components/ui";
 import { PaceChart } from "@/components/charts";
 import PLAN from "@/lib/plan.json";
+import { TWISTERS } from "@/lib/twisters";
 import { applyLater, finishes, itemId, laterKey, parseOps, type Day, type Item, type Op, type S } from "@/lib/planLater";
 
 const DAYS = PLAN.days as Day[];
 const AT = Object.fromEntries(DAYS.map((r, i) => [r.d, i]));
+if (TWISTERS.length < DAYS.length) throw new Error(`lib/twisters.ts has ${TWISTERS.length} tongue twisters for ${DAYS.length} plan days`);
 const NAME: Record<string, string> = { P: "Patterns", G: "Gen AI", D: "System design" };
 const KIND: Record<string, string> = { holiday: "Holiday", light: "Light holiday", mon: "Class day", tue: "Class day", wed: "Class day", thu: "Class day", fri: "Class day", sat: "Saturday", catch: "Catch-up day", revise: "Revision" };
 const SLOTS: Record<string, [string, string, string][]> = {
@@ -105,7 +107,8 @@ function DayCard({ r, i, go, ops }: { r: Day; i: number; go(i: number): void; op
                     <button type="button" onClick={() => toggle(k, !on)} aria-pressed={on} aria-label={`${on ? "Unmark" : "Mark"} ${TEXT[o.s][0]} done for ${fmt(r.d)}`} className="tick mt-0.5 size-5 shrink-0" data-on={on || undefined}>
                       {on && <Check size={12} weight="bold" aria-hidden />}
                     </button>
-                    <div className="min-w-0"><p className={`font-semibold ${on ? "text-muted line-through" : ""}`}>{TEXT[o.s][0]}</p><p className="text-sm text-muted">{TEXT[o.s][1]}</p></div>
+                    <div className="min-w-0"><p className={`font-semibold ${on ? "text-muted line-through" : ""}`}>{TEXT[o.s][0]}</p><p className="text-sm text-muted">{TEXT[o.s][1]}</p>
+                      {o.s === "V" && <div className="callout mt-2"><p className="caption-1 text-muted">Tongue twister of the day, {TWISTERS[AT[r.d]].sound}</p><p className="font-medium">{TWISTERS[AT[r.d]].t}</p><p className="text-xs text-muted">Slowly 3 times, then as fast as stays clear.</p></div>}</div>
                   </div>); })()
                 : TEXT[o.s] ? <><p className="font-semibold">{TEXT[o.s][0]}</p><p className="text-sm text-muted">{TEXT[o.s][1]}</p></>
                 : <><p className="mb-2 font-semibold">{NAME[o.s]} {r.items[o.s as S]!.h && <span className="text-xs font-normal text-muted">{r.items[o.s as S]!.h} h</span>}</p><Items list={r.items[o.s as S]!.list} s={o.s as S} d={r.d} /></>}
