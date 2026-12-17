@@ -31,6 +31,8 @@ const TEXT: Record<string, [string, string]> = {
   E: ["Stimuler", "30 min of spoken English practice in the Stimuler app"],
   V: ["Voice clarity", "30 min: breathing, humming warm-up, tongue twisters, then read aloud and record one minute"],
 };
+// daily habits with a tick per day, stored as habit:<E|V>:<date> in the patterns store
+const HABIT = ["E", "V"];
 const fmt = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" }) => parse(d).toLocaleDateString("en-GB", o);
 const kind = (r: Day) => (!Object.keys(r.items).length && !r.rev && r.k !== "catch" ? "Buffer day" : KIND[r.k]);
 const short = (d: string) => fmt(d, { day: "numeric", month: "short" });
@@ -83,7 +85,7 @@ function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
 }
 
 function DayCard({ r, i, go, ops }: { r: Day; i: number; go(i: number): void; ops: Op[] }) {
-  const { toggle } = usePatterns();
+  const { done, toggle } = usePatterns();
   const name = (o: Op) => DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((it) => itemId(it) === o.id)?.t ?? o.id;
   return (
     <Card title={fmt(r.d)} sub={`${kind(r)}, day ${i + 1} of ${DAYS.length}`}
@@ -98,6 +100,13 @@ function DayCard({ r, i, go, ops }: { r: Day; i: number; go(i: number): void; op
             <div className="num text-sm font-semibold whitespace-nowrap">{o.times.map(([a, b]) => <div key={a}>{a} to {b}</div>)}</div>
             <div className="min-w-0">
               {o.s === "R" && r.rev ? <><p className="font-semibold">{r.rev[0]}</p><Link href={r.rev[1]} className="text-sm text-accent underline-offset-2 hover:underline">Open it</Link></>
+                : HABIT.includes(o.s) ? (() => { const k = `habit:${o.s}:${r.d}`, on = !!done[k]; return (
+                  <div className="flex items-start gap-2">
+                    <button type="button" onClick={() => toggle(k, !on)} aria-pressed={on} aria-label={`${on ? "Unmark" : "Mark"} ${TEXT[o.s][0]} done for ${fmt(r.d)}`} className="tick mt-0.5 size-5 shrink-0" data-on={on || undefined}>
+                      {on && <Check size={12} weight="bold" aria-hidden />}
+                    </button>
+                    <div className="min-w-0"><p className={`font-semibold ${on ? "text-muted line-through" : ""}`}>{TEXT[o.s][0]}</p><p className="text-sm text-muted">{TEXT[o.s][1]}</p></div>
+                  </div>); })()
                 : TEXT[o.s] ? <><p className="font-semibold">{TEXT[o.s][0]}</p><p className="text-sm text-muted">{TEXT[o.s][1]}</p></>
                 : <><p className="mb-2 font-semibold">{NAME[o.s]} {r.items[o.s as S]!.h && <span className="text-xs font-normal text-muted">{r.items[o.s as S]!.h} h</span>}</p><Items list={r.items[o.s as S]!.list} s={o.s as S} d={r.d} /></>}
             </div>
@@ -179,7 +188,7 @@ export default function Plan() {
             const got = ks.filter((k) => done[k]).length;
             return (
               <details key={w[0].d} open={w.some((r) => r.d === DAYS[first].d)} className="border-t border-line">
-                <summary className="cursor-pointer py-4 font-semibold">Week {wi + 1}: {short(w[0].d)} to {short(w.at(-1)!.d)} <span className="text-xs font-normal text-muted">{ks.length ? `${got} of ${ks.length} done` : w.some((r) => r.rev) ? "revision" : "buffer"}</span></summary>
+                <summary className="cursor-pointer py-4 font-semibold">Week {wi + 1}: {short(w[0].d)} to {short(w.at(-1)!.d)} <span className="text-xs font-normal text-muted">{ks.length ? `${got} of ${ks.length} done` : w.some((r) => r.rev) ? "revision" : "buffer"}, {HABIT.map((h) => `${TEXT[h][0]} ${w.filter((r) => done[`habit:${h}:${r.d}`]).length} of ${w.length}`).join(", ")}</span></summary>
                 <div className="flex flex-col gap-4 pb-4">
                   {w.map((r) => (
                     <div key={r.d} className={`tile p-4 ${r.d === today ? "border-accent" : ""}`}>
