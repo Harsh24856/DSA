@@ -50,7 +50,7 @@ html{scroll-padding-top:72px}
 @media(prefers-reduced-motion:no-preference){.day{transition:opacity .25s}.day.fade{opacity:.4}}
 </style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head><body>
 <header class="band"><div class="wrap">
-<h1>Every pattern, Gen AI module and design chapter done by 3 April</h1>
+<h1>Every pattern, Gen AI module and design chapter done by 8 April</h1>
 <p class="lead">On top of the 3 daily questions. Holidays carry the heavy lifting, class days keep a steady 3 hours, Sundays catch up, and the last 12 days are pure revision before 1 May.</p>
 <div class="figs" id="figs"></div>
 </div></header>
@@ -58,21 +58,21 @@ html{scroll-padding-top:72px}
 <section class="band"><div class="wrap">
 <h2>Four phases</h2>
 <div class="phases">
-<div><b>Holiday sprint</b><span>11 Dec to 10 Jan</span><p>8 hours a day: 3 questions, 4 h patterns, 1.25 h Gen AI revision and one System Design topic (1.25 h, from 21 Dec). Gen AI is a revision pass (45 min a module, 1 h a lab) and ends 23 Jan.</p></div>
-<div><b>Semester</b><span>11 Jan to 3 Apr</span><p>Weekdays: 1.25 h pattern before class, questions after, 30 min Gen AI and 1.25 h design at night (Gen AI time moves on once it ends). Gen AI by end of January, design by end of February, patterns by 3 April. Saturday 5 h. Sunday catch-up.</p></div>
-<div><b>Buffer</b><span>4 to 18 Apr</span><p>Nothing new. Finish anything that slipped (mid-sems will push things), then extra questions from the pattern practice lists and redo the ones you needed help with.</p></div>
+<div><b>Holiday sprint</b><span>11 Dec to 10 Jan</span><p>8 hours a day: 3 questions, 4 h patterns, one Gen AI topic (45 min, a lab 1 to 1.5 h) and one System Design topic (1.25 h), both one a day from 21 Dec. Gen AI is a revision pass and ends 12 Feb.</p></div>
+<div><b>Semester</b><span>11 Jan to 8 Apr</span><p>Weekdays: 1 h pattern before class, questions after, one Gen AI topic (45 min) and 1.25 h design at night (their time goes to patterns once they end). Design by 4 February, Gen AI by 12 February, patterns by 8 April. Saturday 5 h. Sunday catch-up.</p></div>
+<div><b>Buffer</b><span>9 to 18 Apr</span><p>Nothing new. Finish anything that slipped (mid-sems will push things), then extra questions from the pattern practice lists and redo the ones you needed help with.</p></div>
 <div><b>Revision</b><span>19 Apr to 30 Apr</span><p>Revise sheets, two 90-minute mocks, timed OA test, weak spots from Analytics.</p></div>
 </div></div></section>
 <section class="band" style="padding-top:0"><div class="wrap">
 <h2>Rules that keep it on track</h2>
 <ol class="rules">
 <li><b>Daily 3 questions come first.</b> They are the plan in the app; everything here is extra. If a day is ruined, do only those.</li>
-<li><b>Most asked first.</b> Patterns go by how often placement rounds ask them: the common ones are all done by 8 Feb, the sometimes-asked ones by 13 Mar, the rare and advanced ones last. Anything a pattern builds on comes before it.</li>
+<li><b>Most asked first.</b> Patterns go by how often placement rounds ask them: the common ones are all done by 11 Feb, the sometimes-asked ones by 17 Mar, the rare and advanced ones last. Anything a pattern builds on comes before it.</li>
 <li><b>A pattern session</b> = read theory, write the C++ template from memory, solve 2 questions from its practice list. Rest of the list goes to Sunday or the buffer.</li>
 <li><b>A Gen AI module</b> = read, run every code block, answer its questions out loud, tick "I can answer" only when true.</li>
 <li><b>A design chapter</b> = read the 7 steps, then redraw the design on paper without looking.</li>
-<li><b>Behind?</b> Never skip ahead. Use Sunday catch-up, then the buffer from 4 April. Items that span two days show "continue".</li>
-<li><b>Exam weeks:</b> drop to daily questions + the 1.25 h pattern block; push Gen AI and design to the next Sunday.</li>
+<li><b>Behind?</b> Never skip ahead. Use Sunday catch-up, then the buffer from 9 April. Items that span two days show "continue".</li>
+<li><b>Exam weeks:</b> drop to daily questions + the 1 h pattern block; push Gen AI and design to the next Sunday.</li>
 <li><b>Sunday week review:</b> open the revise sheet for that week's pattern topics and redo one question you needed help with.</li>
 <li>Progress lives in the app. The ticks on this page stay in this browser only.</li>
 </ol></div></section>
@@ -87,10 +87,10 @@ const PLAN = /*PLAN*/;
 const NAME = {P:"Patterns",G:"Gen AI",D:"System design",Q:"Daily 3 questions",C:"Catch-up",W:"Week review",R:"Revision"};
 const KIND = {holiday:"Holiday",light:"Light holiday",mon:"Class day",tue:"Class day",wed:"Class day",thu:"Class day",fri:"Class day",sat:"Saturday",catch:"Catch-up day",revise:"Revision"};
 const T = {
- holiday:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","16:00","P"],["16:30","17:45","G"],["21:00","22:15","D"]],
- light:[["10:00","11:30","Q"],["12:00","14:00","P"],["17:00","17:30","G"],["21:00","22:15","D"]],
- wk:[["06:45","07:45","P"],["18:00","19:30","Q"],["21:00","22:00","X"]],
- sat:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","15:30","G"],["16:00","17:15","D"]],
+ holiday:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","16:00","P"],["16:30","17:15","G"],["21:00","22:15","D"]],
+ light:[["10:00","11:30","Q"],["12:00","14:00","P"],["17:00","17:45","G"],["21:00","22:15","D"]],
+ wk:[["06:45","07:45","P"],["18:00","19:30","Q"],["20:30","22:30","X"]],
+ sat:[["09:00","10:30","Q"],["10:45","13:45","P"],["14:45","15:30","G"],["16:00","17:15","D"]],
  catch:[["10:00","11:30","Q"],["11:45","13:45","C"],["17:00","18:00","W"]],
  revise:[["09:00","10:30","Q"],["10:45","13:00","R"],["14:30","17:00","R"]]};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

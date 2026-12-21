@@ -196,12 +196,12 @@ console.log("logic checks pass");
   const flat = (ds: Day[], s: "P" | "G" | "D") => ds.flatMap((r) => (r.items[s]?.list ?? []).map((it) => `${r.d} ${itemId(it)}`));
   const ids = (ds: Day[], s: "P" | "G" | "D") => [...new Set(ds.flatMap((r) => (r.items[s]?.list ?? []).map(itemId)))].sort();
   assert.equal(applyLater(days, []), days);
-  const g = days.find((r) => r.d === "2026-12-15")!.items.G!.list[0];
-  const t = applyLater(days, parseOps([`later:1:t:G:2026-12-15:${itemId(g)}`]));
+  const g = days.find((r) => r.d === "2026-12-22")!.items.G!.list[0];
+  const t = applyLater(days, parseOps([`later:${Date.parse("2026-12-22T12:00:00+05:30")}:t:G:2026-12-22:${itemId(g)}`]));
   assert.deepEqual(flat(t, "P"), flat(days, "P"));
   assert.deepEqual(flat(t, "D"), flat(days, "D"));
-  assert.ok(!t.find((r) => r.d === "2026-12-15")!.items.G, "Tomorrow empties the day from that item on");
-  assert.equal(t.find((r) => r.d === "2026-12-16")!.items.G!.list[0], g, "the item lands on the next Gen AI day");
+  assert.ok(!t.find((r) => r.d === "2026-12-22")!.items.G, "Tomorrow empties the day from that item on");
+  assert.equal(t.find((r) => r.d === "2026-12-23")!.items.G!.list[0], g, "the item lands on the next Gen AI day");
   assert.deepEqual(ids(t, "G"), ids(days, "G"));
   assert.ok(finishes(t).G > finishes(days).G, "Gen AI ends a day later");
   const p = days.find((r) => r.d === "2026-12-20")?.items.P?.list[0] ?? days.find((r) => r.d === "2026-12-21")!.items.P!.list[0];
@@ -229,6 +229,11 @@ console.log("logic checks pass");
   assert.ok(!a3.find((r) => r.d === wd.d)!.items.G?.list.some((x) => itemId(x) === itemId(it)), "Tomorrow works after an idle day");
   assert.deepEqual(a3.find((r) => r.d > wd.d && r.items.G)!.items.G!.list, wd.items.G!.list, "and lands on the next study day");
   assert.deepEqual(a3.map((r) => r.items.P), a2.days.map((r) => r.items.P), "without touching Patterns");
+  // Gen AI is one whole topic a day from Optimisers on 21 Dec: neither idle days before that nor moves on the old schedule push it back
+  const ga = autoShift(days, "2026-12-17", "2026-12-21", new Set(), parseOps([`later:${Date.parse("2026-12-20T20:00:00+05:30")}:t:G:2026-12-21:genai2:optimisers`])).days.filter((r) => r.d >= "2026-12-21" && r.items.G);
+  assert.deepEqual([ga[0].d, ga[0].items.G!.list[0].k], ["2026-12-21", "genai2:optimisers"]);
+  assert.ok(ga.every((r) => r.items.G!.list.length === 1 && r.items.G!.list[0].fin && !r.items.G!.list[0].cont), "one Gen AI topic a day");
+  assert.equal(new Set(days.flatMap((r) => (r.items.G?.list ?? []).map(itemId))).size, PLAN.count.G, "no Gen AI topic lost");
   // System Design is one whole topic a day from Caching on 21 Dec, and idle days before that do not push it back
   const sd = autoShift(days, "2026-12-17", "2026-12-21", new Set()).days.filter((r) => r.d >= "2026-12-21" && r.items.D);
   assert.deepEqual([sd[0].d, sd[0].items.D!.list[0].k], ["2026-12-21", "other:design:caching"]);
@@ -242,7 +247,8 @@ console.log("logic checks pass");
   // patterns stay within the day's limit, in the plan and after any mix of moves and idle days, and a hard one is never split up needlessly or shared
   const NEW = Date.parse("2026-12-22T12:00:00+05:30");
   const pts = (ds: Day[]) => ds.reduce((m, r) => { for (const x of r.items.P?.list ?? []) m.set(itemId(x), (m.get(itemId(x)) ?? 0) + x.w!); return m; }, new Map<string, number>());
-  const within = (ds: Day[], why: string) => { for (const r of ds) if (r.d >= "2026-12-21" && r.items.P) {
+  const lastDay = days.findLast((r) => r.k !== "catch" && r.k !== "revise")!.d;   // work that no longer fits before revision piles up here
+  const within = (ds: Day[], why: string) => { for (const r of ds) if (r.d >= "2026-12-21" && r.items.P && (why === "plan" || r.d !== lastDay)) {
     const w = r.items.P.list.map((x) => x.w!), sum = w.reduce((a, b) => a + b, 0);
     assert.ok(sum > 0 && sum <= cap(r.items.P.h), `${why}: ${r.d} holds ${sum} points`);
     assert.ok(!w.includes(3) || w.length === 1, `${why}: ${r.d} shares a hard pattern's day`);
