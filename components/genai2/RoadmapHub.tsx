@@ -38,7 +38,7 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
           <h2 id="gh-title" className="t-title">From arrays to agents</h2>
           <p className="mt-2 max-w-[58ch] text-base leading-relaxed text-muted">{ALL.length} modules and {NEETCODE.length} NeetCode problems. First build GPT from scratch, problem by problem; then build real things with LLMs.</p>
         </div>
-        <div className="grid gap-3">
+        <div className="grid min-w-0 grid-cols-1 gap-3">
           <div className="flex items-baseline justify-between"><span className="num text-2xl font-semibold"><Count value={doneN} /><span className="text-sm font-normal text-muted"> / {ALL.length}</span></span><span className="text-xs text-muted">modules done</span></div>
           <Bar value={doneN} max={ALL.length} />
           {nextE

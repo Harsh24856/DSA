@@ -3,6 +3,7 @@ import assert from "node:assert";
 import { afterRevisit, diffDays, mockPick, normQuota, pace, parse, phases, revisitsDue, TAG_TOPIC, todayPlan, upcoming, weakTopics, windowInfo, ymd, type State } from "./logic.ts";
 import { P } from "./problems.ts";
 import { applyLater, autoShift, finishes, itemId, parseOps, type Day } from "./planLater.ts";
+import { graphWalk } from "./graphWalk.ts";
 import PLAN from "./plan.json" with { type: "json" };
 import { clock, drillRound, hasPuzzle, mockLeft, nextStepOptions, oaRound, patternOptions, puzzleLines, puzzleRight, puzzleSolved, puzzleTiles } from "./practice.ts";
 
@@ -221,5 +222,20 @@ console.log("logic checks pass");
   const a2 = autoShift(days, busy[0], busy[2], new Set());
   assert.deepEqual(a2.days.find((r) => r.d === busy[2])!.items.G!.list, days.find((r) => r.d === busy[0])!.items.G!.list, "two idle days push it two on");
   assert.equal(autoShift(days, busy[0], busy[1], new Set([busy[0]])).days, days, "a day with a click stays");
+  // a Later move made after an idle day names the day the item was shown on, so it must land on the shifted plan
+  const wd = a2.days.find((r) => r.d > busy[2] && r.items.G && days.find((x) => x.d === r.d)!.items.G?.list[0] !== r.items.G.list[0])!;
+  const it = wd.items.G!.list[0], op = parseOps([`later:${new Date(`${busy[2]}T12:00:00`).getTime()}:t:G:${wd.d}:${itemId(it)}`]);
+  const a3 = autoShift(days, busy[0], busy[2], new Set(), op).days;
+  assert.ok(!a3.find((r) => r.d === wd.d)!.items.G?.list.some((x) => itemId(x) === itemId(it)), "Tomorrow works after an idle day");
+  assert.deepEqual(a3.find((r) => r.d > wd.d && r.items.G)!.items.G!.list, wd.items.G!.list, "and lands on the next study day");
+  assert.deepEqual(a3.map((r) => r.items.P), a2.days.map((r) => r.items.P), "without touching Patterns");
   console.log("plan later ok");
+}
+
+// the landing page's graph: breadth first order reaches every node once, level by level, along real edges
+{
+  const g = graphWalk(), n = g.points.length, has = new Set(g.edges.flatMap(([a, b]) => [`${a}-${b}`, `${b}-${a}`]));
+  assert.deepEqual([...g.order].sort((a, b) => a - b), g.points.map((_, i) => i), "every node is visited once");
+  for (let i = 1; i < n; i++) { const v = g.order[i]; assert.ok(g.level[v] >= g.level[g.order[i - 1]], "levels never go down"); assert.equal(g.level[v], g.level[g.parent[v]] + 1); assert.ok(has.has(`${v}-${g.parent[v]}`), "the parent is a neighbour"); }
+  console.log("graph walk ok");
 }

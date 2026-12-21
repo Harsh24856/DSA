@@ -14,6 +14,7 @@ const later = (page: Page) => page.evaluate(() => Object.keys(JSON.parse(localSt
 const day = (page: Page, d: string) => page.getByLabel("Pick a date").fill(d);
 
 test("Later moves one section by a day, or one item to the end, and Undo puts it back", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-21T10:00:00"));   // four idle days have already moved the plan
   await page.goto("/plan");
   await day(page, "2027-01-12");
   const before = await sections(page);

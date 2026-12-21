@@ -15,7 +15,7 @@ export function CourseOutline({ current }: { current: string }) {
   const flip = (n: number) => setOpen((o) => { const x = new Set(o); if (x.has(n)) x.delete(n); else x.add(n); return x; });
 
   return (
-    <nav aria-label="Course outline" className="grid gap-1">
+    <nav aria-label="Course outline" className="grid grid-cols-1 gap-1">
       {STAGES.map((s) => {
         const n = s.modules.filter((m) => done[moduleKey(m.id)]).length, isOpen = open.has(s.n);
         return (
@@ -29,7 +29,7 @@ export function CourseOutline({ current }: { current: string }) {
               <CaretDown size={12} className={`shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
             </button>
             {isOpen && (
-              <ul className="m-0 mb-2 ml-5 grid list-none gap-0.5 border-l border-line p-0 pl-2">
+              <ul className="m-0 mb-2 ml-5 grid list-none grid-cols-1 gap-0.5 border-l border-line p-0 pl-2">
                 {s.modules.map((m) => {
                   const ok = !!done[moduleKey(m.id)], cur = m.id === current;
                   return (
@@ -40,7 +40,7 @@ export function CourseOutline({ current }: { current: string }) {
                         <span className="min-w-0">{m.title}<span className="sr-only">{ok ? " (done)" : ""}</span></span>
                       </Link>
                       {NEETCODE.some((p) => p.module === m.id) && (
-                        <ul className="m-0 my-1 ml-6 grid list-none gap-0.5 p-0" aria-label="NeetCode problems for this module">
+                        <ul className="m-0 my-1 ml-6 grid list-none grid-cols-1 gap-0.5 p-0" aria-label="NeetCode problems for this module">
                           {NEETCODE.filter((p) => p.module === m.id).map((p) => (
                             <li key={p.id}>
                               <a href={p.url} target="_blank" rel="noreferrer" className="flex items-start gap-2 rounded-control px-2 py-1 text-xs leading-snug text-muted transition-colors hover:bg-surface-2 hover:text-accent">

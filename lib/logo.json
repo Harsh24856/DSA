@@ -1,0 +1,5 @@
+{
+  "d": "M10 37 V8 H32 A24 24 0 0 1 32 56 H29 V45 H32 A13 13 0 0 0 32 19 H21 V37 Z",
+  "node": { "cx": 15.5, "cy": 50, "r": 7 },
+  "metal": { "repetition": 3, "softness": 0.25, "shiftRed": 0.1, "shiftBlue": 0.1, "distortion": 0.05, "contour": 0.8, "angle": 60, "frame": 1200, "colorBack": "#00000000", "colorTint": "#ffffff" }
+}

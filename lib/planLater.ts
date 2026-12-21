@@ -1,6 +1,8 @@
 // "Later" on the study plan: replays the postpones stored in the patterns store over the generated plan.
 // A postpone is the key `later:<ms>:<t|l>:<stream>:<day>:<item id>`: t moves that item and everything after it
 // in the same stream one study day on; l moves only that item to the end of its stream. Streams never mix.
+import { ymd } from "./logic.ts";
+
 export type S = "P" | "G" | "D";
 export type Item = { t: string; u: string; g: string; k: string; cont: boolean; fin: boolean };
 export type Day = { d: string; k: string; items: Partial<Record<S, { h?: number; list: Item[] }>>; rev?: [string, string] };
@@ -67,17 +69,22 @@ export const AUTO_FROM = "2026-12-17";
 /**
  * Every past day from `from` to before `today` on which nothing was clicked (`active` holds the dates with any
  * tick, Later move or habit tick) gets a Tomorrow on each of its streams, from its first item, one day at a time,
- * so idle days in a row keep pushing the same work on.
+ * so idle days in a row keep pushing the same work on. Later moves (`later`) are replayed in between, each after
+ * the shifts of the days before it was made: it names the day the item was shown on then.
  */
-export function autoShift(days: Day[], from: string, today: string, active: Set<string>): { days: Day[]; moved: string[] } {
+export function autoShift(days: Day[], from: string, today: string, active: Set<string>, later: Op[] = []): { days: Day[]; moved: string[] } {
   const moved: string[] = [];
+  const rest = [...later];
+  const replay = (upTo?: string) => { const n = upTo ? rest.findIndex((o) => ymd(new Date(o.ms)) > upTo) : -1; days = applyLater(days, rest.splice(0, n < 0 ? rest.length : n)); };
   for (const d0 of days.map((r) => r.d)) {
     if (d0 < from || d0 >= today || active.has(d0)) continue;
+    replay(d0);
     const r = days.find((x) => x.d === d0)!;
     const ops = (Object.keys(r.items) as S[]).map((s): Op => ({ key: `auto:${d0}:${s}`, ms: 0, type: "t", s, d: d0, id: itemId(r.items[s]!.list[0]) }));
     if (!ops.length) continue;
     days = applyLater(days, ops);
     moved.push(d0);
   }
+  replay();
   return { days, moved };
 }

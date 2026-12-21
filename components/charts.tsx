@@ -27,10 +27,10 @@ export function WeekBars({ data }: { data: { day: string; solved: number; today:
   return (
     <div className="h-40" role="img" aria-label={"Solved per day this week: " + data.map((d) => `${d.day} ${d.solved}`).join(", ")}>
       <ResponsiveContainer>
-        <BarChart data={data} margin={{ top: 8, right: 0, left: -28, bottom: 0 }}>
+        <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
           <CartesianGrid vertical={false} strokeDasharray="3 4" />
           <XAxis dataKey="day" tickLine={false} axisLine={false} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={40} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
           <Tooltip content={<Tip />} cursor={{ fill: "var(--surface-2)" }} />
           <Bar dataKey="solved" name="Solved" radius={[6, 6, 2, 2]} animationDuration={700} animationEasing="ease-out">
             {data.map((d) => <Cell key={d.day} fill={d.today ? "var(--accent)" : "var(--heat-2)"} />)}
@@ -89,7 +89,7 @@ export function PaceChart({ rows, label = "Cumulative problems solved compared w
   return (
     <div className="h-64" role="img" aria-label={label}>
       <ResponsiveContainer>
-        <ComposedChart data={rows} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+        <ComposedChart data={rows} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
           <defs>
             <linearGradient id="paceFill" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} />
@@ -98,7 +98,7 @@ export function PaceChart({ rows, label = "Cumulative problems solved compared w
           </defs>
           <CartesianGrid vertical={false} strokeDasharray="3 4" />
           <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={36} />
-          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width={44} />
+          <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
           <Tooltip content={<Tip />} cursor={{ stroke: "var(--line-strong)" }} />
           <Line dataKey="target" name={names[0]} stroke="var(--muted)" strokeDasharray="5 5" dot={false} strokeWidth={1.5} animationDuration={900} />
           <Area dataKey="solved" name={names[1]} stroke="var(--accent)" strokeWidth={2.5} fill="url(#paceFill)" dot={false} connectNulls={false} animationDuration={1100} />

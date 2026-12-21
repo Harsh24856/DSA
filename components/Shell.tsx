@@ -77,7 +77,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
 
     <div className={`nav-zone fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4 ${search || settings || near ? "nav-pinned" : ""}`}>
       <header className="top-nav pointer-events-auto flex w-full items-center gap-2 p-2 lg:w-auto">
-        <Link href="/" aria-label="DSA Daily, today's plan" className="flex shrink-0 items-center rounded-lg px-2 py-1 transition-opacity duration-300 hover:opacity-80"><Logo className="h-6 w-auto" /></Link>
+        <Link href="/" aria-label="DSA Daily, today's plan" className="flex shrink-0 items-center rounded-lg px-2 py-1 transition-opacity duration-300 hover:opacity-80"><Logo /></Link>
 
         <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label="Sections">
           {NAV.map(({ href, label }) => {

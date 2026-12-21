@@ -69,7 +69,8 @@ const VIEWS: { name: string; path: string; open?: (p: Page) => Promise<void>; pr
   { name: "genai-module", path: "/genai/interview" },
   { name: "genai-labs", path: "/genai/decoding" },
   { name: "genai-labs-2", path: "/genai/design" },
-  { name: "settings", path: "/", open: (p) => p.locator('button[aria-label="Settings"]:visible').click() },
+  // on wide screens the navbar shows when the pointer is near the top
+  { name: "settings", path: "/", open: async (p) => { await p.mouse.move(180, 100); await p.locator('button[aria-label="Settings"]:visible').click(); } },
   { name: "solve", path: "/", open: (p) => p.getByRole("button", { name: /^Solution for/ }).first().click() },
   { name: "solve-predict", path: "/", open: async (p) => { await p.getByRole("button", { name: /^Solution for/ }).first().click(); await p.getByRole("button", { name: "Skip to full solution" }).click(); await p.getByRole("button", { name: "Predict next step" }).click(); await p.getByRole("dialog").locator(".btn.h-auto").first().click(); } },
   { name: "solve-puzzle", path: "/", open: async (p) => { await p.getByRole("button", { name: /^Solution for/ }).first().click(); await p.getByRole("button", { name: "Skip to full solution" }).click(); await p.getByRole("button", { name: "Line order puzzle" }).click(); } },

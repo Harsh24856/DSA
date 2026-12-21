@@ -4,6 +4,8 @@ import { OA } from "@/lib/other/oa/index.ts";
 import { SYN_TOPICS } from "@/lib/syntax/topics";
 
 // Server side: read every subject once at build time and send the hub only the titles and counts.
+export const metadata = { title: "CS core" };
+
 export default async function OtherPage() {
   const subjects: SubjectSummary[] = await Promise.all(SUBJECT_IDS.map(async (id) => {
     const s = await loadSubject(id);

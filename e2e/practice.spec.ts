@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { loadSubject } from "../lib/other/index.ts";
 import { OA } from "../lib/other/oa/index.ts";
 
 test("try first: the answer stays covered until asked for, and ticking counts the help", async ({ page }) => {
@@ -211,12 +212,13 @@ test("every OA question fits a phone", async ({ page }) => {
 });
 
 test("CS core ticks: chapters in their sections, questions one by one, with progress", async ({ page }) => {
+  const total = (await loadSubject("design")).chapters.length;
   await page.goto("/other/design");
   const nav = page.getByRole("navigation", { name: "Chapters" });
   await expect(nav.getByRole("heading", { name: "Advanced designs" })).toBeVisible();
   await nav.getByRole("button", { name: "Done: Design a stock exchange" }).click();
   await expect(nav.getByRole("button", { name: "Done: Design a stock exchange" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText("1 / 40 done")).toBeVisible();
+  await expect(page.getByText(`1 / ${total} done`)).toBeVisible();
   await page.goto("/other/design/exchange");
   await page.getByRole("button", { name: /^I can answer: / }).first().click();
   await expect(page.getByText("1 of 5", { exact: true })).toBeVisible();
@@ -225,7 +227,7 @@ test("CS core ticks: chapters in their sections, questions one by one, with prog
   await page.goto("/other/design");
   await expect(page.getByText(/^1 \/ \d+ ticked$/)).toBeVisible();
   await page.goto("/other");
-  await expect(page.getByRole("link", { name: /System Design/ }).getByText("1 / 40")).toBeVisible();
+  await expect(page.getByRole("link", { name: /System Design/ }).getByText(`1 / ${total}`)).toBeVisible();
 });
 
 test("Syntax: the same program in every language, run live, compared and ticked", async ({ page }) => {
