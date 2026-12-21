@@ -58,7 +58,7 @@ html{scroll-padding-top:72px}
 <section class="band"><div class="wrap">
 <h2>Four phases</h2>
 <div class="phases">
-<div><b>Holiday sprint</b><span>11 Dec to 10 Jan</span><p>7.5 hours a day: 3 questions, 4 h patterns, 1.25 h Gen AI revision, 45 min design. Gen AI is a revision pass (45 min a module, 1 h a lab) and ends 23 Jan.</p></div>
+<div><b>Holiday sprint</b><span>11 Dec to 10 Jan</span><p>8 hours a day: 3 questions, 4 h patterns, 1.25 h Gen AI revision and one System Design topic (1.25 h, from 21 Dec). Gen AI is a revision pass (45 min a module, 1 h a lab) and ends 23 Jan.</p></div>
 <div><b>Semester</b><span>11 Jan to 2 Mar</span><p>Weekdays: 1.25 h pattern before class, questions after, 30 min Gen AI and 1.25 h design at night (Gen AI time moves on once it ends). Gen AI by end of January, design by end of February, patterns by end of March. Saturday 5 h. Sunday catch-up.</p></div>
 <div><b>Buffer</b><span>20 Mar to 18 Apr</span><p>Nothing new. Finish anything that slipped (mid-sems will push things), then extra questions from the pattern practice lists and redo the ones you needed help with.</p></div>
 <div><b>Revision</b><span>19 Apr to 30 Apr</span><p>Revise sheets, two 90-minute mocks, timed OA test, weak spots from Analytics.</p></div>
@@ -87,10 +87,10 @@ const PLAN = /*PLAN*/;
 const NAME = {P:"Patterns",G:"Gen AI",D:"System design",Q:"Daily 3 questions",C:"Catch-up",W:"Week review",R:"Revision"};
 const KIND = {holiday:"Holiday",light:"Light holiday",mon:"Class day",tue:"Class day",wed:"Class day",thu:"Class day",fri:"Class day",sat:"Saturday",catch:"Catch-up day",revise:"Revision"};
 const T = {
- holiday:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","16:00","P"],["16:30","17:45","G"],["21:00","21:45","D"]],
- light:[["10:00","11:30","Q"],["12:00","14:00","P"],["17:00","17:30","G"]],
+ holiday:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","16:00","P"],["16:30","17:45","G"],["21:00","22:15","D"]],
+ light:[["10:00","11:30","Q"],["12:00","14:00","P"],["17:00","17:30","G"],["21:00","22:15","D"]],
  wk:[["06:45","07:45","P"],["18:00","19:30","Q"],["21:00","22:00","X"]],
- sat:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","15:30","G"],["16:00","17:30","D"]],
+ sat:[["09:00","10:30","Q"],["10:45","12:45","P"],["14:00","15:30","G"],["16:00","17:15","D"]],
  catch:[["10:00","11:30","Q"],["11:45","13:45","C"],["17:00","18:00","W"]],
  revise:[["09:00","10:30","Q"],["10:45","13:00","R"],["14:30","17:00","R"]]};
 const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));

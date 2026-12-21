@@ -57,11 +57,16 @@ for s in d1["stages"]:
         if m["id"] in AFTER:
             l = LABS[AFTER[m["id"]]]
             G.append([f"Lab: {l[1]}", 1.5 if l[0] == "transformer" else 1.0, f"{BASE}/genai/lab/{l[0]}", s["title"], ""])
+# System Design from this day on: one whole chapter every study day, starting at DAILY_FROM. The chapters before it end by
+# 16 Dec; the days between hold none, so idle days there (AUTO_FROM in lib/planLater.ts) cannot push the start back.
+DAILY, DAILY_FROM, DAILY_H = dt.date(2026, 12, 21), "caching", 1.25
+early = {"approach": 1.0, "estimation": 1.0, "growth": 1.5, "scaling": 1.0}
 parts = {cid: name for name, cid in d2["parts"]}
 D, part = [], ""
 for cid, title in d2["design"]:
     part = parts.get(cid, part)
-    D.append([title, 1.0 if cid in ("approach", "estimation") else 1.5, f"{BASE}/other/design/{cid}", part, f"other:design:{cid}"])
+    D.append([title, early.get(cid, DAILY_H), f"{BASE}/other/design/{cid}", part, f"other:design:{cid}"])
+assert [c for c, _ in d2["design"]][:len(early) + 1] == [*early, DAILY_FROM]
 Q = {"P": P, "G": G, "D": D}
 
 START, HOL_END, STUDY_END, END = dt.date(2026, 12, 11), dt.date(2027, 1, 10), dt.date(2027, 4, 18), dt.date(2027, 4, 30)
@@ -98,9 +103,11 @@ while day <= END:
     # a finished stream hands its time to the stream with the most left
     for s in list(h):
         if used[s] >= total[s]:
-            left = {x: total[x] - used[x] for x in Q if total[x] > used[x]}
+            left = {x: total[x] - used[x] for x in Q if x != "D" and total[x] > used[x]}
             if left: t = max(left, key=left.get); h[t] = h.get(t, 0) + h[s]
             del h[s]
+    if used["D"] >= total["D"] or used["D"] >= sum(early.values()) and day < DAILY: h.pop("D", None)
+    elif day >= DAILY and k not in ("catch", "revise"): h["D"] = DAILY_H
     items = {}
     for s, hh in h.items():
         a, b, acc, got = used[s], used[s] + hh, 0.0, []
@@ -123,6 +130,8 @@ assert all(fin[s] <= STUDY_END.isoformat() for s in Q), fin
 assert fin["G"] <= "2027-01-31", fin   # Gen AI revision done by the end of January
 assert fin["D"] <= "2027-02-28", fin   # System Design by the end of February
 assert fin["P"] <= "2027-03-31", fin   # patterns by the end of March
+perday = [r["items"]["D"]["list"] for r in days if r["d"] >= DAILY.isoformat() and "D" in r["items"]]
+assert perday[0][0]["k"] == f"other:design:{DAILY_FROM}" and all(len(x) == 1 and x[0]["fin"] and not x[0]["cont"] for x in perday)
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}, "hours": total}
 if APP: (H/"../../lib/plan.json").write_text(json.dumps(out, separators=(",", ":")))
 print(fin, {s: len(q) for s, q in Q.items()}, total)
