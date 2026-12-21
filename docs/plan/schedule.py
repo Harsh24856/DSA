@@ -76,6 +76,10 @@ for cid, title in d2["design"]:
     part = parts.get(cid, part)
     D.append([title, early.get(cid, DAILY_H), f"{BASE}/other/design/{cid}", part, f"other:design:{cid}"])
 assert [c for c, _ in d2["design"]][:len(early) + 1] == [*early, DAILY_FROM]
+# Gen AI the same way: one whole module or lab every study day, starting at G_FROM (where the revision had got to).
+G_FROM = f"{BASE}/genai/optimisers"
+gi = next(i for i, x in enumerate(G) if x[2] == G_FROM)
+G_EARLY = sum(x[1] for x in G[:gi])
 Q = {"P": P, "G": G, "D": D}
 # Patterns from the same day on: at most cap(h) points a day, from P_FROM. A pattern starts only on a day it fits in,
 # so a hard one gets a full day to itself; where the day itself is smaller (class days) it carries on alone the next
@@ -112,8 +116,8 @@ def kind(day):
     return ["mon", "tue", "wed", "thu", "fri", "sat", "catch"][day.weekday()]
 
 HOURS = {"holiday": {"P": 4, "G": 1.25, "D": 0.75}, "light": {"P": 2, "G": 0.5, "D": 0},
-         **{d: {"P": 1.25, "G": 0.5, "D": 1.25} for d in ("mon", "tue", "wed", "thu", "fri")},   # 3 h on class days, all three
-         "sat": {"P": 2, "G": 1.5, "D": 1.5}, "catch": {}, "revise": {}}
+         **{d: {"P": 1, "G": 0.75, "D": 1.25} for d in ("mon", "tue", "wed", "thu", "fri")},   # 3 h on class days, all three
+         "sat": {"P": 3, "G": 0.75, "D": 1.25}, "catch": {}, "revise": {}}
 total = {k: sum(i[1] for i in q) for k, q in Q.items()}
 total["P"] = P_EARLY + sum(points)
 used = {k: 0.0 for k in Q}
@@ -130,6 +134,9 @@ while day <= END:
             del h[s]
     if used["D"] >= total["D"] or used["D"] >= sum(early.values()) and day < DAILY: h.pop("D", None)
     elif day >= DAILY and k not in ("catch", "revise"): h["D"] = DAILY_H
+    if used["G"] >= total["G"] or used["G"] >= G_EARLY and day < DAILY: h.pop("G", None)
+    elif day >= DAILY and k not in ("catch", "revise"): h["G"] = G[gi][1]; gi += 1
+    elif "G" in h: h["G"] = min(h["G"], G_EARLY - used["G"])
     if "P" in h and day < DAILY:
         if day > P_EARLY_END: del h["P"]
         elif day == P_EARLY_END: h["P"] = P_EARLY - used["P"]
@@ -168,13 +175,14 @@ for r in days:
         if v["list"] and s not in fin and used[s] >= total[s] and v["list"][-1]["t"] == Q[s][-1][0] and v["list"][-1]["fin"]: fin[s] = r["d"]
 assert all(used[s] >= total[s] - 1e-9 for s in Q), (used, total)
 assert all(fin[s] <= STUDY_END.isoformat() for s in Q), fin
-assert fin["G"] <= "2027-01-31", fin   # Gen AI revision done by the end of January
+assert fin["G"] <= "2027-02-14", fin   # Gen AI revision done by the middle of February
 assert fin["D"] <= "2027-02-28", fin   # System Design by the end of February
-assert fin["P"] <= "2027-04-04", fin   # patterns with two weeks of buffer left
+assert fin["P"] <= "2027-04-11", fin   # patterns with a week of buffer left
 for r in days:
     if r["d"] >= DAILY.isoformat() and "P" in r["items"]: assert 0 < sum(x["w"] for x in r["items"]["P"]["list"]) <= cap(r["items"]["P"]["h"]), r
-perday = [r["items"]["D"]["list"] for r in days if r["d"] >= DAILY.isoformat() and "D" in r["items"]]
-assert perday[0][0]["k"] == f"other:design:{DAILY_FROM}" and all(len(x) == 1 and x[0]["fin"] and not x[0]["cont"] for x in perday)
+for s, first in (("D", f"{BASE}/other/design/{DAILY_FROM}"), ("G", G_FROM)):
+    perday = [r["items"][s]["list"] for r in days if r["d"] >= DAILY.isoformat() and s in r["items"]]
+    assert perday[0][0]["u"] == first and all(len(x) == 1 and x[0]["fin"] and not x[0]["cont"] for x in perday)
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}, "hours": total}
 if APP: (H/"../../lib/plan.json").write_text(json.dumps(out, separators=(",", ":")))
 print(fin, {s: len(q) for s, q in Q.items()}, total)

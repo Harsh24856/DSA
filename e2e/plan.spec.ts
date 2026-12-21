@@ -14,7 +14,7 @@ const later = (page: Page) => page.evaluate(() => Object.keys(JSON.parse(localSt
 const day = (page: Page, d: string) => page.getByLabel("Pick a date").fill(d);
 
 test("Later moves one section by a day, or one item to the end, and Undo puts it back", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-21T15:00:00"));   // four idle days have already moved the plan
+  await page.clock.setFixedTime(new Date("2026-12-21T22:00:00"));   // four idle days have already moved the plan
   await page.goto("/plan");
   await day(page, "2027-01-12");
   const before = await sections(page);
@@ -54,14 +54,14 @@ test("Later moves one section by a day, or one item to the end, and Undo puts it
 });
 
 test("a Later move in the week list can be undone there, also after a reload", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-21T15:00:00"));
+  await page.clock.setFixedTime(new Date("2026-12-21T22:00:00"));
   await page.goto("/plan");
   const tile = page.locator(".tile", { has: page.getByRole("button", { name: /^Mon,? 21 Dec/ }) });
   await tile.getByRole("button", { name: "Do Caching later" }).click();
   await tile.getByRole("button", { name: "Tomorrow", exact: true }).click();
   await expect(tile.getByRole("link", { name: "Caching" })).toHaveCount(0);
   await page.getByRole("button", { name: "Dismiss" }).click();
-  await page.clock.setFixedTime(new Date("2026-12-21T15:01:00"));
+  await page.clock.setFixedTime(new Date("2026-12-21T22:01:00"));
   await page.reload();
   await expect(page.getByRole("button", { name: "Dismiss" })).toHaveCount(0);   // the bar is only for moves just made
   await tile.getByRole("button", { name: "Undo" }).click();

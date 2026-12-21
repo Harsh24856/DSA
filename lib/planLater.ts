@@ -12,7 +12,7 @@ export const itemId = (it: Item) => it.k || it.u;
 export const laterKey = (type: "t" | "l", s: S, d: string, id: string) => `later:${Date.now()}:${type}:${s}:${d}:${id}`;
 
 /** Streams that got new dates, and when: their moves from before then belong to the old schedule and are ignored. */
-const REPLANNED: Partial<Record<S, number>> = { D: Date.parse("2026-12-21T12:50:00+05:30"), P: Date.parse("2026-12-21T12:54:00+05:30") };
+const REPLANNED: Partial<Record<S, number>> = { D: Date.parse("2026-12-21T12:50:00+05:30"), P: Date.parse("2026-12-21T12:54:00+05:30"), G: Date.parse("2026-12-21T20:50:00+05:30") };
 
 /** Points of patterns a day of `h` hours takes. Same rule as cap in docs/plan/schedule.py. */
 export const cap = (h = 3) => (h >= 5 ? 4 : Math.max(1, Math.min(3, Math.floor(h))));
