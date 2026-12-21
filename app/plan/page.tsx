@@ -19,10 +19,10 @@ if (TWISTERS.length < DAYS.length) throw new Error(`lib/twisters.ts has ${TWISTE
 const NAME: Record<string, string> = { P: "Patterns", G: "Gen AI", D: "System design" };
 const KIND: Record<string, string> = { holiday: "Holiday", light: "Light holiday", mon: "Class day", tue: "Class day", wed: "Class day", thu: "Class day", fri: "Class day", sat: "Saturday", catch: "Catch-up day", revise: "Revision" };
 const SLOTS: Record<string, [string, string, string][]> = {
-  holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:45", "G"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"], ["21:00", "21:45", "D"]],
-  light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["17:00", "17:30", "G"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
+  holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:45", "G"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"], ["21:00", "22:15", "D"]],
+  light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["17:00", "17:30", "G"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"], ["21:00", "22:15", "D"]],
   wk: [["06:10", "06:40", "V"], ["06:45", "08:00", "P"], ["18:00", "19:30", "Q"], ["19:45", "20:15", "E"], ["20:30", "21:00", "G"], ["21:15", "22:30", "D"]],
-  sat: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "15:30", "G"], ["16:00", "17:30", "D"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
+  sat: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "15:30", "G"], ["16:00", "17:15", "D"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
   catch: [["10:00", "11:30", "Q"], ["11:45", "13:45", "C"], ["17:00", "18:00", "W"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
   revise: [["09:00", "10:30", "Q"], ["10:45", "13:00", "R"], ["14:30", "17:00", "R"], ["17:30", "18:00", "E"], ["18:15", "18:45", "V"]],
 };
@@ -173,6 +173,7 @@ export default function Plan() {
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink [&::-webkit-details-marker]:hidden">How this plan works<CaretDown size={14} className="transition-transform duration-300 group-open:rotate-180" aria-hidden /></summary>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
             <li>Patterns go most asked first: the common ones by 7 Jan, the rest after.</li>
+            <li>System Design is one topic a day, except Sundays from 10 Jan, which are for catching up.</li>
             <li>Holidays carry the load. Class days take 3 hours, with all three sections every day.</li>
             <li>Later moves one item or a whole section without touching the others.</li>
             <li>A day with nothing ticked moves its work to the next day on its own, and Sundays catch up.</li>

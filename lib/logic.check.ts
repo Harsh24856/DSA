@@ -229,6 +229,10 @@ console.log("logic checks pass");
   assert.ok(!a3.find((r) => r.d === wd.d)!.items.G?.list.some((x) => itemId(x) === itemId(it)), "Tomorrow works after an idle day");
   assert.deepEqual(a3.find((r) => r.d > wd.d && r.items.G)!.items.G!.list, wd.items.G!.list, "and lands on the next study day");
   assert.deepEqual(a3.map((r) => r.items.P), a2.days.map((r) => r.items.P), "without touching Patterns");
+  // System Design is one whole topic a day from Caching on 21 Dec, and idle days before that do not push it back
+  const sd = autoShift(days, "2026-12-17", "2026-12-21", new Set()).days.filter((r) => r.d >= "2026-12-21" && r.items.D);
+  assert.deepEqual([sd[0].d, sd[0].items.D!.list[0].k], ["2026-12-21", "other:design:caching"]);
+  assert.ok(sd.every((r) => r.items.D!.list.length === 1 && r.items.D!.list[0].fin), "one System Design topic a day");
   console.log("plan later ok");
 }
 
