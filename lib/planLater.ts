@@ -4,18 +4,47 @@
 import { ymd } from "./logic.ts";
 
 export type S = "P" | "G" | "D";
-export type Item = { t: string; u: string; g: string; k: string; cont: boolean; fin: boolean };
+export type Item = { t: string; u: string; g: string; k: string; cont: boolean; fin: boolean; w?: number };   // w: points of a pattern done that day (easy 1, medium 2, hard 3), never shown
 export type Day = { d: string; k: string; items: Partial<Record<S, { h?: number; list: Item[] }>>; rev?: [string, string] };
 export type Op = { key: string; ms: number; type: "t" | "l"; s: S; d: string; id: string };
 
 export const itemId = (it: Item) => it.k || it.u;
 export const laterKey = (type: "t" | "l", s: S, d: string, id: string) => `later:${Date.now()}:${type}:${s}:${d}:${id}`;
 
+/** Streams that got new dates, and when: their moves from before then belong to the old schedule and are ignored. */
+const REPLANNED: Partial<Record<S, number>> = { D: Date.parse("2026-12-21T12:50:00+05:30"), P: Date.parse("2026-12-21T12:54:00+05:30") };
+
+/** Points of patterns a day of `h` hours takes. Same rule as cap in docs/plan/schedule.py. */
+export const cap = (h = 3) => (h >= 5 ? 4 : Math.max(1, Math.min(3, Math.floor(h))));
+
+/** Packs pattern sessions into days, from the first one, within each day's limit: a pattern starts only on a day it fits in, or alone. */
+export function pack(list: Item[], next: () => { h?: number; list: Item[] } | undefined) {
+  const todo: (Item & { w: number })[] = [];
+  for (const it of list) {
+    const last = todo.at(-1);
+    if (last && it.cont && itemId(last) === itemId(it)) last.w += it.w ?? 0; else todo.push({ ...it, w: it.w ?? 0 });
+  }
+  while (todo.length) {
+    const day = next();
+    if (!day) return todo;
+    let room = cap(day.h);
+    while (todo.length && room) {
+      const it = todo[0], n = Math.min(it.w, room), fin = n === it.w;
+      if (day.list.length && (!fin || n === 3)) break;
+      day.list.push({ ...it, w: n, fin });
+      room -= n;
+      if (fin) todo.shift(); else { it.w -= n; it.cont = true; }
+      if (n === 3) break;   // nothing beside a hard one
+    }
+  }
+  return todo;
+}
+
 export function parseOps(keys: string[]): Op[] {
   return keys.filter((k) => k.startsWith("later:")).map((key) => {
     const [, ms, type, s, d, ...id] = key.split(":");
     return { key, ms: +ms, type: type as "t" | "l", s: s as S, d, id: id.join(":") };
-  }).filter((o) => (o.type === "t" || o.type === "l") && "PGD".includes(o.s)).sort((a, b) => a.ms - b.ms);
+  }).filter((o) => (o.type === "t" || o.type === "l") && "PGD".includes(o.s) && o.ms >= (REPLANNED[o.s] ?? 0)).sort((a, b) => a.ms - b.ms);
 }
 
 /** The plan with every postpone applied, in the order they were made. */
@@ -36,18 +65,23 @@ export function applyLater(days: Day[], ops: Op[]): Day[] {
       const j = ses.findIndex((x) => x.d === o.d && x.list.some((it) => itemId(it) === o.id));
       if (j < 0) continue;   // the item has moved or the plan changed: nothing to do
       const p = ses[j].list.findIndex((it) => itemId(it) === o.id);
-      if (o.type === "t") {
+      if (o.type === "t" && s === "P") {
+        const rest = [...ses[j].list.splice(p), ...ses.slice(j + 1).flatMap((x) => x.list.splice(0))];
+        let m = j;
+        const left = pack(rest, () => (++m < ses.length || grow() ? ses[m] : undefined));
+        ses.at(-1)!.list.push(...left);
+      } else if (o.type === "t") {
         let carry = ses[j].list.slice(p); ses[j].list = ses[j].list.slice(0, p);
         for (let m = j + 1; carry.length; m++) {
           if (m === ses.length && !grow()) { ses.at(-1)!.list.push(...carry); break; }
           const next = ses[m].list; ses[m].list = carry; carry = next;
         }
       } else {
-        const it = ses[j].list[p];
+        const it = ses[j].list[p], w = ses.flatMap((x) => x.list).reduce((a, y) => a + (itemId(y) === o.id ? y.w ?? 0 : 0), 0);
         for (const x of ses) x.list = x.list.filter((y) => itemId(y) !== o.id);
         let last = ses.findLastIndex((x) => x.list.length);
         if (last === ses.length - 1 && !grow()) last--;
-        ses[last + 1].list.push({ ...it, cont: false, fin: true });
+        ses[last + 1].list.push({ ...it, cont: false, fin: true, ...(s === "P" && { w }) });
       }
     }
     for (const r of out) delete r.items[s];

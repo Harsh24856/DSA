@@ -22,12 +22,21 @@ TIER = {k: 1 for k in """array:8 array:1 array:2 array:3 array:7 array:4 array:5
 TIER |= {k: 3 for k in """string:7 string:9 string:8 array:14 array:15 bit-and-math:5 bit-and-math:12 bit-and-math:11
   recursion-backtracking:6 binary-tree:9 binary-tree:8 heap:6 intervals:5 trie:4 graph:13 graph:11 graph:12 graph:14
   dp:8 dp:9""".split()}
+# How hard each pattern is to understand: 1 easy, 2 medium (the default), 3 hard. It sets how much of a day a pattern
+# takes (CAP below) and is never shown on the site.
+POINTS = {k: 1 for k in """string:3 string:1 string:4 array:9 array:5 logic-to-code:1 logic-to-code:2 logic-to-code:3
+  bit-and-math:1 bit-and-math:2 bit-and-math:4 bit-and-math:9 bit-and-math:6 bit-and-math:7 bit-and-math:8 bit-and-math:10
+  linkedlist:5 linkedlist:2 linkedlist:1 stack:2 recursion-backtracking:1 recursion-backtracking:2 binary-tree:3
+  heap:1 heap:2 intervals:1 intervals:3 intervals:4 greedy:3 greedy:4 greedy:1 trie:5 graph:8 array:13 array:6""".split()}
+POINTS |= {k: 3 for k in """stack:4 stack:3 recursion-backtracking:5 recursion-backtracking:6 heap:4 heap:6 greedy:6
+  graph:5 graph:6 graph:11 graph:12 graph:14 dp:2 dp:3 dp:4 dp:6 dp:8 dp:9 dp:10 dp:11 string:5 string:7 string:9 array:11
+  array:12 array:14 array:15 binary-tree:7 binary-tree:8 trie:3 trie:4 bit-and-math:11 bit-and-math:12""".split()}
 NEEDS = json.load(open(H/"needs.json"))
 # already scheduled on 11 and 12 Dec, before the order changed: kept first so those days stay as they were
 FROZEN = ["array:3", "array:7", "array:4", "array:9", "array:5", "array:10"]
 NAMES = {key: name for key, _, name in d1["path"]}
 STUDY = [key for key, _, _ in d1["path"]]
-assert set(TIER) <= set(STUDY), set(TIER) - set(STUDY)
+assert set(TIER) | set(POINTS) <= set(STUDY), (set(TIER) | set(POINTS)) - set(STUDY)
 order = []
 def take(key):
     if key in order or key in DONE: return
@@ -44,8 +53,8 @@ for key in order:
     t, n = key.split(":")
     if t not in seen:
         seen.add(t)
-        if f"{t}:0" not in DONE: P.append([f"{TOP[t]}: overview", 1.5, f"{BASE}/patterns/{t}", TOP[t], ""])
-    P.append([NAMES[key], 2.0 if t in ("dp", "graph") else 1.5, f"{BASE}/patterns/{t}#p-{n}", TOP[t], f"pattern:{key}"])
+        if f"{t}:0" not in DONE: P.append([f"{TOP[t]}: overview", 1.5, f"{BASE}/patterns/{t}", TOP[t], "", 1])
+    P.append([NAMES[key], 2.0 if t in ("dp", "graph") else 1.5, f"{BASE}/patterns/{t}#p-{n}", TOP[t], f"pattern:{key}", POINTS.get(key, 2)])
 LABS = {l[0]: l for l in d2["labs"]}
 AFTER = {"transformer-block": "transformer", "rl-verifiable": "lora", "rag-evals": "rag", "security-guardrails": "evals",
          "agent-frameworks": "agent", "observability-rollouts": "serving"}
@@ -68,6 +77,18 @@ for cid, title in d2["design"]:
     D.append([title, early.get(cid, DAILY_H), f"{BASE}/other/design/{cid}", part, f"other:design:{cid}"])
 assert [c for c, _ in d2["design"]][:len(early) + 1] == [*early, DAILY_FROM]
 Q = {"P": P, "G": G, "D": D}
+# Patterns from the same day on: at most cap(h) points a day, from P_FROM. A pattern starts only on a day it fits in,
+# so a hard one gets a full day to itself; where the day itself is smaller (class days) it carries on alone the next
+# day. lib/planLater.ts (cap, pack) repacks with the same rule when work is moved. As above, 17 to 20 Dec hold none.
+P_FROM = f"{BASE}/patterns/linkedlist"
+cap = lambda h: 4 if h >= 5 else max(1, min(3, int(h)))   # 5 h Saturdays fit two medium ones
+pi = next(i for i, x in enumerate(P) if x[2] == P_FROM)
+P_EARLY, points = sum(x[1] for x in P[:pi]), [x[5] for x in P[pi:]]
+def ready(x):   # may x come before P[pi]? same tier, its topic already open, everything it builds on already learned
+    before, key = P[:pi], x[4][8:]
+    return bool(key) and TIER.get(key, 2) == TIER.get(P[pi][4][8:], 2) and any(y[3] == x[3] and not y[4] for y in before) \
+        and all(n in DONE or any(y[4] == f"pattern:{n}" for y in before) for n in NEEDS.get(key, []))
+P_EARLY_END = dt.date(2026, 12, 16)
 
 START, HOL_END, STUDY_END, END = dt.date(2026, 12, 11), dt.date(2027, 1, 10), dt.date(2027, 4, 18), dt.date(2027, 4, 30)
 REVISE = {
@@ -94,6 +115,7 @@ HOURS = {"holiday": {"P": 4, "G": 1.25, "D": 0.75}, "light": {"P": 2, "G": 0.5, 
          **{d: {"P": 1.25, "G": 0.5, "D": 1.25} for d in ("mon", "tue", "wed", "thu", "fri")},   # 3 h on class days, all three
          "sat": {"P": 2, "G": 1.5, "D": 1.5}, "catch": {}, "revise": {}}
 total = {k: sum(i[1] for i in q) for k, q in Q.items()}
+total["P"] = P_EARLY + sum(points)
 used = {k: 0.0 for k in Q}
 days = []
 day = START
@@ -108,13 +130,32 @@ while day <= END:
             del h[s]
     if used["D"] >= total["D"] or used["D"] >= sum(early.values()) and day < DAILY: h.pop("D", None)
     elif day >= DAILY and k not in ("catch", "revise"): h["D"] = DAILY_H
+    if "P" in h and day < DAILY:
+        if day > P_EARLY_END: del h["P"]
+        elif day == P_EARLY_END: h["P"] = P_EARLY - used["P"]
     items = {}
     for s, hh in h.items():
+        if s == "P" and day >= DAILY:
+            room, got = cap(hh), []
+            while pi < len(P) and room:
+                it, full = P[pi], P[pi][5]
+                left = points[0]
+                if got and (left > room or left == 3):   # it does not fit: the next pattern of the same tier that does, if it is ready
+                    j = next((j for j in range(pi + 1, len(P)) if P[j][5] <= min(room, 2) and ready(P[j])), 0)
+                    if not j: break
+                    P.insert(pi, P.pop(j)); points.insert(0, points.pop(j - pi)); continue
+                n = min(left, room); points[0] -= n; room -= n; used["P"] += n
+                got.append({"t": it[0], "u": it[2], "g": it[3], "k": it[4], "cont": left < full, "fin": n == left, "w": n})
+                if n == left: points.pop(0); pi += 1
+                if n == 3: break   # nothing beside a hard one
+            items[s] = {"h": hh, "list": got}
+            continue
         a, b, acc, got = used[s], used[s] + hh, 0.0, []
         for it in Q[s]:
             lo, hi = acc, acc + it[1]; acc = hi
             if hi > a + 1e-9 and lo < b - 1e-9:
                 got.append({"t": it[0], "u": it[2], "g": it[3], "k": it[4], "cont": lo < a - 1e-9, "fin": hi <= b + 1e-9})
+                if s == "P": got[-1]["w"] = it[5] if got[-1]["fin"] else 0
         used[s] = min(b, total[s]); items[s] = {"h": hh, "list": got}
     rec = {"d": day.isoformat(), "k": k, "items": items}
     if k == "revise": rec["rev"] = REVISE[day.isoformat()]
@@ -129,7 +170,9 @@ assert all(used[s] >= total[s] - 1e-9 for s in Q), (used, total)
 assert all(fin[s] <= STUDY_END.isoformat() for s in Q), fin
 assert fin["G"] <= "2027-01-31", fin   # Gen AI revision done by the end of January
 assert fin["D"] <= "2027-02-28", fin   # System Design by the end of February
-assert fin["P"] <= "2027-03-31", fin   # patterns by the end of March
+assert fin["P"] <= "2027-04-04", fin   # patterns with two weeks of buffer left
+for r in days:
+    if r["d"] >= DAILY.isoformat() and "P" in r["items"]: assert 0 < sum(x["w"] for x in r["items"]["P"]["list"]) <= cap(r["items"]["P"]["h"]), r
 perday = [r["items"]["D"]["list"] for r in days if r["d"] >= DAILY.isoformat() and "D" in r["items"]]
 assert perday[0][0]["k"] == f"other:design:{DAILY_FROM}" and all(len(x) == 1 and x[0]["fin"] and not x[0]["cont"] for x in perday)
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}, "hours": total}

@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import { afterRevisit, diffDays, mockPick, normQuota, pace, parse, phases, revisitsDue, TAG_TOPIC, todayPlan, upcoming, weakTopics, windowInfo, ymd, type State } from "./logic.ts";
 import { P } from "./problems.ts";
-import { applyLater, autoShift, finishes, itemId, parseOps, type Day } from "./planLater.ts";
+import { applyLater, autoShift, cap, finishes, itemId, parseOps, type Day } from "./planLater.ts";
 import { graphWalk } from "./graphWalk.ts";
 import PLAN from "./plan.json" with { type: "json" };
 import { clock, drillRound, hasPuzzle, mockLeft, nextStepOptions, oaRound, patternOptions, puzzleLines, puzzleRight, puzzleSolved, puzzleTiles } from "./practice.ts";
@@ -206,14 +206,14 @@ console.log("logic checks pass");
   assert.ok(finishes(t).G > finishes(days).G, "Gen AI ends a day later");
   const p = days.find((r) => r.d === "2026-12-20")?.items.P?.list[0] ?? days.find((r) => r.d === "2026-12-21")!.items.P!.list[0];
   const pd = days.find((r) => r.items.P?.list.includes(p))!.d;
-  const l = applyLater(days, parseOps([`later:2:l:P:${pd}:${itemId(p)}`]));
+  const l = applyLater(days, parseOps([`later:${Date.parse("2026-12-22T12:00:00+05:30")}:l:P:${pd}:${itemId(p)}`]));
   assert.deepEqual(ids(l, "P"), ids(days, "P"));
   const lp = flat(l, "P");
   assert.ok(lp.at(-1)!.endsWith(itemId(p)) && lp.filter((x) => x.endsWith(" " + itemId(p))).length === 1, "Last puts the item once, at the end");
   assert.deepEqual(flat(l, "G"), flat(days, "G"));
   assert.deepEqual(applyLater(days, parseOps(["later:3:t:G:2026-12-15:nope"])), days.map((r) => ({ ...r, items: { ...r.items } })));
   // a day with no click moves its work on; two idle days push it two study days; a clicked day stays
-  const busy = days.filter((r) => r.items.P && r.items.G).slice(0, 3).map((r) => r.d);
+  const busy = days.filter((r) => r.d >= "2026-12-21" && r.items.P && r.items.G).slice(0, 3).map((r) => r.d);
   const a1 = autoShift(days, busy[0], busy[1], new Set());
   assert.deepEqual(a1.moved, [busy[0]]);
   assert.ok(!a1.days.find((r) => r.d === busy[0])!.items.P, "the idle day is emptied");
@@ -232,7 +232,39 @@ console.log("logic checks pass");
   // System Design is one whole topic a day from Caching on 21 Dec, and idle days before that do not push it back
   const sd = autoShift(days, "2026-12-17", "2026-12-21", new Set()).days.filter((r) => r.d >= "2026-12-21" && r.items.D);
   assert.deepEqual([sd[0].d, sd[0].items.D!.list[0].k], ["2026-12-21", "other:design:caching"]);
+  // Tomorrow clicked twice on the old schedule would push Caching to 23 Dec; clicked after the new one it still works
+  const click = (at: string, d: string, id: string) => `later:${Date.parse(at)}:t:D:${d}:other:design:${id}`;
+  const caching = (keys: string[]) => autoShift(days, "2026-12-17", "2026-12-21", new Set(), parseOps(keys)).days.find((r) => r.items.D?.list.some((it) => it.k === "other:design:caching"))!.d;
+  const old = [click("2026-12-15T20:00:00+05:30", "2026-12-15", "scaling"), click("2026-12-16T20:00:00+05:30", "2026-12-16", "scaling")];
+  assert.equal(caching(old), "2026-12-21", "moves made on the old schedule are ignored");
+  assert.equal(caching([...old, click("2026-12-21T20:00:00+05:30", "2026-12-21", "caching")]), "2026-12-22", "a new move still counts");
   assert.ok(sd.every((r) => r.items.D!.list.length === 1 && r.items.D!.list[0].fin), "one System Design topic a day");
+  // patterns stay within the day's limit, in the plan and after any mix of moves and idle days, and a hard one is never split up needlessly or shared
+  const NEW = Date.parse("2026-12-22T12:00:00+05:30");
+  const pts = (ds: Day[]) => ds.reduce((m, r) => { for (const x of r.items.P?.list ?? []) m.set(itemId(x), (m.get(itemId(x)) ?? 0) + x.w!); return m; }, new Map<string, number>());
+  const within = (ds: Day[], why: string) => { for (const r of ds) if (r.d >= "2026-12-21" && r.items.P) {
+    const w = r.items.P.list.map((x) => x.w!), sum = w.reduce((a, b) => a + b, 0);
+    assert.ok(sum > 0 && sum <= cap(r.items.P.h), `${why}: ${r.d} holds ${sum} points`);
+    assert.ok(!w.includes(3) || w.length === 1, `${why}: ${r.d} shares a hard pattern's day`);
+  } };
+  within(days, "plan");
+  let seed = 7;
+  const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  for (let run = 0; run < 60; run++) {
+    const today = days[14 + rnd(60)].d, keys: string[] = [];
+    const active = new Set(days.map((r) => r.d).filter(() => rnd(20)));   // a few idle days
+    let now = autoShift(days, "2026-12-17", today, active).days;
+    for (let c = 0; c < 6; c++) {
+      const open = now.filter((r) => r.d >= today && r.items.P), r = open[rnd(open.length - 8)], x = r.items.P!.list[rnd(r.items.P!.list.length)];
+      keys.push(`later:${Date.parse(today + "T12:00:00") + c}:t:P:${r.d}:${itemId(x)}`);
+      now = autoShift(days, "2026-12-17", today, active, parseOps(keys)).days;
+      within(now, `run ${run}`);
+      assert.deepEqual(pts(now), pts(days), "no pattern lost, added or shortened");
+    }
+  }
+  const oldP = `later:${Date.parse("2026-12-20T12:00:00+05:30")}:t:P:2026-12-21:/patterns/linkedlist`;
+  assert.equal(parseOps([oldP]).length, 0, "pattern moves made on the old schedule are ignored");
+  assert.equal(parseOps([oldP.replace(/later:\d+/, `later:${NEW}`)]).length, 1);
   console.log("plan later ok");
 }
 

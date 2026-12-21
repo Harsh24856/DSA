@@ -14,7 +14,7 @@ const later = (page: Page) => page.evaluate(() => Object.keys(JSON.parse(localSt
 const day = (page: Page, d: string) => page.getByLabel("Pick a date").fill(d);
 
 test("Later moves one section by a day, or one item to the end, and Undo puts it back", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-21T10:00:00"));   // four idle days have already moved the plan
+  await page.clock.setFixedTime(new Date("2026-12-21T15:00:00"));   // four idle days have already moved the plan
   await page.goto("/plan");
   await day(page, "2027-01-12");
   const before = await sections(page);
@@ -37,7 +37,7 @@ test("Later moves one section by a day, or one item to the end, and Undo puts it
   expect(next["Gen AI"]).toEqual(before["Gen AI"]);
   expect(next.Patterns).toEqual(nextBefore.Patterns);
   await day(page, "2027-01-12");
-  await page.getByRole("button", { name: "Undo" }).click();
+  await page.getByRole("status", { name: "Last move" }).getByRole("button", { name: "Undo" }).click();   // the bar shown right after a move
   expect(await sections(page)).toEqual(before);
   expect(await later(page)).toHaveLength(0);
 
@@ -48,7 +48,23 @@ test("Later moves one section by a day, or one item to the end, and Undo puts it
   const last = await sections(page);
   expect(last.Patterns ?? []).toEqual(before.Patterns.filter((t) => t !== p));
   expect(last["Gen AI"]).toEqual(before["Gen AI"]);
-  await expect(page.getByText(`${p} moved to the end of Patterns`)).toBeVisible();
-  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText(`${p} moved to the end of Patterns`).first()).toBeVisible();
+  await page.locator(".card", { has: page.getByLabel("Pick a date") }).last().getByRole("button", { name: "Undo" }).click();
   expect(await sections(page)).toEqual(before);
+});
+
+test("a Later move in the week list can be undone there, also after a reload", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-21T15:00:00"));
+  await page.goto("/plan");
+  const tile = page.locator(".tile", { has: page.getByRole("button", { name: /^Mon,? 21 Dec/ }) });
+  await tile.getByRole("button", { name: "Do Caching later" }).click();
+  await tile.getByRole("button", { name: "Tomorrow", exact: true }).click();
+  await expect(tile.getByRole("link", { name: "Caching" })).toHaveCount(0);
+  await page.getByRole("button", { name: "Dismiss" }).click();
+  await page.clock.setFixedTime(new Date("2026-12-21T15:01:00"));
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Dismiss" })).toHaveCount(0);   // the bar is only for moves just made
+  await tile.getByRole("button", { name: "Undo" }).click();
+  await expect(tile.getByRole("link", { name: "Caching" })).toBeVisible();
+  expect(await later(page)).toHaveLength(0);
 });
