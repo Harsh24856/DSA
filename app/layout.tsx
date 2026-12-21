@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Archivo, Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono } from "next/font/google";
 import { StoreProvider } from "@/lib/store";
 import { PatternProvider } from "@/lib/patternStore";
 import { Shell } from "@/components/Shell";
@@ -8,13 +8,12 @@ import { LOOKS } from "@/lib/looks";
 
 const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "swap" });
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
-const archivo = Archivo({ subsets: ["latin"], weight: "900", variable: "--font-archivo", display: "swap" }); // logo letters only
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://dsa-visualizer-ashy-omega.vercel.app"),
-  title: "DSA Daily",
+  title: { default: "DSA Daily", template: "%s | DSA Daily" },
   description: "A free daily plan for LeetCode, SQL and Codeforces, with step by step visualisers, live code in the browser, and CS core subjects taught through real outages.",
-  icons: { icon: "/favicon.svg" },
+  icons: { icon: [{ url: "/logo/icon-32.png", sizes: "32x32", type: "image/png" }, { url: "/logo/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/logo/apple-touch-icon.png" },
   manifest: "/manifest.webmanifest",
   openGraph: { title: "DSA Daily", description: "Know what to solve today, and see exactly why it works. A free daily placement plan with a visualiser for every LeetCode question.", type: "website", url: "/welcome" },
   twitter: { card: "summary_large_image" },
@@ -26,7 +25,7 @@ const themeScript = `try{var p=localStorage.getItem("dsa-daily-palette"),m=local
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${geist.variable} ${geistMono.variable} ${archivo.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${geist.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <StoreProvider>

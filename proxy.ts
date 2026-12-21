@@ -38,5 +38,5 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   // pages only: skip Next internals and static files
-  matcher: ["/((?!_next/static|_next/image|favicon.svg|manifest.webmanifest|opengraph-image|playground/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js)$).*)"],
+  matcher: ["/((?!_next/static|_next/image|manifest.webmanifest|opengraph-image|playground/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|js)$).*)"],
 };

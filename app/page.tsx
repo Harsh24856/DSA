@@ -186,7 +186,7 @@ function Ring({ done, total }: { done: number; total: number }) {
     <div className="relative size-12" role="img" aria-label={`${done} of ${total} done today`}>
       <svg viewBox="0 0 48 48" className="size-12 -rotate-90" aria-hidden>
         <circle cx="24" cy="24" r="20" fill="none" stroke="var(--surface-2)" strokeWidth="5" />
-        <motion.circle cx="24" cy="24" r="20" fill="none" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: f }} transition={{ duration: reduce ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }} />
+        {f > 0 && <motion.circle cx="24" cy="24" r="20" fill="none" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: f }} transition={{ duration: reduce ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }} />}
       </svg>
       <span className="num absolute inset-0 grid place-items-center text-xs font-semibold">{Math.round(f * 100)}%</span>
     </div>

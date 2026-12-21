@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/landing/LegalPage";
 
-export const metadata: Metadata = { title: "Terms: DSA Daily", description: "The terms for using DSA Daily." };
+export const metadata: Metadata = { title: "Terms", description: "The terms for using DSA Daily." };
 
 export default function Terms() {
   return (

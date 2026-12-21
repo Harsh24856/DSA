@@ -6,6 +6,8 @@ import { LABS } from "@/lib/genai2/labs";
 
 const REFS: [string, Icon, string, string][] = [["interview", ChatsCircle, "Interview prep", "Top questions with short answers"], ["design", TreeStructure, "System design", "Eight-step framework for design rounds"], ["capstone", RocketLaunch, "Capstone", "One portfolio project that uses it all"], ["glossary", ListBullets, "Glossary", "Terms you will hear every day"], ["resources", BookOpen, "Resources", "Where to go deeper, by stage"]];
 
+export const metadata = { title: "Gen AI" };
+
 export default function GenAI() {
   return (
     <div className="flex flex-col gap-6">

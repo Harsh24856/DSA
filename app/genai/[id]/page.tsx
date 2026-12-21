@@ -8,6 +8,8 @@ import { ExtraView } from "@/components/genai2/ExtraView";
 export const dynamicParams = false;
 export function generateStaticParams() { return [...Object.keys(MODULES), ...Object.keys(EXTRA)].map((id) => ({ id })); }
 
+export async function generateMetadata({ params }: { params: Promise<{ id: string }> }) { const { id } = await params; return { title: (MODULES[id] ?? EXTRA[id])?.title }; }
+
 export default async function GenaiPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const m = MODULES[id];

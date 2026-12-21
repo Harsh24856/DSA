@@ -4,13 +4,18 @@
 import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
-import { motion, useReducedMotion } from "motion/react";
+import { useState, type ReactNode } from "react";
+import { motion } from "motion/react";
 import { CaretDown, Play } from "@phosphor-icons/react";
 import { FACTS as F } from "@/lib/landingFacts";
 import { CTA } from "./CTA";
-import { Logo } from "../Logo";
-import { Skeleton } from "../ui";
+import { Logo, LogoMark } from "../Logo";
+import { Count, Skeleton } from "../ui";
+import { GradientField } from "../fx/GradientField";
+import { GraphStory } from "../fx/GraphStory";
+import { LogoMetal } from "../fx/LogoMetal";
+import { PatternWall } from "../fx/PatternWall";
+import { SmoothScroll } from "../fx/SmoothScroll";
 import { PlanDemo } from "./PlanDemo";
 
 const HeroDemo = dynamic(() => import("./HeroDemo").then((m) => m.HeroDemo), { ssr: false, loading: () => <Skeleton className="h-[560px] rounded-2xl" /> });
@@ -23,7 +28,7 @@ function Reveal({ children, className = "" }: { children: ReactNode; className?:
 }
 
 // pixel sizes of the screenshots, so the page does not shift as they load
-const SIZE: Record<string, number[]> = {"/landing/today.jpg": [2560, 1600], "/landing/visualizer.jpg": [1520, 1600], "/landing/playground.jpg": [2108, 984], "/landing/story.jpg": [2108, 904]};
+const SIZE: Record<string, number[]> = { "/landing/playground.jpg": [2108, 984], "/landing/story.jpg": [2108, 904] };
 
 function Shot({ src, alt }: { src: string; alt: string }) {
   const [w, h] = SIZE[src];
@@ -34,50 +39,7 @@ function Shot({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-/* Tagline: each word lights up as it crosses a line 70% down the screen. */
-const TAGLINE = [["Stop spending your evening", "deciding what to study."], ["Open one page, solve what is on it,", "and understand why it worked."]];
-function TaglineReveal() {
-  const reduce = useReducedMotion();
-  const ref = useRef<HTMLParagraphElement>(null);
-  const words = TAGLINE.flat().join(" ").split(" ");
-  const [lit, setLit] = useState(0);
-  useEffect(() => {
-    if (reduce) return;
-    let raf = 0;
-    const update = () => {
-      raf = 0;
-      const spans = ref.current?.querySelectorAll<HTMLElement>("[data-w]");
-      if (!spans) return;
-      const line = innerHeight * 0.7;
-      let n = 0;
-      spans.forEach((s) => { if (s.getBoundingClientRect().top < line) n++; });
-      setLit(n);
-    };
-    const onScroll = () => { raf ||= requestAnimationFrame(update); };
-    update();
-    addEventListener("scroll", onScroll, { passive: true });
-    return () => { removeEventListener("scroll", onScroll); cancelAnimationFrame(raf); };
-  }, [reduce]);
-  let k = 0;
-  return (
-    <section className="mx-auto max-w-[680px] px-4 py-24 sm:px-6" aria-label={words.join(" ")}>
-      <p ref={ref} aria-hidden className="heading-4 sm:heading-3">
-        {TAGLINE.map((para, p) => (
-          <span key={p} className={`block ${p ? "mt-6" : ""}`}>
-            {para.map((line) => (
-              <span key={line} className="block">
-                {line.split(" ").map((w) => {
-                  const i = k++, on = reduce || i < lit;
-                  return <span key={i} data-w className="mr-[0.25em] inline-block transition-opacity duration-500" style={{ opacity: on ? 1 : 0.28 }}>{w}</span>;
-                })}
-              </span>
-            ))}
-          </span>
-        ))}
-      </p>
-    </section>
-  );
-}
+const TAGLINE = ["Stop spending your evening deciding what to study.", "Open one page, solve what is on it, and understand why it worked."];
 
 const SAMPLE = `import { useState } from "react";
 
@@ -102,19 +64,10 @@ function TryPlayground({ src, alt }: { src: string; alt: string }) {
   );
 }
 
-const BENEFITS: { title: string; body: ReactNode; src: string; alt: string; demo?: "plan" | "code" }[] = [
-  { title: "Your plan is already written",
-    body: <>Three LeetCode and one SQL on weekdays, more on weekends. Miss a day and it rolls forward, so nothing is lost and the list never piles up. Problems you needed a hint for return after 3, 7 and 21 days.</>,
-    src: "/landing/today.jpg", alt: "The Today page showing a daily list of LeetCode problems with difficulty labels, a progress count and a weekly chart.", demo: "plan" },
-  { title: "See the algorithm run, step by step",
-    body: <>All {F.visualised} LeetCode questions have a written solution in C++ and Python and a visualiser you can step through, on a small example you can follow. Every Codeforces tag has a worked example too. {F.topics} topics and {F.patterns} patterns teach the idea first, with deeper theory, a C++ and Python template and the traps.</>,
-    src: "/landing/visualizer.jpg", alt: "A solution panel with a step by step visualiser of an algorithm running on a small array, with a note explaining the current step." },
-  { title: "Write code here and watch it run",
-    body: <>React updates as you type. Express answers real requests in the browser. Python and SQL are the real thing compiled to WebAssembly. Every sample has a Try it button, with nothing to install.</>,
-    src: "/landing/playground.jpg", alt: "A code editor beside a live preview of a React counter component, with a console below.", demo: "code" },
-  { title: "Learn from what actually broke",
-    body: <>{F.subjects} CS subjects and {F.chapters} chapters, with {F.stories} real incidents and designs, each linked to its source. A 43 second network blip took GitHub 24 hours to recover from. You will remember why.</>,
-    src: "/landing/story.jpg", alt: "A chapter on consistency showing real incidents from GitHub and Amazon, each with a takeaway and a link to the source." },
+const PROBLEMS = [
+  ["Too many lists", "Saved sheets and tabs, and no idea which one to open tonight. Here today's problems are already chosen, in a sensible order."],
+  ["Solutions you cannot follow", "Reading code rarely shows why it works. Here you step through it on a small example and see what changes at each line."],
+  ["Theory that never sticks", "Definitions fade by the interview. A real outage does not, and every story links to its source."],
 ];
 
 const STEPS = [
@@ -150,12 +103,13 @@ export function Landing() {
   const schema = { "@context": "https://schema.org", "@type": "FAQPage", mainEntity: FAQ.map(([q, a]) => ({ "@type": "Question", name: q, acceptedAnswer: { "@type": "Answer", text: a } })) };
   return (
     <div className="min-h-[100dvh] bg-bg text-ink">
+      <SmoothScroll />
       <a href="#main" className="sr-only z-50 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
 
       <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4">
         <header className="top-nav pointer-events-auto flex w-full max-w-fit items-center gap-2 p-2">
-          <Link href="/welcome" aria-label="DSA Daily" className="rounded-lg px-2 py-1"><Logo className="h-6 w-auto" /></Link>
+          <Link href="/welcome" aria-label="DSA Daily" className="flex rounded-lg px-2 py-1"><Logo /></Link>
           <nav className="hidden items-center gap-1 md:flex" aria-label="Page sections">
             {[["#benefits", "Features"], ["#how", "How it works"], ["#faq", "Questions"]].map(([h, l]) => (
               <a key={h} href={h} className="flex h-8 items-center rounded-lg px-3 text-sm font-medium text-muted transition-colors duration-300 hover:text-ink">{l}</a>
@@ -166,57 +120,75 @@ export function Landing() {
       </div>
 
       <main id="main">
-        <section className="mx-auto flex max-w-[1152px] flex-col items-center px-4 pb-16 pt-32 text-center sm:px-6 sm:pt-40">
-          <motion.div className="flex flex-col items-center" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }}>
-            <h1 className="hero-text heading-3 max-w-[680px] sm:heading-2">
-              Know what to solve today,<br className="hidden sm:block" /> and see exactly why it works
-            </h1>
-            <p className="mt-6 max-w-[680px] text-base text-muted sm:text-lg">
-              A daily placement plan for LeetCode, SQL and Codeforces, with a step by step visualiser for every LeetCode question, live code, and CS core subjects taught through real outages.
-            </p>
+        <section className="mx-auto grid max-w-[1152px] items-center gap-8 px-4 pb-16 pt-24 sm:px-6 lg:min-h-[min(100dvh,800px)] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-12">
+          <motion.div className="flex flex-col items-start max-lg:order-2 max-lg:items-center max-lg:text-center" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }}>
+            <h1 className="hero-text heading-3 max-w-[680px] text-balance sm:heading-2">Know what to solve today, and see why it works</h1>
+            <p className="mt-6 max-w-[48ch] text-base text-muted sm:text-lg">A daily placement plan for LeetCode, SQL and Codeforces, with every algorithm drawn step by step.</p>
             <div className="mt-8"><CTA /></div>
-            <p className="mt-4 caption-5 text-muted">Free. No card. {F.problems} problems and {F.patterns} patterns ready when you sign in.</p>
           </motion.div>
-          <motion.div className="mx-auto mt-16 w-full max-w-[760px]" initial={{ opacity: 0, y: 32 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, delay: 0.1, ease: EASE }}>
-            <HeroDemo />
+          <motion.div className="mx-auto w-44 max-lg:order-1 sm:w-56 lg:w-full lg:max-w-[400px]" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease: EASE }}>
+            <LogoMetal />
           </motion.div>
         </section>
 
-        <TaglineReveal />
-
-        <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
+        <section className="mx-auto max-w-[760px] px-4 py-16 sm:px-6">
           <Reveal>
-            <h2 className="heading-4 max-w-[680px] sm:heading-3">Placement prep usually fails before you solve anything</h2>
-            <div className="mt-8 grid gap-4 md:grid-cols-3">
-              {[["Too many lists", "Saved sheets and tabs, and no idea which one to open tonight. You start with a plan for today, already chosen and in a sensible order."],
-                ["Solutions you cannot follow", "Reading code rarely shows why it works. Here you step through it on a small example and see what changes at each line."],
-                ["Theory that never sticks", "Definitions fade by the interview. A real outage does not, and every story links to the company's own account of what went wrong."]].map(([t, d]) => (
-                <div key={t} className="card p-6"><h3 className="title-2">{t}</h3><p className="mt-2 body-6 text-muted">{d}</p></div>
-              ))}
-            </div>
+            <h2 className="heading-5 text-center sm:heading-4">Step through a real solution</h2>
+            <p className="mx-auto mb-8 mt-4 max-w-[60ch] text-center body-3 text-muted">All {F.visualised} LeetCode questions have a visualiser like this one, beside a solution in C++ and Python.</p>
+            <HeroDemo />
           </Reveal>
         </section>
 
+        <GraphStory lines={TAGLINE} />
+
+        <section className="mx-auto grid max-w-[1152px] gap-8 px-4 py-24 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-16">
+          <h2 className="heading-4 text-balance sm:heading-3 lg:sticky lg:top-32 lg:self-start">Placement prep usually fails before you solve anything</h2>
+          <div className="flex flex-col gap-12">
+            {PROBLEMS.map(([t, d]) => (
+              <Reveal key={t}><h3 className="heading-6">{t}</h3><p className="mt-2 max-w-[60ch] body-3 text-muted">{d}</p></Reveal>
+            ))}
+          </div>
+        </section>
+
         <section id="benefits" className="mx-auto flex max-w-[1152px] scroll-mt-24 flex-col gap-24 px-4 py-16 sm:px-6">
-          {BENEFITS.map((b, i) => (
-            <Reveal key={b.title} className="grid items-center gap-8 lg:grid-cols-2">
-              <div className={i % 2 ? "lg:order-2" : ""}>
-                <h2 className="heading-5 sm:heading-4">{b.title}</h2>
-                <p className="mt-4 body-3 text-muted">{b.body}</p>
-              </div>
-              <div className={`min-w-0 ${i % 2 ? "lg:order-1" : ""}`}>{b.demo === "plan" ? <PlanDemo /> : b.demo === "code" ? <TryPlayground src={b.src} alt={b.alt} /> : <Shot src={b.src} alt={b.alt} />}</div>
-            </Reveal>
-          ))}
+          <Reveal className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
+            <div>
+              <h2 className="heading-5 sm:heading-4">Your plan is already written</h2>
+              <p className="mt-4 body-3 text-muted">Three LeetCode and one SQL on weekdays, more on weekends. Miss a day and it rolls forward, so the list never piles up. Problems you needed a hint for return after 3, 7 and 21 days.</p>
+            </div>
+            <div className="min-w-0"><PlanDemo /></div>
+          </Reveal>
+          <Reveal>
+            <h2 className="heading-5 sm:heading-4">Write code here and watch it run</h2>
+            <p className="mb-8 mt-4 max-w-[68ch] body-3 text-muted">React updates as you type. Express answers real requests in the browser. Python and SQL are the real thing compiled to WebAssembly, with nothing to install.</p>
+            <TryPlayground src="/landing/playground.jpg" alt="A code editor beside a live preview of a React counter component, with a console below." />
+          </Reveal>
+        </section>
+
+        <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
+          <h2 className="heading-4 max-w-[680px] text-balance sm:heading-3">{F.patterns} patterns, so a new question looks familiar</h2>
+          <p className="mb-12 mt-4 max-w-[60ch] body-3 text-muted">{F.topics} topics teach the idea first, then the C++ and Python template, the traps, and the questions that use it.</p>
+          <PatternWall />
+        </section>
+
+        <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
+          <Reveal className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-12">
+            <div className="min-w-0 max-lg:order-2"><Shot src="/landing/story.jpg" alt="A chapter on consistency showing real incidents from GitHub and Amazon, each with a takeaway and a link to the source." /></div>
+            <div>
+              <h2 className="heading-5 sm:heading-4">Learn from what actually broke</h2>
+              <p className="mt-4 body-3 text-muted">{F.subjects} CS subjects and {F.chapters} chapters, with {F.stories} real incidents and designs. A 43 second network blip took GitHub 24 hours to recover from. You will remember why.</p>
+            </div>
+          </Reveal>
         </section>
 
         <section id="how" className="mx-auto max-w-[1152px] scroll-mt-24 px-4 py-16 sm:px-6">
           <Reveal>
             <h2 className="heading-4 sm:heading-3">How it works</h2>
-            <ol className="mt-8 grid gap-4 md:grid-cols-3">
+            <ol className="mt-8 grid list-none gap-8 p-0 md:grid-cols-3 md:gap-12">
               {STEPS.map(([t, d], i) => (
-                <li key={t} className="card p-6">
-                  <span className="num caption-3 text-accent">Step {i + 1}</span>
-                  <h3 className="mt-2 title-2">{t}</h3>
+                <li key={t}>
+                  <span className="num grid size-10 place-items-center rounded-full bg-accent-soft text-base font-semibold text-accent" aria-hidden>{i + 1}</span>
+                  <h3 className="mt-4 title-2">{t}</h3>
                   <p className="mt-2 body-6 text-muted">{d}</p>
                 </li>
               ))}
@@ -225,12 +197,14 @@ export function Landing() {
         </section>
 
         <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
-          <Reveal>
-            <h2 className="heading-4 max-w-[680px] sm:heading-3">Everything is checked, not just written</h2>
-            <p className="mt-4 max-w-[680px] body-3 text-muted">Python solutions run against LeetCode&apos;s own examples. SQL answers run in SQLite and are compared with their result tables. Java and C++ programs are compiled and run. Incidents link to their sources, so you can read them yourself.</p>
-            <dl className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
-              {([[F.problems, `problems: ${F.leetcode} LeetCode, ${F.sql} SQL, ${F.codeforces} Codeforces`], [F.visualised, "LeetCode questions with their own visualiser"], [F.questions, "interview questions with answers you open after trying"], [F.genaiModules, "Gen AI modules you can see, drag and step through"]] as const).map(([n, l]) => (
-                <div key={l} className="card p-6"><dd className="num text-3xl font-semibold tracking-tight">{n}</dd><dt className="mt-2 caption-5 text-muted">{l}</dt></div>
+          <Reveal className="card grid gap-8 p-6 sm:p-12 lg:grid-cols-2 lg:gap-16">
+            <div>
+              <h2 className="heading-4 text-balance sm:heading-3">Everything is checked, not just written</h2>
+              <p className="mt-4 body-3 text-muted">Python solutions run against LeetCode&apos;s own examples. SQL answers run in SQLite and are compared with their result tables. Java and C++ programs are compiled and run.</p>
+            </div>
+            <dl className="grid grid-cols-2 gap-8">
+              {([[F.problems, "problems in the daily plan"], [F.visualised, "LeetCode questions with a visualiser"], [F.questions, "interview questions with answers"], [F.genaiModules, "Gen AI modules"]] as const).map(([n, l]) => (
+                <div key={l} className="flex flex-col-reverse justify-end"><dt className="mt-2 caption-5 text-muted">{l}</dt><dd className="heading-3"><Count value={n} /></dd></div>
               ))}
             </dl>
           </Reveal>
@@ -243,17 +217,21 @@ export function Landing() {
           </Reveal>
         </section>
 
-        <section className="mx-auto flex max-w-[680px] flex-col items-center px-4 py-24 text-center sm:px-6">
-          <Reveal className="flex flex-col items-center">
-            <h2 className="hero-text heading-4 sm:heading-3">Start with today&apos;s list</h2>
-            <p className="mt-4 body-3 text-muted">It takes one click, costs nothing, and you can sign out whenever you like.</p>
-            <div className="mt-8"><CTA /></div>
-          </Reveal>
+        <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
+          <div className="relative overflow-hidden rounded-2xl border border-line px-4 py-24">
+            <GradientField />
+            <Reveal className="card relative mx-auto flex max-w-[480px] flex-col items-center p-8 text-center">
+              <LogoMark className="size-16" />
+              <h2 className="mt-6 heading-4">Start with today&apos;s list</h2>
+              <p className="mt-4 body-3 text-muted">Free, with no card to enter. Sign in and your plan is ready.</p>
+              <div className="mt-8"><CTA /></div>
+            </Reveal>
+          </div>
         </section>
       </main>
 
       <footer className="mx-auto flex max-w-[1152px] flex-wrap items-center justify-between gap-4 px-4 pb-8 pt-4 sm:px-6">
-        <Logo className="h-6 w-auto" />
+        <Logo />
         <nav className="flex flex-wrap gap-4 body-6 text-muted" aria-label="Legal">
           <Link href="/privacy" className="transition-colors duration-300 hover:text-ink">Privacy</Link>
           <Link href="/terms" className="transition-colors duration-300 hover:text-ink">Terms</Link>
