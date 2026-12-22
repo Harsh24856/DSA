@@ -225,7 +225,7 @@ for (const p of EXTRAS) {
   for (const l of text.matchAll(LINK)) assert.ok(ids.includes(l[1]), `${p.id}: link to unknown module ${l[1]}`);
   const qids = p.sections.flatMap((s) => (s.questions ?? []).map((q) => q.id));
   assert.equal(new Set(qids).size, qids.length, `${p.id}: question ids are unique`);
-  assert.ok(!text.includes("\u2014") && !/\bModules? \d/.test(text), `${p.id}: no em dashes or old module numbers`);
+  assert.ok(!text.includes("\u2014") && !/\b(Modules?|Stages?) \d| \u00b7 /.test(text), `${p.id}: no em dashes, middle dots or old module and stage numbers`);
 }
 
 // NeetCode practice list: unique ids, real modules, NeetCode links, known groups

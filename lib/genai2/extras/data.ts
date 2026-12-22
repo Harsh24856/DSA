@@ -9,7 +9,7 @@ export const INTERVIEW: ExtraPage = {
  "lede": "Short answers you should be able to give from memory. Open each one only after answering it out loud.",
  "sections": [
   {
-   "tag": "Fundamentals + LLM internals · 1–12",
+   "tag": "Questions 1 to 12",
    "title": "How models work",
    "blocks": [],
    "questions": [
@@ -100,7 +100,7 @@ export const INTERVIEW: ExtraPage = {
    ]
   },
   {
-   "tag": "Building with LLMs · 13–28",
+   "tag": "Questions 13 to 28",
    "title": "RAG, agents and fine-tuning",
    "blocks": [],
    "questions": [
@@ -219,7 +219,7 @@ export const INTERVIEW: ExtraPage = {
    ]
   },
   {
-   "tag": "Production · 29–40",
+   "tag": "Questions 29 to 40",
    "title": "Serving, ops and security",
    "blocks": [],
    "questions": [
@@ -310,7 +310,7 @@ export const INTERVIEW: ExtraPage = {
    ]
   },
   {
-   "tag": "Model answers · say it in 60 seconds",
+   "tag": "Say each one in 60 seconds",
    "title": "Eight answers worth rehearsing out loud",
    "blocks": [
     {
@@ -387,12 +387,12 @@ export const DESIGN: ExtraPage = {
  "lede": "A repeatable structure for 45-minute design interviews and real project kickoffs.",
  "sections": [
   {
-   "tag": "Framework · answer in this order",
+   "tag": "Answer in this order",
    "title": "Eight steps",
    "blocks": [
     {
      "kind": "mermaid",
-     "src": "flowchart LR\n  A[\"1 · Requirements<br/>users, tasks, scale\"] --> B[\"2 · Success metrics<br/>quality, latency, cost\"]\n  B --> C[\"3 · Simplest design<br/>prompt / RAG / workflow\"]\n  C --> D[\"4 · Data + retrieval\"]\n  D --> E[\"5 · Model choice<br/>+ routing\"]\n  E --> F[\"6 · Evals<br/>offline + online\"]\n  F --> G[\"7 · Serving + scaling<br/>cache, batch, fallback\"]\n  G --> H[\"8 · Safety + monitoring\"]",
+     "src": "flowchart LR\n  A[\"1 Requirements<br/>users, tasks, scale\"] --> B[\"2 Success metrics<br/>quality, latency, cost\"]\n  B --> C[\"3 Simplest design<br/>prompt / RAG / workflow\"]\n  C --> D[\"4 Data + retrieval\"]\n  D --> E[\"5 Model choice<br/>+ routing\"]\n  E --> F[\"6 Evals<br/>offline + online\"]\n  F --> G[\"7 Serving + scaling<br/>cache, batch, fallback\"]\n  G --> H[\"8 Safety + monitoring\"]",
      "caption": ""
     },
     {
@@ -406,7 +406,7 @@ export const DESIGN: ExtraPage = {
    ]
   },
   {
-   "tag": "Common prompts · practise these four",
+   "tag": "Practise these five",
    "title": "Design exercises",
    "blocks": [
     {
@@ -447,7 +447,7 @@ export const DESIGN: ExtraPage = {
    ]
   },
   {
-   "tag": "Worked design · 1 a support chatbot for 50,000 users",
+   "tag": "A support chatbot for 50,000 users",
    "title": "RAG chatbot: requirements to numbers to boxes",
    "blocks": [
     {
@@ -467,10 +467,6 @@ export const DESIGN: ExtraPage = {
      "kind": "code",
      "src": "# Back-of-envelope sizing for a RAG chatbot: the numbers an interviewer expects you to work out aloud.\nusers_per_day = 50_000\nquestions_per_user = 4\npeak_factor = 3                      # peak traffic vs the daily average\nin_tokens, out_tokens = 3_000, 300   # prompt (system + retrieved chunks + question) and answer\n\nqps_avg = users_per_day * questions_per_user / 86_400\nqps_peak = qps_avg * peak_factor\ntok_out_per_s = qps_peak * out_tokens                     # generation throughput needed at peak\nmonthly_in = users_per_day * questions_per_user * in_tokens * 30\nmonthly_out = users_per_day * questions_per_user * out_tokens * 30\n\nprice_in, price_out = 3 / 1e6, 15 / 1e6                   # example API prices per token; check current ones\ncost = monthly_in * price_in + monthly_out * price_out\ncached = monthly_in * 0.7 * price_in * 0.1 + monthly_in * 0.3 * price_in + monthly_out * price_out   # 70% of prompt cached\n\nprint(f\"average {qps_avg:.1f} req/s, peak {qps_peak:.1f} req/s, {tok_out_per_s:,.0f} output tokens/s at peak\")\nprint(f\"monthly tokens: {monthly_in / 1e9:.1f}B in, {monthly_out / 1e9:.2f}B out\")\nprint(f\"API cost ~${cost:,.0f}/month, ~${cached:,.0f} with 70% of the prompt cached\")\nassert 2 < qps_avg < 3 and cached < cost",
      "run": true
-    },
-    {
-     "kind": "text",
-     "md": "**Check yourself**"
     }
    ],
    "questions": [
@@ -491,7 +487,7 @@ export const DESIGN: ExtraPage = {
    ]
   },
   {
-   "tag": "Worked design · 2 an LLM gateway for a whole company",
+   "tag": "An LLM gateway for a whole company",
    "title": "One front door for every team's model calls",
    "blocks": [
     {
@@ -506,10 +502,6 @@ export const DESIGN: ExtraPage = {
     {
      "kind": "text",
      "md": "**Hard parts**\n\n- Streaming through the gateway without adding latency.\n- Normalising different providers' request and tool-call formats.\n- Cache keys that respect tenant boundaries.\n- Counting tokens consistently for billing."
-    },
-    {
-     "kind": "text",
-     "md": "**Check yourself**"
     }
    ],
    "questions": [
@@ -530,17 +522,13 @@ export const DESIGN: ExtraPage = {
    ]
   },
   {
-   "tag": "Worked design · 3 an internal agent platform",
+   "tag": "An internal agent platform",
    "title": "Agents that act on company systems, safely",
    "blocks": [
     {
      "kind": "mermaid",
      "src": "flowchart TB\n  UI[\"chat / Slack\"] --> OR[\"orchestrator (LangGraph): state per thread, checkpoints\"]:::hot\n  OR --> MCP[\"MCP servers: tickets, docs search, deploys\"]\n  MCP --> APR{\"risky action?\"}\n  APR -->|\"yes\"| HUM[\"human approval (interrupt)\"]:::warn\n  APR -->|\"no\"| RUN[\"run with the user's own permissions\"]:::ok\n  HUM --> RUN\n  RUN -.-> AUD[(\"audit log of every tool call\")]",
      "caption": "Tools behind MCP servers, the user's own permissions, approvals for anything irreversible, and a full audit trail."
-    },
-    {
-     "kind": "text",
-     "md": "**Check yourself**"
     }
    ],
    "questions": [
@@ -567,10 +555,10 @@ export const CAPSTONE: ExtraPage = {
  "id": "capstone",
  "title": "Capstone: a production agentic RAG system",
  "eyebrow": "Capstone",
- "lede": "One portfolio project that uses almost everything above. This is what you show in interviews: architecture, eval numbers, cost and latency, and the trade-offs you made.",
+ "lede": "One portfolio project that uses almost everything in the course. This is what you show in interviews: architecture, eval numbers, cost and latency, and the trade-offs you made.",
  "sections": [
   {
-   "tag": "Spec · what you will build",
+   "tag": "What you will build",
    "title": "DocuMind: ask questions over a company's documents",
    "blocks": [
     {
@@ -584,7 +572,7 @@ export const CAPSTONE: ExtraPage = {
     },
     {
      "kind": "text",
-     "md": "**Stretch goals**\n\n- A fine-tuned small model for query routing or classification (Stage 5).\n- Voice input with Whisper (Stage 10).\n- Images and charts in PDFs through a vision model.\n- Semantic cache with a measured hit rate.\n- Self-hosted vLLM fallback model."
+     "md": "**Stretch goals**\n\n- A fine-tuned small model for query routing or classification ([[lora-qlora]]).\n- Voice input with Whisper.\n- Images and charts in PDFs through a vision model.\n- Semantic cache with a measured hit rate.\n- Self-hosted vLLM fallback model."
     },
     {
      "kind": "text",
@@ -593,7 +581,7 @@ export const CAPSTONE: ExtraPage = {
    ]
   },
   {
-   "tag": "Plan · build order",
+   "tag": "Build order",
    "title": "Milestones",
    "blocks": [
     {
@@ -648,13 +636,13 @@ export const CAPSTONE: ExtraPage = {
    ]
   },
   {
-   "tag": "Build-along · DocuMind in six steps",
+   "tag": "DocuMind in six steps",
    "title": "Build it, measure it, then talk about it",
    "blocks": [
     {
      "kind": "mermaid",
-     "src": "flowchart TB\n  S1[\"1 · ingest: parse PDFs, chunk with page numbers,<br/>embed into pgvector or Qdrant\"] --> S2[\"2 · retrieve: hybrid BM25 + vectors, RRF, reranker\"]\n  S2 --> S3[\"3 · answer: structured output with citations[]<br/>and 'I do not know' when unsupported\"]\n  S3 --> S4[\"4 · agent: LangGraph with search and ticket tools,<br/>step cap, approval before creating tickets\"]\n  S4 --> S5[\"5 · evals in CI: recall@5, faithfulness, correctness<br/>on 100 labelled questions\"]\n  S5 --> S6[\"6 · ship: FastAPI + streaming, tracing, rate limits,<br/>Docker, live URL, README with numbers\"]",
-     "caption": "Each step reuses one module: 4 for steps 1 to 3 and 5, 5 for step 4, 7 for step 6."
+     "src": "flowchart TB\n  S1[\"1 ingest: parse PDFs, chunk with page numbers,<br/>embed into pgvector or Qdrant\"] --> S2[\"2 retrieve: hybrid BM25 + vectors, RRF, reranker\"]\n  S2 --> S3[\"3 answer: structured output with citations[]<br/>and 'I do not know' when unsupported\"]\n  S3 --> S4[\"4 agent: LangGraph with search and ticket tools,<br/>step cap, approval before creating tickets\"]\n  S4 --> S5[\"5 evals in CI: recall@5, faithfulness, correctness<br/>on 100 labelled questions\"]\n  S5 --> S6[\"6 ship: FastAPI + streaming, tracing, rate limits,<br/>Docker, live URL, README with numbers\"]",
+     "caption": "Steps 1 to 3 and 5 use the RAG section, step 4 the Agents section, step 6 the Serving section."
     },
     {
      "kind": "code",
@@ -709,11 +697,11 @@ export const GLOSSARY: ExtraPage = {
  "id": "glossary",
  "title": "Glossary",
  "eyebrow": "Reference",
- "lede": "",
+ "lede": "Meet the words on one question's way through a system, then look any of them up below.",
  "sections": [
   {
-   "tag": "A–Z · terms you will hear every day",
-   "title": "",
+   "tag": "",
+   "title": "A to Z: terms you will hear every day",
    "blocks": [
     {
      "kind": "compare",
@@ -935,8 +923,8 @@ export const GLOSSARY: ExtraPage = {
    ]
   },
   {
-   "tag": "More terms · from the deep dives",
-   "title": "",
+   "tag": "",
+   "title": "More terms, with the module that explains them",
    "blocks": [
     {
      "kind": "compare",
@@ -947,31 +935,31 @@ export const GLOSSARY: ExtraPage = {
      "rows": [
       [
        "A2A",
-       "Agent-to-agent protocol: agents publish cards and exchange tasks across systems. Stage 8."
+       "Agent-to-agent protocol: agents publish cards and exchange tasks across systems. See [[mcp-a2a]]."
       ],
       [
        "Attention sink",
-       "Early tokens that soak up attention; keeping them stabilises streaming generation. Stage 4."
+       "Early tokens that soak up attention; keeping them stabilises streaming generation. See [[kv-cache-paged]]."
       ],
       [
        "Constrained decoding",
-       "Masking tokens that would break a schema, so output always parses. Stage 6."
+       "Masking tokens that would break a schema, so output always parses. See [[structured-output]]."
       ],
       [
        "Context engineering",
-       "Choosing and ordering what goes into the context window. Stage 6."
+       "Choosing and ordering what goes into the context window. See [[context-caching]]."
       ],
       [
        "DiskANN",
-       "Graph index kept on SSD for billion-scale vector search. Stage 7."
+       "Graph index kept on SSD for billion-scale vector search. See [[vector-search]]."
       ],
       [
        "IVF",
-       "Inverted-file index: cluster vectors and search only the nearest clusters. Stage 7."
+       "Inverted-file index: cluster vectors and search only the nearest clusters. See [[vector-search]]."
       ],
       [
        "LCEL",
-       "LangChain Expression Language: compose Runnables with the pipe operator. Stage 8."
+       "LangChain Expression Language: compose Runnables with the pipe operator. See [[agent-frameworks]]."
       ],
       [
        "LLM gateway",
@@ -979,47 +967,47 @@ export const GLOSSARY: ExtraPage = {
       ],
       [
        "Matryoshka embedding",
-       "Embedding whose first dimensions work alone, so it can be truncated. Stage 7."
+       "Embedding whose first dimensions work alone, so it can be truncated. See [[embedding-models]]."
       ],
       [
        "MLA",
-       "Multi-head latent attention: store a compressed latent per token instead of full K and V. Stage 4."
+       "Multi-head latent attention: store a compressed latent per token instead of full K and V. See [[multi-head-masks]]."
       ],
       [
        "MRR",
-       "Mean reciprocal rank: average of 1 / rank of the first relevant result. Stage 7."
+       "Mean reciprocal rank: average of 1 / rank of the first relevant result. See [[rag-evals]]."
       ],
       [
        "Online softmax",
-       "Computing softmax block by block with a running max and sum; the core of FlashAttention. Stage 4."
+       "Computing softmax block by block with a running max and sum; the core of FlashAttention. See [[self-attention]]."
       ],
       [
        "Product quantization",
-       "Compress a vector into a few bytes by coding each slice with a small codebook. Stage 7."
+       "Compress a vector into a few bytes by coding each slice with a small codebook. See [[vector-search]]."
       ],
       [
        "Recall@k",
-       "Share of the relevant items that appear in the top k results. Stage 7."
+       "Share of the relevant items that appear in the top k results. See [[rag-evals]]."
       ],
       [
        "Residual stream",
-       "The per-token vector every transformer layer reads from and adds to. Stage 4."
+       "The per-token vector every transformer layer reads from and adds to. See [[transformer-block]]."
       ],
       [
        "RLVR",
-       "Reinforcement learning with verifiable rewards: answers checked by a program. Stage 5."
+       "Reinforcement learning with verifiable rewards: answers checked by a program. See [[rl-verifiable]]."
       ],
       [
        "Semantic cache",
-       "Reuse an earlier answer when a new question is close enough in embedding space. Stage 9."
+       "Reuse an earlier answer when a new question is close enough in embedding space. See [[context-caching]]."
       ],
       [
        "Teacher forcing",
-       "Training on the true previous tokens instead of the model's own guesses. Stage 4."
+       "Training on the true previous tokens instead of the model's own guesses. See [[encoder-decoder]]."
       ],
       [
        "YaRN",
-       "A RoPE scaling method for extending a model's context length. Stage 4."
+       "A RoPE scaling method for extending a model's context length. See [[embeddings-positions]]."
       ]
      ]
     }
@@ -1035,29 +1023,29 @@ export const RESOURCES: ExtraPage = {
  "lede": "Free unless noted. Use these to go deeper after finishing a module, not instead of building.",
  "sections": [
   {
-   "tag": "Go deeper",
-   "title": "",
+   "tag": "",
+   "title": "Courses, books and docs",
    "blocks": [],
    "links": [
     {
      "title": "Neural Networks: Zero to Hero",
      "url": "https://karpathy.ai/zero-to-hero.html",
-     "note": "Karpathy's videos, backprop to GPT. Stages 2 to 4."
+     "note": "Karpathy's videos, backprop to GPT. See [[backprop-graph]]."
     },
     {
      "title": "nanoGPT",
      "url": "https://github.com/karpathy/nanoGPT",
-     "note": "Minimal GPT training code. Stage 4 project."
+     "note": "Minimal GPT training code. See [[data-pipelines]]."
     },
     {
      "title": "Dive into Deep Learning",
      "url": "https://d2l.ai",
-     "note": "Free book with code for every architecture. Stages 2 and 3."
+     "note": "Free book with code for every architecture. See [[mlp-forward]]."
     },
     {
      "title": "Attention Is All You Need",
      "url": "https://arxiv.org/abs/1706.03762",
-     "note": "The transformer paper. Stages 3 and 4."
+     "note": "The transformer paper. See [[self-attention]]."
     },
     {
      "title": "The Illustrated Transformer",
@@ -1067,62 +1055,62 @@ export const RESOURCES: ExtraPage = {
     {
      "title": "Stanford CS336",
      "url": "https://cs336.stanford.edu",
-     "note": "Language modeling from scratch. Advanced, Stage 4."
+     "note": "Language modeling from scratch. Advanced. See [[pretraining-scaling]]."
     },
     {
      "title": "Hugging Face LLM Course",
      "url": "https://huggingface.co/learn/llm-course",
-     "note": "Transformers, datasets, fine-tuning. Stages 4 and 5."
+     "note": "Transformers, datasets, fine-tuning. See [[tokenisation-bpe]]."
     },
     {
      "title": "Claude API docs",
      "url": "https://platform.claude.com/docs",
-     "note": "Messages, tools, caching, structured outputs, prompting guides. Stage 6."
+     "note": "Messages, tools, caching, structured outputs, prompting guides. See [[api-roles-streaming]]."
     },
     {
      "title": "Building Effective Agents",
      "url": "https://www.anthropic.com/engineering/building-effective-agents",
-     "note": "Workflow vs agent patterns. Stage 8."
+     "note": "Workflow vs agent patterns. See [[agent-loop-react]]."
     },
     {
      "title": "Model Context Protocol",
      "url": "https://modelcontextprotocol.io",
-     "note": "Spec, SDKs and example servers. Stage 8."
+     "note": "Spec, SDKs and example servers. See [[mcp-a2a]]."
     },
     {
      "title": "LangGraph docs",
      "url": "https://docs.langchain.com/oss/python/langgraph/overview",
-     "note": "State graphs, memory, human-in-the-loop. Stage 8."
+     "note": "State graphs, memory, human-in-the-loop. See [[state-graphs]]."
     },
     {
      "title": "MTEB leaderboard",
      "url": "https://huggingface.co/spaces/mteb/leaderboard",
-     "note": "Choosing embedding models. Stage 7."
+     "note": "Choosing embedding models. See [[embedding-models]]."
     },
     {
      "title": "RAGAS",
      "url": "https://docs.ragas.io",
-     "note": "RAG evaluation metrics. Stage 7."
+     "note": "RAG evaluation metrics. See [[rag-evals]]."
     },
     {
      "title": "TRL docs",
      "url": "https://huggingface.co/docs/trl",
-     "note": "SFT, DPO, GRPO trainers. Stage 5."
+     "note": "SFT, DPO, GRPO trainers. See [[preference-tuning]]."
     },
     {
      "title": "vLLM docs",
      "url": "https://docs.vllm.ai",
-     "note": "Serving, quantization, multi-LoRA. Stage 9."
+     "note": "Serving, quantization, multi-LoRA. See [[batching-engines]]."
     },
     {
      "title": "OWASP Top 10 for LLM Apps",
      "url": "https://genai.owasp.org/llm-top-10/",
-     "note": "The security checklist. Stage 9."
+     "note": "The security checklist. See [[security-guardrails]]."
     },
     {
      "title": "Diffusers docs",
      "url": "https://huggingface.co/docs/diffusers",
-     "note": "Image and video generation pipelines. Stage 10."
+     "note": "Image and video generation pipelines."
     },
     {
      "title": "Lil'Log",
@@ -1130,20 +1118,20 @@ export const RESOURCES: ExtraPage = {
      "note": "Deep, clear posts on agents, diffusion, RLHF, hallucination."
     },
     {
-     "title": "AI Engineering, Chip Huyen (book, paid)The best single book on building with foundation models.",
+     "title": "AI Engineering, Chip Huyen (book, paid)",
      "url": "",
-     "note": ""
+     "note": "The best single book on building with foundation models."
     },
     {
-     "title": "Build a Large Language Model (From Scratch), Sebastian Raschka (book, paid)Code-first LLM internals and fine-tuning.",
+     "title": "Build a Large Language Model (From Scratch), Sebastian Raschka (book, paid)",
      "url": "",
-     "note": ""
+     "note": "Code-first LLM internals and fine-tuning."
     }
    ]
   },
   {
-   "tag": "Papers · the original sources behind the deep dives",
-   "title": "",
+   "tag": "",
+   "title": "Papers: the original sources",
    "blocks": [],
    "links": [
     {
@@ -1164,104 +1152,104 @@ export const RESOURCES: ExtraPage = {
     {
      "title": "Mamba",
      "url": "https://arxiv.org/abs/2312.00752",
-     "note": "Selective state space models. Stage 3.10."
+     "note": "Selective state space models."
     },
     {
      "title": "Retrieval-augmented generation",
      "url": "https://arxiv.org/abs/2005.11401",
-     "note": "The paper that named RAG. Stage 7."
+     "note": "The paper that named RAG. See [[rag-ingest]]."
     },
     {
      "title": "HNSW",
      "url": "https://arxiv.org/abs/1603.09320",
-     "note": "The graph index inside most vector databases. Stage 7.7."
+     "note": "The graph index inside most vector databases. See [[vector-search]]."
     },
     {
      "title": "ColBERT",
      "url": "https://arxiv.org/abs/2004.12832",
-     "note": "Late interaction retrieval. Stage 7.8."
+     "note": "Late interaction retrieval. See [[hybrid-rerank]]."
     },
     {
      "title": "LoRA",
      "url": "https://arxiv.org/abs/2106.09685",
-     "note": "Low-rank adaptation. Stage 5."
+     "note": "Low-rank adaptation. See [[lora-qlora]]."
     },
     {
      "title": "QLoRA",
      "url": "https://arxiv.org/abs/2305.14314",
-     "note": "Fine-tuning on a 4-bit base model. Stage 5."
+     "note": "Fine-tuning on a 4-bit base model. See [[lora-qlora]]."
     },
     {
      "title": "DPO",
      "url": "https://arxiv.org/abs/2305.18290",
-     "note": "Preference tuning without a reward model. Stage 5.5."
+     "note": "Preference tuning without a reward model. See [[preference-tuning]]."
     },
     {
      "title": "DeepSeek-R1",
      "url": "https://arxiv.org/abs/2501.12948",
-     "note": "Reasoning from RL with verifiable rewards. Stage 5.5."
+     "note": "Reasoning from RL with verifiable rewards. See [[rl-verifiable]]."
     },
     {
      "title": "PagedAttention (vLLM)",
      "url": "https://arxiv.org/abs/2309.06180",
-     "note": "KV cache as memory pages. Stage 9.6."
+     "note": "KV cache as memory pages. See [[kv-cache-paged]]."
     },
     {
      "title": "Flow matching",
      "url": "https://arxiv.org/abs/2210.02747",
-     "note": "The training objective behind recent image and video models. Stage 10.4."
+     "note": "The training objective behind recent image and video models."
     }
    ]
   },
   {
-   "tag": "Tools and guides · what you will actually install and read",
-   "title": "",
+   "tag": "",
+   "title": "Tools and guides you will install and read",
    "blocks": [],
    "links": [
     {
      "title": "LangChain and LangGraph docs",
      "url": "https://docs.langchain.com/oss/python/langgraph/overview",
-     "note": "create_agent, middleware, graphs, persistence. Stage 8."
+     "note": "create_agent, middleware, graphs, persistence. See [[state-graphs]]."
     },
     {
      "title": "A2A protocol",
      "url": "https://github.com/a2aproject/A2A",
-     "note": "Agent-to-agent spec and samples. Stage 8.9."
+     "note": "Agent-to-agent spec and samples. See [[mcp-a2a]]."
     },
     {
      "title": "Contextual retrieval",
      "url": "https://www.anthropic.com/engineering/contextual-retrieval",
-     "note": "Prepend chunk context before embedding. Stage 7.8."
+     "note": "Prepend chunk context before embedding. See [[rag-ingest]]."
     },
     {
      "title": "pgvector",
      "url": "https://github.com/pgvector/pgvector",
-     "note": "Vector search inside Postgres. Stage 7."
+     "note": "Vector search inside Postgres. See [[vector-search]]."
     },
     {
      "title": "FAISS",
      "url": "https://github.com/facebookresearch/faiss",
-     "note": "IVF, PQ and HNSW indexes to experiment with. Stage 7.7."
+     "note": "IVF, PQ and HNSW indexes to experiment with. See [[vector-search]]."
     },
     {
      "title": "SGLang",
      "url": "https://github.com/sgl-project/sglang",
-     "note": "Serving engine with RadixAttention prefix caching. Stage 9."
+     "note": "Serving engine with RadixAttention prefix caching. See [[batching-engines]]."
     },
     {
      "title": "Pydantic",
      "url": "https://docs.pydantic.dev",
-     "note": "Schemas for structured output and validation. Stage 6.8."
+     "note": "Schemas for structured output and validation. See [[structured-output]]."
     },
     {
      "title": "3Blue1Brown: neural networks",
      "url": "https://www.3blue1brown.com/topics/neural-networks",
-     "note": "Visual intuition for backprop and transformers. Stages 2 and 4."
+     "note": "Visual intuition for backprop and transformers. See [[neuron-activations]]."
     },
     {
      "title": "Hugging Face smol course",
      "url": "https://github.com/huggingface/smol-course",
-     "note": "Hands-on fine-tuning of small models. Stage 5."
+     "note": "Hands-on fine-tuning of small models. See [[sft-chat-templates]]."
     }
    ]
   },
