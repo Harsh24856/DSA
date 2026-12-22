@@ -7,8 +7,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
-import { lessonIds, lessonSource, parseLesson, type LinkTo } from "./lesson.ts";
+import { lessonIds, lessonSource, parseLesson } from "./lesson.ts";
 import { MODULES } from "./genai2/index.ts";
+import { EXTRA, genaiLink } from "./genai2/extras/index.ts";
 import { DatabaseSync } from "node:sqlite";
 import { APTITUDE } from "./other/aptitude.ts";
 import { CN } from "./other/cn.ts";
@@ -27,7 +28,7 @@ const run = promisify(execFile), tmp = mkdtempSync(join(tmpdir(), "lessons-"));
 const only = process.argv.slice(2);   // ids to check; none means all
 const SUBJECTS = Object.fromEntries([OS, DBMS, CN, SQL, OOPS, APTITUDE, SYNTAX, REACT, NODE, DESIGN].map((s) => [s.id, s.chapters]));
 const patterns = new Set(Object.keys(PATTERN_CPP).map((k) => k.replace(/:|__/, "-")));
-const link: LinkTo = (id) => (MODULES[id] ? { href: "#", title: MODULES[id].title } : undefined);
+const genai = Object.fromEntries([...Object.values(MODULES), ...Object.values(EXTRA).map((p) => ({ id: p.id, blocks: p.sections.flatMap((s) => s.blocks) }))].map((m) => [m.id, m.blocks]));   // reference pages have lessons too
 const jobs: [string, () => Promise<void>][] = [];
 const problems: string[] = [];
 let n = 0, programs = 0;
@@ -36,16 +37,16 @@ for (const section of ["genai", "patterns", ...Object.keys(SUBJECTS)]) for (cons
   if (only.length && !only.includes(id) && !only.includes(section)) continue;
   const where = `${section}/${id}`, src = lessonSource(section, id)!;
   try {
-    const m = MODULES[id], chapters = SUBJECTS[section], ch = chapters?.find((c) => c.id === id);
-    assert.ok(section === "genai" ? m : chapters ? ch : patterns.has(id), "belongs to no topic");
-    const nodes = parseLesson(src, section === "genai" ? link : chapters ? (x) => { const c = chapters.find((d) => d.id === x); return c && { href: "#", title: c.title }; } : undefined);
+    const blocks = genai[id], chapters = SUBJECTS[section], ch = chapters?.find((c) => c.id === id);
+    assert.ok(section === "genai" ? blocks : chapters ? ch : patterns.has(id), "belongs to no topic");
+    const nodes = parseLesson(src, section === "genai" ? genaiLink : chapters ? (x) => { const c = chapters.find((d) => d.id === x); return c && { href: "#", title: c.title }; } : undefined);
     assert.equal(nodes[0].t, "html", "opens with what you already know");
     assert.ok(nodes.filter((x) => x.t === "h" && !x.n.includes(".")).length >= 3, "at least 3 parts");
     assert.ok(!/[\u2014\u00b7]/.test(src), "no em dash or middle dot");
     const seen = new Set<string>();
     for (const x of nodes) if (x.t === "viz") {
       assert.ok(!seen.has(x.kind + x.id), `${x.kind} ${x.id} used twice`); seen.add(x.kind + x.id);
-      if (section === "genai") assert.ok(x.kind === "mermaid" ? m.blocks.filter((b) => b.kind === "mermaid")[Number(x.id || 1) - 1] : m.blocks.some((b) => "id" in b && b.id === x.id && b.kind === (x.kind === "fig" ? "figure" : x.kind)), `no picture ${x.kind} ${x.id}`);
+      if (section === "genai") assert.ok(x.kind === "mermaid" ? blocks.filter((b) => b.kind === "mermaid")[Number(x.id || 1) - 1] : blocks.some((b) => "id" in b && b.id === x.id && b.kind === (x.kind === "fig" ? "figure" : x.kind)), `no picture ${x.kind} ${x.id}`);
       else if (chapters) assert.ok(ch![({ flow: "anim", play: "play", lab: "lab", diagram: "diagram" } as const)[x.kind as "flow"]], `no picture ${x.kind}`);
       else assert.equal(x.kind, "viz", `patterns have only !viz`);
     }
@@ -82,5 +83,6 @@ await Promise.all(Array.from({ length: 3 }, async () => { for (let j; (j = jobs.
 rmSync(tmp, { recursive: true, force: true });
 if (problems.length) { console.error(problems.join("\n")); process.exit(1); }
 console.log(`lessons ok: ${n} lessons, ${programs} programs print what they say`);
+if (!only.length) assert.deepEqual(lessonIds("genai").sort(), Object.keys(genai).sort(), "every Gen AI module and reference page has a lesson");
 if (!only.length) assert.deepEqual(lessonIds("patterns").sort(), [...patterns].sort(), "every pattern and Overview has a lesson");
 if (!only.length) for (const [s, chapters] of Object.entries(SUBJECTS)) assert.deepEqual(lessonIds(s).sort(), chapters.map((c) => c.id).sort(), `${s}: every chapter has a lesson`);

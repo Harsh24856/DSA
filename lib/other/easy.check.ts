@@ -3,6 +3,7 @@
 import assert from "node:assert";
 import type { Subject } from "./types.ts";
 import { MODULES } from "../genai2/index.ts";
+import { EXTRA } from "../genai2/extras/index.ts";
 import { GENAI_EASY } from "../genai2/easy.ts";
 import { PATTERN_CPP } from "../patterns/cpp.ts";
 import { PLAIN } from "../patterns/plain.ts";
@@ -25,7 +26,7 @@ assert.throws(() => checkSums("x", "so 2 × 3 = 7"), /is 6/);
 assert.doesNotThrow(() => checkSums("x", "speed (14 - 6) / 2 = 4 km/h"));
 
 export function checkEasy(subjects: Subject[]) {
-  const want = [...subjects.flatMap((s) => s.chapters.map((c) => `${s.id}:${c.id}`)), ...Object.keys(MODULES)];
+  const want = [...subjects.flatMap((s) => s.chapters.map((c) => `${s.id}:${c.id}`)), ...Object.keys(MODULES), ...Object.keys(EXTRA)];
   const all = { ...EASY, ...EASY_DESIGN, ...GENAI_EASY };
   assert.deepEqual(Object.keys(all).sort(), want.sort(), "every chapter and module has one easy opener, and no opener is left over");
   for (const [key, e] of Object.entries(all)) {

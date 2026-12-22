@@ -79,4 +79,4 @@ Every Gen AI module, System Design and CS core chapter, pattern and topic Overvi
 5. Code read line by line, with its real output.
 6. Common mistakes, a quick question with an answer, and "Simply remember".
 
-The interview-depth text that was there stays below, under "Go deeper". `check:lessons` works out every sum and runs every program with an output. CS core and the Overviews followed in a second pass, so all 331 notes now read the same way.
+The interview-depth text that was there stays below, under "Go deeper". `check:lessons` works out every sum and runs every program with an output. CS core and the Overviews followed in a second pass, and then the five Gen AI reference pages, so all 336 notes now read the same way.
