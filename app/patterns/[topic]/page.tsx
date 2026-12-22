@@ -13,6 +13,6 @@ export default async function TopicPage({ params }: { params: Promise<{ topic: s
   const t = TOPICS.find((x) => x.id === topic);
   if (!t) notFound();
   const lessons: Record<number, Lesson> = {};
-  for (const p of t.patterns) { const l = loadLesson("patterns", `${topic}-${p.n}`); if (l) lessons[p.n] = l; }
+  for (const n of [0, ...t.patterns.map((p) => p.n)]) { const l = loadLesson("patterns", `${topic}-${n}`); if (l) lessons[n] = l; } // 0 is the Overview
   return <TopicView id={topic} lessons={lessons} />;
 }

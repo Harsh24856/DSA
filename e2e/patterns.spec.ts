@@ -37,3 +37,11 @@ test("every pattern page shows its visualiser, deeper theory and C++ template", 
   }
   expect(errors).toEqual([]);
 });
+
+test("a formula wider than a phone can be scrolled from its first symbol", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.goto("/patterns/dp");
+  const box = page.locator(".lesson-math").last();
+  await expect(box).toBeVisible({ timeout: 60_000 });
+  expect(await box.evaluate((m) => m.scrollWidth > m.clientWidth && m.querySelector(".katex-html")!.getBoundingClientRect().left >= m.getBoundingClientRect().left)).toBe(true);
+});

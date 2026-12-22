@@ -70,7 +70,7 @@ What stays where:
 
 Later request: teach the notes the way three shared chats did (a Gen AI topic, a System Design topic and a data structure). They set the style only; every lesson is original.
 
-Each Gen AI module, System Design chapter and pattern gets a written lesson in `lib/lessons/<section>/<id>.md`:
+Every Gen AI module, System Design and CS core chapter, pattern and topic Overview gets a written lesson in `lib/lessons/<section>/<id>.md`:
 
 1. An everyday intuition first, before any term.
 2. Numbered parts, one small idea each, in short sentences. No word is used before it is explained.
@@ -79,4 +79,4 @@ Each Gen AI module, System Design chapter and pattern gets a written lesson in `
 5. Code read line by line, with its real output.
 6. Common mistakes, a quick question with an answer, and "Simply remember".
 
-The interview-depth text that was there stays below, under "Go deeper". `check:lessons` works out every sum and runs every program with an output. CS core keeps its chapters and easy openers for now; the same format can take over subject by subject.
+The interview-depth text that was there stays below, under "Go deeper". `check:lessons` works out every sum and runs every program with an output. CS core and the Overviews followed in a second pass, so all 331 notes now read the same way.
