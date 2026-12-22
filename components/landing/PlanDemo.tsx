@@ -21,9 +21,9 @@ export function PlanDemo() {
   const finished = past.length + today.length >= QUEUE.length || list.length === 0;
 
   return (
-    <div className="rounded-2xl border border-line-strong bg-surface p-4 sm:p-6">
+    <div className="card p-4 sm:p-6">
       <div className="flex items-center justify-between gap-4">
-        <div><h3 className="title-2">Day {day}</h3><p className="caption-5 text-muted" aria-live="polite">{left ? `${left} left today` : "Today is done"}</p></div>
+        <div><h3 className="title-2">Day {day}</h3><p className="text-sm text-muted" aria-live="polite">{left ? `${left} left today` : "Today is done"}</p></div>
         <button type="button" className="btn btn-sm btn-ghost" onClick={reset} disabled={day === 1 && !today.length}><ArrowClockwise size={14} aria-hidden />Start over</button>
       </div>
       <ul className="mt-4 flex min-h-[176px] flex-col">
@@ -43,7 +43,7 @@ export function PlanDemo() {
       </ul>
       <div className="mt-4 flex flex-wrap items-center gap-4 border-t border-line pt-4">
         <button type="button" className="btn" onClick={nextDay} disabled={finished}>{left ? "Skip to tomorrow" : "Go to tomorrow"}</button>
-        <p className="min-w-0 flex-1 basis-48 caption-5 text-muted">{carried.length ? `${carried.length} missed, so ${carried.length === 1 ? "it stays" : "they stay"} at the top. Nothing is lost.` : "Tick some, skip the rest, and see what happens tomorrow."}</p>
+        <p className="min-w-0 flex-1 basis-48 text-sm text-muted">{carried.length ? `${carried.length} missed, so ${carried.length === 1 ? "it stays" : "they stay"} at the top. Nothing is lost.` : "Tick some, skip the rest, and see what happens tomorrow."}</p>
       </div>
     </div>
   );

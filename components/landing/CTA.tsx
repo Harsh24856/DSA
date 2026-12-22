@@ -21,12 +21,12 @@ export function CTA({ size = "lg" }: { size?: "lg" | "sm" }) {
     if (e) { setBusy(false); setError(`Sign in failed: ${e}. Try again.`); }
   };
   return (
-    <span className="inline-grid justify-items-center gap-2">
+    <span className="inline-grid justify-items-start gap-2">
       <button type="button" onClick={go} disabled={busy} className={cls}>
         {busy ? <CircleNotch size={18} className="animate-spin" aria-hidden /> : <GoogleLogo size={size === "lg" ? 18 : 14} weight="bold" aria-hidden />}
         {busy ? "Opening Google" : size === "sm" ? <><span className="sm:hidden">Sign in</span><span className="hidden sm:inline">Continue with Google</span></> : "Continue with Google"}
       </button>
-      {error && <span role="alert" className="caption-2 text-hard">{error}</span>}
+      {error && <span role="alert" className="text-sm text-hard">{error}</span>}
     </span>
   );
 }

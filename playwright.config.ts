@@ -11,7 +11,7 @@ export default defineConfig({
     { name: "desktop", testIgnore: /ui\.spec\.ts/, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 } } },
     { name: "mobile", testIgnore: /ui\.spec\.ts/, use: { ...devices["Pixel 7"] } },
     // UI consistency: every page and panel at 1280px and 375px in four themes (sets its own viewports)
-    { name: "ui", testMatch: /ui\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
+    { name: "ui", fullyParallel: true, testMatch: /ui\.spec\.ts/, use: { ...devices["Desktop Chrome"] } },
   ],
   webServer: {
     command: `next dev -p ${PORT}`,

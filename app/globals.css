@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
-/* Design tokens. Seven palettes (data-palette on <html>), each with light and dark sets
+/* Design tokens. --bg is the frame (sidebar, wells, fields), --surface is the page itself. Seven palettes (data-palette on <html>), each with light and dark sets
    (data-theme on <html>, absent = follow system). Components use only these tokens via Tailwind
    color utilities (bg-surface, text-muted, border-line, ...). Never hardcode hex in components. */
 :root{
-  --bg:#FAFAFA; --surface:#FFFFFF; --ink:#0A0A0A; --muted:#525252; --line:#E5E5E5; --accent:#3F6A09; --accent-ink:#FFFFFF; --soft:#F1F5E4; --good:#3F6A09; --good-soft:#F1F5E4; --medium:#92580A; --hard:#B91C1C; --easy:#116134;
-  --display:var(--font-geist),ui-sans-serif,system-ui,sans-serif;
-  --body:var(--font-geist),ui-sans-serif,system-ui,sans-serif;
+  --bg:#EFF2F7; --surface:#FFFFFF; --ink:#161B26; --muted:#535D70; --line:#DDE2EB; --accent:#2148C7; --accent-ink:#FFFFFF; --soft:#E6ECFB; --good:#2148C7; --good-soft:#E6ECFB; --medium:#8A5200; --hard:#B4231F; --easy:#12693F;
+  --display:var(--font-ui),ui-sans-serif,system-ui,sans-serif;
+  --body:var(--font-ui),ui-sans-serif,system-ui,sans-serif;
   --mono:var(--font-geist-mono),ui-monospace,Menlo,monospace;
   color-scheme:light; /* dark sets override it; light-dark() below needs one set */
   --logo-tint:light-dark(#8C8C96,#FFFFFF); /* multiplied over the chrome logo: gunmetal on light themes, bright chrome on dark */
 }
-@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){ --bg:#000000; --surface:#181818; --ink:#FAFAFA; --muted:#A3A3A3; --line:#272727; --accent:#C6F135; --accent-ink:#0A0A0A; --soft:#1F1F1F; --good:#C6F135; --good-soft:#1F1F1F; --medium:#FBBF24; --hard:#F87171; --easy:#34D399; color-scheme:dark; }}
-:root[data-theme="dark"]{ --bg:#000000; --surface:#181818; --ink:#FAFAFA; --muted:#A3A3A3; --line:#272727; --accent:#C6F135; --accent-ink:#0A0A0A; --soft:#1F1F1F; --good:#C6F135; --good-soft:#1F1F1F; --medium:#FBBF24; --hard:#F87171; --easy:#34D399; color-scheme:dark; }
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){ --bg:#0B0E14; --surface:#12161F; --ink:#E6EAF2; --muted:#9AA4B8; --line:#262D3A; --accent:#8EACFF; --accent-ink:#0A1230; --soft:#1A2236; --good:#8EACFF; --good-soft:#1A2236; --medium:#E9B55C; --hard:#F58A85; --easy:#5FCB96; color-scheme:dark; }}
+:root[data-theme="dark"]{ --bg:#0B0E14; --surface:#12161F; --ink:#E6EAF2; --muted:#9AA4B8; --line:#262D3A; --accent:#8EACFF; --accent-ink:#0A1230; --soft:#1A2236; --good:#8EACFF; --good-soft:#1A2236; --medium:#E9B55C; --hard:#F58A85; --easy:#5FCB96; color-scheme:dark; }
 :root[data-palette="galaxy"]{ --bg:#F4F3FA; --surface:#FFFFFF; --ink:#1E1830; --muted:#6B6683; --line:#E3E0EF; --accent:#4A4E8F; --accent-ink:#FFFFFF; --soft:#ECEBF8; --good:#4A4E8F; --good-soft:#ECEBF8; --medium:#8A570C; --hard:#B4475A; --easy:#17664C; }
 @media (prefers-color-scheme: dark){:root[data-palette="galaxy"]:not([data-theme="light"]){ --bg:#14111D; --surface:#1D1929; --ink:#ECE9F6; --muted:#9C96B5; --line:#2D2840; --accent:#A3A7F2; --accent-ink:#14111D; --soft:#262140; --good:#A3A7F2; --good-soft:#262140; --medium:#E3AE5A; --hard:#EE8496; --easy:#5CC79E; color-scheme:dark; }}
 :root[data-palette="galaxy"][data-theme="dark"]{ --bg:#14111D; --surface:#1D1929; --ink:#ECE9F6; --muted:#9C96B5; --line:#2D2840; --accent:#A3A7F2; --accent-ink:#14111D; --soft:#262140; --good:#A3A7F2; --good-soft:#262140; --medium:#E3AE5A; --hard:#EE8496; --easy:#5CC79E; color-scheme:dark; }
@@ -43,6 +43,7 @@
   --heat-3:color-mix(in oklab,var(--accent) 76%,var(--surface));
   --heat-4:var(--accent);
   --shadow:none;
+  --pop:0 12px 32px -12px color-mix(in oklab,var(--ink) 28%,transparent); /* menus, toasts: things that float */
   --ease:cubic-bezier(.22,1,.36,1);
 }
 
@@ -69,11 +70,11 @@
   --font-mono:var(--mono);
   --shadow-card:var(--shadow);
   --ease-out-expo:var(--ease);
-  --default-transition-duration:300ms;
+  --default-transition-duration:200ms;
   --default-transition-timing-function:var(--ease);
-  --radius-card:16px;    /* .card, sheets, dialogs */
-  --radius-tile:12px;    /* panels inside a card: tiles, code, callouts, list rows */
-  --radius-control:8px; /* buttons, fields, segmented controls */
+  --radius-card:12px;    /* .card, sheets, dialogs */
+  --radius-tile:8px;    /* panels inside a card: tiles, code, callouts */
+  --radius-control:6px; /* buttons, fields, segmented controls, chips */
 }
 
 /* named text styles: every step is on Tailwind's scale; @utility so sm: and lg: variants work */
@@ -83,16 +84,8 @@
 @utility heading-4{font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.02em}
 @utility heading-5{font-size:24px;line-height:32px;font-weight:600;letter-spacing:-.015em}
 @utility heading-6{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em}
-/* Frosted glass panel (a web approximation of a glass material, not Apple's Liquid Glass): a translucent token fill,
-   a backdrop blur, a 1px edge and an inner top highlight. Flat: no gradient. Solid surface when transparency is reduced. */
-@utility glass{
-  --glass-hi:color-mix(in oklab,color-mix(in oklab,var(--surface),#FFFFFF 60%) 45%,transparent);
-  background:color-mix(in oklab,var(--surface) 74%,transparent);
-  -webkit-backdrop-filter:blur(18px) saturate(1.5);backdrop-filter:blur(18px) saturate(1.5);
-  border:1px solid color-mix(in oklab,var(--line-strong) 70%,transparent);border-radius:16px;
-  box-shadow:inset 0 1px 0 var(--glass-hi),0 8px 28px color-mix(in oklab,var(--ink) 7%,transparent);
-  @media (prefers-reduced-transparency:reduce){background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
-}
+/* a plain outlined panel, the same as .card (kept as a utility so breakpoint variants work) */
+@utility glass{background:var(--surface);border:1px solid var(--line);border-radius:12px}
 @utility title-1{font-size:20px;line-height:28px;font-weight:500}
 @utility title-2{font-size:18px;line-height:28px;font-weight:500}
 @utility title-3{font-size:16px;line-height:24px;font-weight:500}
@@ -107,7 +100,7 @@
 @utility caption-5{font-size:12px;line-height:16px;font-weight:400}
 
 @layer base{
-  html{background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;scroll-padding-top:96px}
+  html{background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent;scroll-padding-top:72px}
   @media (prefers-reduced-motion: no-preference){html:not(.lenis){scroll-behavior:smooth}}   /* anchor jumps glide; instant when motion is reduced */
   body{font-family:var(--body);font-size:16px;line-height:1.6;min-height:100dvh;-webkit-font-smoothing:antialiased;text-wrap:pretty}
   h1,h2,h3,h4{font-family:var(--display);text-wrap:balance;letter-spacing:-.015em}
@@ -122,22 +115,48 @@
   .t-title{font-size:30px;line-height:36px;font-weight:600;letter-spacing:-.02em}
   .t-h2{font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em}
   .t-h3{font-size:16px;line-height:24px;font-weight:600}
-  .t-eyebrow{font-size:14px;line-height:20px;font-weight:500;color:var(--muted)}
+  .t-eyebrow{font-size:14px;line-height:20px;font-weight:400;color:var(--muted)}
 
-  /* the one navigation: a compact bar floating off the top edge */
-  .top-nav{background:color-mix(in oklab,var(--surface) 82%,transparent);-webkit-backdrop-filter:blur(16px) saturate(1.4);backdrop-filter:blur(16px) saturate(1.4);border:1px solid var(--line);border-radius:16px}
-  .nav-panel{background:color-mix(in oklab,var(--bg) 92%,transparent);-webkit-backdrop-filter:blur(24px);backdrop-filter:blur(24px)}
-  /* with a mouse the navbar hides until the pointer comes within 200px of the top (Shell adds .nav-pinned; a small handle marks the edge) or keyboard focus moves into it; touch screens keep it shown */
-  .nav-zone{pointer-events:none}
-  @media (hover:hover) and (pointer:fine){
-    .nav-zone{align-items:flex-start}
-    .nav-zone::before{content:"";position:absolute;top:8px;left:50%;width:48px;height:4px;margin-left:-24px;border-radius:999px;background:var(--line-strong);transition:opacity .3s cubic-bezier(.22,1,.36,1)}
-    .nav-zone:hover::before,.nav-zone:has(:focus-visible)::before,.nav-pinned::before{opacity:0}
-    .nav-zone .top-nav{transform:translateY(calc(-100% - 16px));opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.22,1,.36,1),opacity .3s cubic-bezier(.22,1,.36,1)}
-    .nav-zone:hover .top-nav,.nav-zone:has(:focus-visible) .top-nav,.nav-pinned .top-nav{transform:none;opacity:1;pointer-events:auto}
+  /* the app frame: a sidebar on --bg and the page on --surface. Phones get a top bar and a full-height menu instead */
+  .pane{background:var(--surface);min-width:0;min-height:100dvh}
+  .page{width:100%;max-width:1200px;margin-inline:auto;padding:24px 16px 80px}
+  .topbar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:4px;height:56px;padding:0 8px 0 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+  .side{display:none}
+  @media (min-width:640px){.page{padding-inline:24px}}
+  @media (min-width:1024px){
+    .app{--side:64px;display:grid;grid-template-columns:var(--side) minmax(0,1fr)}
+    .side{position:sticky;top:0;z-index:20;display:flex;flex-direction:column;gap:16px;height:100dvh;padding:16px 12px;overflow:hidden auto;scrollbar-width:none}
+    .pane{border-left:1px solid var(--line)}
+    .page{padding:40px 40px 96px}
+    .topbar{display:none}
   }
-  @media (prefers-reduced-motion:reduce){.nav-zone .top-nav{transition:none}}
-  @media (prefers-reduced-transparency:reduce){.top-nav,.nav-panel{background:var(--surface);backdrop-filter:none;-webkit-backdrop-filter:none}}
+  /* full labels need the room of 1280px; the toggle stores data-nav="mini" for people who want icons only */
+  @media (min-width:1280px){:root:not([data-nav="mini"]) .app{--side:232px}}
+  .side-link{position:relative;display:flex;align-items:center;gap:12px;height:36px;padding:0 10px;border-radius:6px;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap;transition:background .2s,color .2s}
+  .side-link:hover{background:color-mix(in oklab,var(--ink) 6%,transparent);color:var(--ink)}
+  .side-link[aria-current=page]{background:color-mix(in oklab,var(--ink) 9%,transparent);color:var(--ink);font-weight:600}
+  .side-link[aria-current=page] svg{color:var(--accent)}
+  .side-link svg{flex-shrink:0}
+  .side-group{padding:0 10px 4px;font-size:12px;line-height:20px;color:var(--muted)}
+  .side .full{display:none}
+  @media (min-width:1280px){:root:not([data-nav="mini"]) .side .full{display:revert}:root:not([data-nav="mini"]) .side .mini{display:none}}
+  .nav-panel{background:var(--surface)}
+  kbd{font-family:var(--body);font-size:12px;line-height:18px;padding:0 5px;border:1px solid var(--line-strong);border-radius:4px;color:var(--muted)}
+
+  /* the pattern list of a topic: a strip that sticks under the top on small screens, a sidebar on wide ones */
+  .topic-rail{position:sticky;top:56px;z-index:10;min-width:0;margin-inline:-16px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--line)}
+  @media (min-width:1024px){.topic-rail{top:0}}
+  @media (min-width:1280px){.topic-rail{top:32px;align-self:start;margin-inline:0;padding:0;background:none;border:0}}
+
+  /* "Section" jump bar of a revision sheet */
+  .sheet-jump{position:sticky;top:56px;z-index:10;display:flex;align-items:center;gap:8px;padding:8px 0;background:var(--surface);border-bottom:1px solid var(--line)}
+  @media (min-width:1024px){.sheet-jump{top:0}}
+
+  /* page head: the title, a line of context, and what you can do from here */
+  .page-head{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 24px;margin-bottom:24px}
+  .lede{max-width:68ch;color:var(--muted);font-size:16px;line-height:1.6}
+  .back{display:inline-flex;width:fit-content;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--muted);text-decoration:none;transition:color .2s}
+  .back:hover{color:var(--accent)}
 
   /* metallic logo (components/Logo.tsx): chrome still, tinted by multiplying the theme's tint and, on the node, its accent */
   .logo-mark{display:inline-block;flex-shrink:0;background:radial-gradient(circle at 24.22% 78.12%,var(--accent) 15.2%,var(--logo-tint) 15.8%),url(/logo/mark.webp) center/100% 100%;background-blend-mode:multiply;-webkit-mask:url(/logo/mark.svg) center/100% 100%;mask:url(/logo/mark.svg) center/100% 100%}
@@ -146,112 +165,142 @@
   .logo-live::before{content:"";position:absolute;inset:0;z-index:1;background:radial-gradient(circle at 24.22% 78.12%,#808080 15.2%,transparent 15.8%);mix-blend-mode:screen} /* the still's node is lifted the same way */
   .logo-live::after{content:"";position:absolute;inset:0;z-index:2;background:radial-gradient(circle at 24.22% 78.12%,var(--accent) 15.2%,var(--logo-tint) 15.8%);mix-blend-mode:multiply}
 
-  /* hero headings only: text gradient, left to right */
-  .hero-text{background:linear-gradient(90deg,light-dark(#000000,#FFFFFF),light-dark(#666666,#9B9B9B));-webkit-background-clip:text;background-clip:text;color:transparent}
-  .legal h2{font-size:18px;line-height:28px;font-weight:500;color:var(--ink);margin-top:8px}
+  /* one real screenshot per theme; only the matching one is shown (and, being lazy, loaded) */
+  :root[data-theme="light"] .shot-dark,:root:not([data-theme="light"]) .shot-light{display:none}
+  .legal h2{font-size:18px;line-height:28px;font-weight:600;color:var(--ink);margin-top:8px}
 
-  /* surfaces */
-  .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
-  .tile{background:var(--surface-2);border-radius:12px;padding:12px}
-  .inset{border:1px solid var(--line);border-radius:12px}
-  .callout{border:1px solid color-mix(in oklab,var(--accent) 45%,var(--line));background:var(--accent-soft);border-radius:12px;padding:12px 16px}
+  /* surfaces: an outline, never a fill plus a shadow. Lists and reading text go straight on the page, without a card */
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:12px}
+  .float{box-shadow:var(--pop)}
+  .tile{background:var(--surface-2);border-radius:8px;padding:12px}
+  .inset{border:1px solid var(--line);border-radius:8px}
+  .callout{background:var(--accent-soft);border-radius:8px;padding:12px 16px}
+  /* how every lesson opens (components/EasyStart.tsx) */
+  .easy{display:grid;gap:24px;border-radius:var(--radius-card);background:var(--accent-soft);padding:24px;font-size:17px;line-height:1.6}
+  @media (max-width:640px){.easy{padding:16px}}
+  .easy :is(h2,p,ol){margin:0}
+  .easy p{max-width:66ch;margin-top:4px}
+  .easy .easy-steps{display:grid;gap:12px;list-style:none;padding:0;margin-top:8px}
+  .easy li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:12px;max-width:66ch}
+  .easy .marker{margin-top:2px}
+  .easy-remember p{font-weight:600}
+  .callout-warn{background:color-mix(in oklab,var(--medium) 12%,transparent)}
+  .rule{border-top:1px solid var(--line);padding-top:24px}
+  /* numbers that belong together share one frame, split by hairlines */
+  .stats{display:grid;gap:1px;overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--line)}
+  .stat{min-width:0;padding:16px;background:var(--surface)}
+  @media (min-width:640px){.stat{padding:16px 20px}}
+  /* rows: a list of things to open or tick, split by hairlines, the whole row lights up */
+  .rows{border-top:1px solid var(--line);list-style:none;margin:0;padding:0}
+  .rows>li{max-width:none;border-bottom:1px solid var(--line)}
+  .row{position:relative;display:flex;align-items:center;gap:16px;padding:16px 8px;color:var(--ink);text-decoration:none;transition:background .2s}
+  a.row:hover,button.row:hover,.rows>li:hover>.row{background:var(--surface-2)}
   /* Gen AI module prose: paragraphs breathe, the bold lead line is the idea, lists get markers */
   .gm-prose strong{font-weight:600;color:var(--ink)}
   .gm-prose ul{display:grid;gap:4px;padding-left:16px;list-style:disc}
-  .callout-warn{border-color:color-mix(in oklab,var(--medium) 45%,var(--line));background:color-mix(in oklab,var(--medium) 10%,transparent)}
-  .code{display:block;overflow-x:auto;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:16px;font-family:var(--mono);font-size:14px;line-height:1.6}
-  .study .chip{font-size:14px;height:32px}
-  .study .pill{font-size:14px;height:24px}
+  .code{display:block;overflow-x:auto;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:16px;font-family:var(--mono);font-size:14px;line-height:1.6}
   .empty{padding:32px 16px;text-align:center;font-size:14px;color:var(--muted)}
-  .badge-icon{display:grid;flex-shrink:0;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--accent-soft);color:var(--accent)}
+  .badge-icon{display:grid;flex-shrink:0;place-items:center;width:24px;height:24px;color:var(--accent)}
+  .marker{display:grid;flex-shrink:0;place-items:center;width:24px;height:24px;border-radius:6px;background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 
   /* fields */
-  .field{height:40px;border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);border-radius:8px;padding:0 12px;font:inherit;font-size:14px;min-width:0}
+  .field{height:36px;border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);border-radius:6px;padding:0 12px;font:inherit;font-size:14px;min-width:0;transition:border-color .2s}
+  .field:hover{border-color:color-mix(in oklab,var(--line-strong),var(--ink) 25%)}
   .field::placeholder{color:var(--muted)}
   .field:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
   .field-sm{height:32px;font-size:14px;padding:0 12px}
 
-  /* buttons: 40px default, 32px small, 48px large; icon-only ones are square */
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding:8px 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-weight:550;font-size:14px;white-space:nowrap;cursor:pointer;transition:transform .15s var(--ease),background .2s,border-color .2s,color .2s}
-  .btn:hover{background:var(--surface-2)}
-  .btn:active{transform:scale(.98)}
+  /* buttons: 36px default, 30px small, 44px large; icon-only ones are square; fingers get 40px */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:36px;padding:6px 14px;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-weight:500;font-size:14px;line-height:20px;white-space:nowrap;cursor:pointer;transition:transform .15s var(--ease),background .2s,border-color .2s,color .2s}
+  .btn:hover{background:var(--surface-2);border-color:color-mix(in oklab,var(--line-strong),var(--ink) 20%)}
+  .btn:active{transform:translateY(1px)}
   .btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   .btn:disabled{opacity:.45;cursor:not-allowed;transform:none}
   .btn[aria-disabled="true"],.btn[aria-disabled="true"]:hover{background:var(--surface);transform:none;cursor:default}
   .btn-primary[aria-disabled="true"],.btn-primary[aria-disabled="true"]:hover{background:var(--accent)}
-  .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-  .btn-primary:hover{background:color-mix(in oklab,var(--accent) 88%,var(--ink))}
+  .btn-primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+  .btn-primary:hover{background:color-mix(in oklab,var(--accent) 88%,var(--ink));border-color:transparent}
   .btn-ghost{border-color:transparent;background:transparent;color:var(--muted)}
-  .btn-ghost:hover{color:var(--ink)}
-  .btn-sm{min-height:32px;padding:4px 8px;gap:4px;font-size:14px;line-height:20px}
-  .btn-lg{min-height:48px;padding:8px 16px;font-size:16px;line-height:24px}
-  .btn-icon{width:40px;padding:0}
-  .btn-icon.btn-sm{width:32px}
-  .btn-nav{height:auto;padding-block:12px;text-align:left}
+  .btn-ghost:hover{color:var(--ink);border-color:transparent}
+  .btn-sm{min-height:30px;padding:4px 10px;gap:6px}
+  .btn-lg{min-height:44px;padding:8px 18px;font-size:16px;line-height:24px}
+  .btn-icon{width:36px;padding:0}
+  .btn-icon.btn-sm{width:30px}
+  .btn-nav{height:auto;padding:12px 16px;text-align:left}
+  @media (pointer:coarse){.btn{min-height:40px}.btn-sm{min-height:36px}.btn-icon{width:40px}.btn-icon.btn-sm{width:36px}}
 
-  /* chips: small rounded buttons on rows and in strips; pressed/selected = filled */
-  .chip{display:inline-flex;flex-shrink:0;align-items:center;gap:4px;height:28px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer;transition:transform .15s var(--ease),background .2s,border-color .2s,color .2s}
-  .chip:hover{color:var(--ink);border-color:var(--line-strong)}
-  .chip:active{transform:scale(.96)}
+  /* chips: small buttons in strips and filters; pressed or selected = filled */
+  .chip{display:inline-flex;flex-shrink:0;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--muted);font-size:14px;font-weight:500;white-space:nowrap;cursor:pointer;transition:background .2s,border-color .2s,color .2s}
+  .chip:hover{color:var(--ink);border-color:var(--line-strong);background:var(--surface-2)}
   .chip:is([aria-pressed=true],[aria-selected=true],[aria-current=page],[aria-current=step]){background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
-  .chip-accent{border-color:color-mix(in oklab,var(--accent) 50%,transparent);background:var(--accent-soft);color:var(--accent)}
-  .chip-accent:hover{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+  .chip-accent{border-color:transparent;background:transparent;color:var(--accent)}
+  .chip-accent:hover{background:var(--accent-soft);border-color:transparent;color:var(--accent)}
+
+  /* tabs: pages that belong together */
+  .tabs{display:flex;gap:24px;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}
+  .tabs>a{flex-shrink:0;margin-bottom:-1px;padding:8px 0 10px;border-bottom:2px solid transparent;font-size:15px;font-weight:500;color:var(--muted);transition:color .2s,border-color .2s}
+  .tabs>a:hover{color:var(--ink)}
+  .tabs>a[aria-current]{border-color:var(--accent);color:var(--ink)}
 
   /* segmented control */
-  .seg{display:inline-flex;border-radius:8px;background:var(--surface-2);padding:2px}
-  .seg>button{flex:1;height:28px;padding:0 12px;border-radius:8px;font-size:12px;font-weight:500;color:var(--muted);white-space:nowrap;cursor:pointer;transition:background .2s,color .2s,box-shadow .2s}
+  .seg{display:inline-flex;border-radius:6px;background:var(--surface-2);padding:2px}
+  .seg>button{flex:1;height:28px;padding:0 12px;border-radius:5px;border:1px solid transparent;font-size:14px;font-weight:500;color:var(--muted);white-space:nowrap;cursor:pointer;transition:background .2s,color .2s}
   .seg>button:hover{color:var(--ink)}
-  .seg>button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:var(--shadow)}
+  .seg>button[aria-pressed=true]{background:var(--surface);border-color:var(--line-strong);color:var(--ink)}
 
-  /* checkbox circle on problem rows */
-  .tick{position:relative;display:grid;flex-shrink:0;place-items:center;width:24px;height:24px;border-radius:999px;border:2px solid var(--line-strong);cursor:pointer;transition:transform .15s var(--ease),background .2s,border-color .2s}
+  /* checkbox */
+  .tick{position:relative;display:grid;flex-shrink:0;place-items:center;width:20px;height:20px;border-radius:5px;border:1.5px solid color-mix(in oklab,var(--line-strong),var(--ink) 25%);cursor:pointer;transition:background .2s,border-color .2s}
   .tick:hover{border-color:var(--accent)}
-  .tick:active{transform:scale(.9)}
   .tick:is([aria-checked=true],[data-on]){border-color:var(--accent);background:var(--accent);color:var(--accent-ink)}
+  button.tick::after{content:"";position:absolute;inset:-10px}   /* a 40px target around a 20px box */
 
-  .pill{display:inline-flex;align-items:center;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600;white-space:nowrap}
+  /* tags: small facts. A level is a coloured word, not a badge */
+  .pill{display:inline-flex;align-items:center;height:22px;padding:0 6px;border-radius:4px;font-size:13px;font-weight:500;white-space:nowrap}
   .pill-muted{background:var(--surface-2);color:var(--muted)}
-  .pill-accent{background:var(--accent);color:var(--accent-ink)}
-  .lv-Easy{color:var(--easy);background:color-mix(in oklab,var(--easy) 14%,transparent)}
-  .lv-Medium{color:var(--medium);background:color-mix(in oklab,var(--medium) 14%,transparent)}
-  .lv-Hard{color:var(--hard);background:color-mix(in oklab,var(--hard) 14%,transparent)}
-  .lv-CF{color:var(--accent);background:var(--accent-soft)}
-  .num{font-family:var(--mono);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+  .pill-accent{background:var(--accent-soft);color:var(--accent);font-weight:600}
+  .lv-Easy,.lv-easy{padding:0;color:var(--easy)}
+  .lv-Medium,.lv-medium{padding:0;color:var(--medium)}
+  .lv-Hard,.lv-hard{padding:0;color:var(--hard)}
+  .lv-CF{padding:0;color:var(--accent)}
+  .num{font-variant-numeric:tabular-nums}
 
   /* gx- classes: diagrams (useMermaid), flow players and the interactive labs (components/labs) */
   .gx{display:flex;flex-direction:column;gap:24px;font-size:17px;line-height:1.65}   /* chapter prose: 17px at laptop distance */
-  .gx-slide{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;padding:24px;min-width:0;scroll-margin-top:96px}
-  .gx-slide-tag{font-family:var(--mono);font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .gx-slide{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;min-width:0;scroll-margin-top:72px}
+  .card.gx-slide,.card>.gx-slide{padding:24px}
+  @media (max-width:640px){.card.gx-slide,.card>.gx-slide{padding:16px}}
+  .gx-slide>:is(h3,section):not(:first-child){margin-top:24px}
+  .gx-slide-tag{font-size:14px;color:var(--muted)}
   .gx-slide-tag b{color:var(--accent);font-weight:600}
   .gx-project .gx-slide-tag b{color:var(--ink)}
-  .gx h3{font-size:20px;line-height:1.25;font-weight:600}
-  .gx h4{font-size:14px;line-height:1.35;font-weight:600;margin-top:4px}
+  .gx h3{font-size:22px;line-height:1.25;font-weight:600}
+  .gx h4{font-size:17px;line-height:1.35;font-weight:600;margin-top:4px}
   .gx :is(p,li){max-width:70ch;text-wrap:pretty}
   .gx :is(ul,ol):not([class]){display:grid;gap:8px;padding-left:16px}
   .gx ul:not([class]){list-style:disc}
   .gx ol:not([class]){list-style:decimal}
   .gx li::marker{color:var(--accent)}
   .gx strong,.gx-strong{font-weight:600;color:var(--ink)}
-  .gx a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+  .gx a:not(.btn,.chip,.back,.row){color:var(--accent);text-decoration:underline;text-underline-offset:2px}
   .gx :not(pre)>code{font-family:var(--mono);font-size:.88em;overflow-wrap:anywhere;background:var(--surface-2);padding:.1em .35em;border-radius:4px}
   /* inside a button or chip (an answer option, a picked option) inline code takes the button's own text colour over a faint tint of it */
   :is(.btn, .chip) :not(pre)>code{color:inherit;background:color-mix(in oklab,currentColor 14%,transparent)}
   .gx-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:16px 32px}
   .gx-two>*{min-width:0;display:grid;gap:8px;align-content:start}
-  .gx-formula{font-family:var(--mono);font-size:14px;background:var(--accent-soft);padding:12px 16px;border-radius:12px;overflow-x:auto;white-space:pre}
-  .gx-callout{display:grid;gap:4px;border:1px solid color-mix(in oklab,var(--accent) 45%,var(--line));background:var(--accent-soft);border-radius:12px;padding:12px 16px}
+  .gx-formula{font-family:var(--mono);font-size:14px;background:var(--accent-soft);padding:12px 16px;border-radius:8px;overflow-x:auto;white-space:pre}
+  .gx-callout{display:grid;gap:4px;border:1px solid color-mix(in oklab,var(--accent) 45%,var(--line));background:var(--accent-soft);border-radius:8px;padding:12px 16px}
   .gx-callout.gx-warn{border-color:color-mix(in oklab,var(--medium) 45%,var(--line));background:color-mix(in oklab,var(--medium) 10%,transparent)}
   .gx-callout.gx-tip{border-color:color-mix(in oklab,var(--easy) 45%,var(--line));background:color-mix(in oklab,var(--easy) 10%,transparent)}
-  .gx-label{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--accent)}
+  .gx-label{font-size:14px;font-weight:600;color:var(--accent)}
   .gx-warn .gx-label{color:var(--medium)}
   .gx-tip .gx-label{color:var(--easy)}
-  .gx-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:12px}
+  .gx-table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:8px}
   .gx table{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
   .gx :is(th,td){text-align:left;padding:12px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-  .gx th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:600;background:var(--surface-2)}
+  .gx th{font-size:14px;color:var(--muted);font-weight:500;background:var(--surface-2)}
   .gx tr:last-child td{border-bottom:0}
   .gx td:first-child{font-weight:600}
-  .gx-diagram{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:12px;padding:16px;overflow-x:auto}
+  .gx-diagram{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:16px;overflow-x:auto}
   .gx-diagram figcaption{font-size:14px;color:var(--muted)}
   .gx-expand{justify-self:end;margin:-8px -8px -4px 0}
   @media (max-width:520px){.gx-diagram{padding:12px 12px}.gx-expand{margin:-4px -2px -4px 0}}
@@ -264,7 +313,7 @@
   .gx .mermaid svg{display:block;height:auto;margin-inline:auto} /* natural size; wide ones scroll inside .gx-diagram */
   .gx-try{display:inline-flex;align-items:center;gap:4px;margin-right:8px;background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
   .gx-try:hover{background:var(--accent);filter:brightness(1.08)}
-  .pg{display:grid;gap:0;border:1px solid var(--line-strong);border-radius:12px;background:var(--surface);overflow:hidden;min-width:0}
+  .pg{display:grid;gap:0;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);overflow:hidden;min-width:0}
   .pg-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-bottom:1px solid var(--line)}
   .pg-setup{border-bottom:1px solid var(--line);padding:8px 12px;font-size:14px;color:var(--muted)}
   .pg-setup summary{cursor:pointer}
@@ -275,37 +324,37 @@
   .pg-editor .cm-content,.pg-editor .cm-gutters{font-size:14px}
   @media (max-width:520px){.pg-editor .cm-content,.pg-editor .cm-gutters{font-size:16px}}
   .pg-out{display:flex;flex-direction:column;gap:12px;padding:12px;min-width:0}
-  .pg-pane{border:1px solid var(--line);border-radius:8px;background:var(--bg);overflow:hidden;min-width:0}
+  .pg-pane{border:1px solid var(--line);border-radius:6px;background:var(--bg);overflow:hidden;min-width:0}
   .pg-pane-title{padding:4px 12px;border-bottom:1px solid var(--line);font-size:12px;font-weight:600;color:var(--muted)}
   .pg-frame{display:block;width:100%;border:0;background:var(--surface)}
   .pg-log{padding:8px 12px;max-height:260px;overflow:auto;font-family:var(--mono);font-size:13px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
-  .pg-syntax{margin:0;padding:8px 12px;border:1px solid var(--hard);border-radius:8px;font-size:14px;color:var(--ink)}
+  .pg-syntax{margin:0;padding:8px 12px;border:1px solid var(--hard);border-radius:6px;font-size:14px;color:var(--ink)}
   .pg-table{width:100%;border-collapse:collapse;font-size:14px}
   .pg-table th,.pg-table td{padding:4px 12px;text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
   .pg-table th{font-weight:600;color:var(--muted)}
-  .flow-note{min-height:80px;padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);max-width:560px}
+  .flow-note{min-height:80px;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);max-width:560px}
   .flow-note b{font-weight:600;color:var(--accent)}
   .flow-note[data-tone="bad"] b{color:var(--hard)}
   .flow-note[data-tone="warn"] b{color:var(--medium)}
   .flow-note[data-tone="ok"] b{color:var(--easy)}
-  .gx-code{border:1px solid var(--line);background:var(--bg);border-radius:12px;overflow:hidden;min-width:0}
+  .gx-code{border:1px solid var(--line);background:var(--bg);border-radius:8px;overflow:hidden;min-width:0}
   .gx-code-head{display:flex;align-items:center;gap:8px;padding:8px 8px 8px 16px;border-bottom:1px solid var(--line)}
   .gx-code-head span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:var(--mono);font-size:12px;color:var(--muted)}
-  .gx-copy{height:28px;padding:0 12px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer}
+  .gx-copy{height:28px;padding:0 12px;border-radius:6px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-size:12px;font-weight:600;cursor:pointer}
   .gx-copy:hover{background:var(--surface-2)}
   .gx-code pre{margin:0;padding:16px 16px;overflow-x:auto;font-family:var(--mono);font-size:14px;line-height:1.65;tab-size:4}
   .gx-qlist{display:grid;gap:8px;list-style:none;padding:0;counter-reset:q}
   .gx-qlist>li{counter-increment:q}
-  .gx details{border:1px solid var(--line);border-radius:12px;background:var(--bg)}
-  .gx summary{display:flex;gap:12px;padding:12px 16px;font-weight:550;cursor:pointer;list-style:none}
-  .gx summary::-webkit-details-marker{display:none}
-  .gx summary::before{content:counter(q,decimal-leading-zero);flex:none;padding-top:2px;font-family:var(--mono);font-size:12px;color:var(--accent)}
-  .gx summary.no-count::before{content:none}   /* disclosures that are not numbered questions (revision sheets) */
-  .gx details[open] summary{border-bottom:1px solid var(--line)}
+  .gx details{border:1px solid var(--line);border-radius:8px;background:var(--bg)}
+  .gx summary:not(.btn){display:flex;gap:12px;padding:12px 16px;font-weight:550;cursor:pointer;list-style:none}
+  .gx summary:not(.btn)::-webkit-details-marker{display:none}
+  .gx summary:not(.btn)::before{content:counter(q);flex:none;font-variant-numeric:tabular-nums;color:var(--muted)}
+  .gx summary:not(.btn).no-count::before{content:none}   /* disclosures that are not numbered questions (revision sheets) */
+  .gx details[open] summary:not(.btn){border-bottom:1px solid var(--line)}
   .gx-ans{display:grid;gap:8px;padding:12px 16px 16px}
   .gx-task-list{display:grid;gap:8px;list-style:none;padding:0}
-  .gx-task-list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:12px 12px;border:1px dashed var(--line-strong);border-radius:12px}
-  .gx-level{display:inline-flex;height:22px;align-items:center;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600}
+  .gx-task-list li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start;padding:12px 12px;border:1px dashed var(--line-strong);border-radius:8px}
+  .gx-level{display:inline-flex;height:22px;align-items:center;padding:0 8px;border-radius:4px;font-size:12px;font-weight:600}
   .gx-level.gx-e{color:var(--easy);background:color-mix(in oklab,var(--easy) 9%,transparent)}
   .gx-level.gx-m{color:var(--medium);background:color-mix(in oklab,var(--medium) 9%,transparent)}
   .gx-level.gx-h{color:var(--hard);background:color-mix(in oklab,var(--hard) 9%,transparent)}
@@ -313,17 +362,17 @@
   .gx-checklist li{display:flex;gap:12px}
   .gx-checklist li::before{content:"";flex:none;width:14px;height:14px;margin-top:4px;border:1.5px solid var(--line-strong);border-radius:4px}
   .gx-stack{display:grid;gap:8px;font-family:var(--mono);font-size:14px}
-  .gx-stack div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:12px 12px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+  .gx-stack div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:12px 12px;border:1px solid var(--line);border-radius:6px;background:var(--surface)}
   .gx-stack div.gx-cached{background:color-mix(in oklab,var(--easy) 12%,transparent);border-color:transparent}
   .gx-stack div.gx-hot{background:var(--accent-soft);border-color:transparent}
   .gx-stack small{color:var(--muted);font-family:var(--body)}
   .gx-res{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:12px;list-style:none;padding:0}
-  .gx-res li{display:grid;gap:4px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+  .gx-res li{display:grid;gap:4px;padding:12px 16px;border:1px solid var(--line);border-radius:8px;background:var(--bg)}
   .gx-res li span{font-size:14px;color:var(--muted)}
   .gx-res a{font-weight:600;text-decoration:none}
   .gx-res a:hover{text-decoration:underline}
-  .gx-lab{display:grid;gap:12px;min-width:0;padding:16px;border:1px solid color-mix(in oklab,var(--accent) 35%,var(--line));border-radius:12px;background:color-mix(in oklab,var(--accent) 4%,var(--surface));font-size:14px}
-  .gx-lab-tag{font-family:var(--mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;font-weight:600;color:var(--accent)}
+  .gx-lab{display:grid;gap:12px;min-width:0;padding:16px;border:1px solid var(--line-strong);border-radius:8px;background:var(--surface);font-size:14px}
+  .gx-lab-tag{font-size:14px;font-weight:600;color:var(--accent)}
   .gx-range{width:100%;accent-color:var(--accent);cursor:pointer}
   .gx-heat{border-collapse:separate;border-spacing:2px;min-width:0;width:auto;font-size:12px}
   .gx-heat :is(th,td){padding:0;border:0;text-align:center;font-weight:500;background:none;text-transform:none;letter-spacing:0}
@@ -335,18 +384,20 @@
   .gx-glossary div{display:grid;gap:2px}
   .gx-glossary dt{font-family:var(--mono);font-size:14px;font-weight:600}
   .gx-glossary dd{margin:0;color:var(--muted);font-size:14px}
-  .skeleton{background:var(--surface-2);border-radius:12px;animation:pulse 1.6s var(--ease) infinite alternate}
+  .skeleton{background:var(--surface-2);border-radius:8px;animation:pulse 1.6s var(--ease) infinite alternate}
 }
 @keyframes pulse{to{opacity:.55}}
 @keyframes fade{from{opacity:0}}
 
 /* recharts: theme its internals with tokens */
-.recharts-cartesian-axis-tick-value{fill:var(--muted);font-size:12px;font-family:var(--mono)}
+.recharts-cartesian-axis-tick-value{fill:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
 .recharts-cartesian-grid line{stroke:var(--line)}
 .recharts-surface:focus,.recharts-wrapper:focus,.recharts-sector:focus{outline:none}
 
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+  /* transitions must be exactly 0s: any other value makes every style change a transition, and code that measures right
+     after styling (mermaid, CodeMirror) would read the old size */
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important}
 }
 
 /* modal scrim: same dim in both modes (::backdrop does not reliably inherit tokens) */
@@ -384,8 +435,6 @@ dialog::backdrop, .scrim{background:rgb(4 6 11 / .55);-webkit-backdrop-filter:bl
 :root[data-look] body{ background:transparent; }
 :root[data-look]{ background:var(--look-bg), var(--bg); background-attachment:fixed; }
 [data-preview]{ background:var(--look-bg), var(--bg); color:var(--ink); }
-:root[data-look="paper"] .card{ box-shadow:0 1px 0 color-mix(in oklab,#5A3A1E 14%,transparent), 0 10px 24px -16px color-mix(in oklab,#5A3A1E 45%,transparent); }
-
 /* falling petals (sakura) */
 @keyframes petal{ from{ transform:translate3d(0,-10vh,0) rotate(0deg); } to{ transform:translate3d(var(--drift,40px),110vh,0) rotate(540deg); } }
 .petal{ position:absolute; top:0; width:10px; height:8px; border-radius:80% 0 80% 0; background:color-mix(in oklab,#F29DC4 70%,#FFFFFF); opacity:.55; animation:petal linear infinite; }
@@ -401,12 +450,14 @@ dialog::backdrop, .scrim{background:rgb(4 6 11 / .55);-webkit-backdrop-filter:bl
 :is(:root[data-look="pinksky"]:not(#_), [data-preview="pinksky"]){ --bg:#FBEAF0; --surface:#FFF8FA; --ink:#2B1624; --muted:#6E4C61; --line:color-mix(in oklab,#2B1624 14%,transparent); --accent:#A42A65; --accent-ink:#FFF8FA; --soft:#F6D7E5; --easy:#25603B; --medium:#7A4D0A; --hard:#9E2840; color-scheme:light; }
 
 :root[data-kind="photo"]{ background:var(--bg); }
-:root[data-kind="photo"] :is(.card, dialog, .field, .btn:not(.btn-primary, .btn-ghost)){
-  background:color-mix(in oklab,var(--surface) 90%,transparent);
-  -webkit-backdrop-filter:blur(22px) saturate(1.3); backdrop-filter:blur(22px) saturate(1.3);
-  box-shadow:inset 0 1px 0 color-mix(in oklab,#FFFFFF 9%,transparent), var(--shadow);
+/* The page is one near-solid sheet and the sidebar a second one; the picture shows around them. Nothing inside needs its own glass. */
+:root[data-kind="photo"] :is(.pane, .side, .topbar){ background:color-mix(in oklab,var(--surface) 92%,transparent); -webkit-backdrop-filter:blur(22px) saturate(1.3); backdrop-filter:blur(22px) saturate(1.3); }
+@media (min-width:1024px){
+  :root[data-kind="photo"] .app{ gap:16px; padding:16px; }
+  :root[data-kind="photo"] .pane{ max-width:1240px; border:1px solid var(--line); border-radius:12px; min-height:calc(100dvh - 32px); }
+  :root[data-kind="photo"] .side{ top:16px; height:calc(100dvh - 32px); border:1px solid var(--line); border-radius:12px; }
 }
-@media (prefers-reduced-transparency:reduce){ :root[data-kind="photo"] :is(.card, dialog){ backdrop-filter:none; background:var(--surface); } }
+@media (prefers-reduced-transparency:reduce){ :root[data-kind="photo"] :is(.pane, .side, .topbar){ backdrop-filter:none; -webkit-backdrop-filter:none; background:var(--surface); } }
 
 /* background layer animations */
 @keyframes drift{ from{ transform:scale(1.06) translate3d(-1%,0,0); } to{ transform:scale(1.12) translate3d(1%,-1%,0); } }
@@ -416,10 +467,6 @@ dialog::backdrop, .scrim{background:rgb(4 6 11 / .55);-webkit-backdrop-filter:bl
 @keyframes rain{ from{ transform:translate3d(0,-20vh,0); } to{ transform:translate3d(-6vh,110vh,0); } }
 .drop{ position:absolute; top:0; width:1px; height:60px; background:linear-gradient(transparent, color-mix(in oklab,#9FD6FF 55%,transparent)); animation:rain linear infinite; }
 @media (prefers-reduced-motion:reduce){ .look-photo, .star, .drop, .petal{ animation:none; } .drop, .petal{ display:none; } }
-/* page header text sits directly on the photo: lift it off busy backgrounds */
-:root[data-kind="photo"] main > header{ text-shadow:0 1px 14px color-mix(in oklab,var(--bg) 85%,transparent), 0 0 2px color-mix(in oklab,var(--bg) 60%,transparent); }
-:root[data-kind="photo"] main > header p{ color:var(--ink); opacity:.85; }
-
 /* ===== Anime picture themes (owner's images in public/themes) =====
    Each picks panel, text and accent colours that stay readable over its picture. Light ones use darker
    easy/medium/accent shades so tinted pills and callouts on glass stay at 4.5:1 or more (e2e/ui.spec.ts checks). */
@@ -432,28 +479,6 @@ dialog::backdrop, .scrim{background:rgb(4 6 11 / .55);-webkit-backdrop-filter:bl
 :is(:root[data-look="mysteries"]:not(#_), [data-preview="mysteries"]){ --bg:#0A1216; --surface:#0E191E; --ink:#EEF6F3; --muted:#A8C4BE; --line:color-mix(in oklab,#CFE8E0 16%,transparent); --accent:#E8B76C; --accent-ink:#241605; --soft:#18292D; --easy:#93E2BE; --medium:#F0CE80; --hard:#FF9B95; color-scheme:dark; }
 :is(:root[data-look="spidey"]:not(#_), [data-preview="spidey"]){ --bg:#EDEDED; --surface:#FAFAFA; --ink:#141414; --muted:#545454; --line:color-mix(in oklab,#141414 14%,transparent); --accent:#A80D26; --accent-ink:#FFF5F5; --soft:#F1DADA; --easy:#25603B; --medium:#7A4D0A; --hard:#A80D26; color-scheme:light; }
 .petal{ background:var(--petal, color-mix(in oklab,#F29DC4 70%,#FFFFFF)); }
-
-:root[data-kind="photo"][data-light] :is(.card, dialog, .field, .btn:not(.btn-primary, .btn-ghost)){
-  background:color-mix(in oklab,var(--surface) 93%,transparent);
-  box-shadow:inset 0 1px 0 color-mix(in oklab,#FFFFFF 60%,transparent), 0 10px 30px -18px color-mix(in oklab,var(--ink) 35%,transparent);
-}
-:root[data-kind="photo"][data-light] main > header{ text-shadow:0 1px 14px color-mix(in oklab,var(--bg) 95%,transparent), 0 0 2px color-mix(in oklab,var(--bg) 85%,transparent); }
-/* Study pages in picture themes: long reading text needs a near-solid surface, never the bare picture.
-   The reading column becomes one frosted sheet, glass gets denser, callouts get an opaque tint, and the few labels
-   left on the picture get the same halo as the page header. Clear and Classic themes are untouched. */
-:root[data-kind="photo"] .study-sheet{
-  background:color-mix(in oklab,var(--surface) 93%,transparent);
-  -webkit-backdrop-filter:blur(22px) saturate(1.3); backdrop-filter:blur(22px) saturate(1.3);
-  border:1px solid var(--line); border-radius:16px; padding:16px;
-  box-shadow:inset 0 1px 0 color-mix(in oklab,#FFFFFF 12%,transparent), 0 12px 40px -20px color-mix(in oklab,var(--ink) 40%,transparent);
-}
-@media (min-width:640px){ :root[data-kind="photo"] .study-sheet{ padding:24px; } }
-:root[data-kind="photo"] .glass{ background:color-mix(in oklab,var(--surface) 92%,transparent); -webkit-backdrop-filter:blur(22px) saturate(1.3); backdrop-filter:blur(22px) saturate(1.3); }
-:root[data-kind="photo"] .callout{ background:color-mix(in oklab,var(--accent) 12%,var(--surface)); }
-:root[data-kind="photo"] main :is(h2, h3, .t-eyebrow, .btn-ghost, .t-title):not(:is(.card, .glass, .study-sheet, dialog, .tile, .callout, .gx-slide) *),
-:root[data-kind="photo"] .photo-legible{ text-shadow:0 1px 14px color-mix(in oklab,var(--bg) 95%,transparent), 0 0 2px color-mix(in oklab,var(--bg) 85%,transparent); }
-:root[data-kind="photo"] .photo-legible :is(p, span){ color:var(--ink); }
-@media (prefers-reduced-transparency:reduce){ :root[data-kind="photo"] :is(.study-sheet, .glass){ background:var(--surface); backdrop-filter:none; -webkit-backdrop-filter:none; } }
 
 /* Clear themes: solid colours, no picture. Every pair meets AA, and body text 7:1. */
 :is(:root[data-look="contrast-dark"]:not(#_), [data-preview="contrast-dark"]){ --bg:#000000; --surface:#0E0E0E; --ink:#FFFFFF; --muted:#D4D4D4; --line:#5C5C5C; --accent:#FFD60A; --accent-ink:#000000; --soft:#2B2600; --good:#FFD60A; --good-soft:#2B2600; --easy:#5CF2A0; --medium:#FFC247; --hard:#FF9090; --look-bg:none; color-scheme:dark; }

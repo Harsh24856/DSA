@@ -30,7 +30,7 @@ export function HeroDemo() {
   }, [demo]);
 
   return (
-    <div ref={box} className="rounded-2xl border border-line-strong bg-surface p-4 text-left sm:p-6">
+    <div ref={box} className="card p-4 text-left sm:p-6">
       <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Pick a question to run">
         {DEMOS.map((d, i) => <button key={d.slug} type="button" className="chip" aria-pressed={i === at} onClick={() => setAt(i)}>{d.label}</button>)}
         <span className="ml-auto text-sm font-medium max-sm:w-full max-sm:pt-2">{demo.name}</span>
@@ -38,9 +38,8 @@ export function HeroDemo() {
       <div className="mt-4 min-h-[360px]">
         {failed ? <p className="empty">The demo did not load. Check your connection and pick a question again.</p>
           : sol?.slug === demo.slug ? <><p className="callout mb-4 text-sm leading-relaxed"><span className="font-semibold">Key move: </span>{sol.approach}</p><Visualizer diagram={sol.diagram} autoplay={seen} /></>
-          : <Skeleton className="h-[360px] rounded-xl" />}
+          : <Skeleton className="h-[360px]" />}
       </div>
-      <p className="mt-4 caption-5 text-muted">This is the real player from the app. Pause it, drag the slider, or switch question.</p>
     </div>
   );
 }

@@ -6,7 +6,7 @@ import { useStore } from "@/lib/store";
 import { addDays, bestStreak, byHow, byLevel, diffDays, fmtDay, parse, pace, perDay, topics, weakTopics, ymd } from "@/lib/logic";
 import { P } from "@/lib/problems";
 import { Donut, Heatmap, PaceChart, TopicBars } from "@/components/charts";
-import { Bar, Card, Count, Seg, Skeleton, Stat } from "@/components/ui";
+import { Bar, Card, Count, Seg, Skeleton, Stat, Stats } from "@/components/ui";
 
 type Range = "30" | "90" | "all";
 
@@ -15,7 +15,7 @@ export default function Analytics() {
   const [range, setRange] = useState<Range>("30");
   const days = useMemo(() => perDay(state), [state]);
   const rows = useMemo(() => pace(state, now), [state, now]);
-  if (!ready) return <div className="grid gap-6" aria-busy="true"><div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[112px]" />)}</div><Skeleton className="h-56" /><Skeleton className="h-72" /></div>;
+  if (!ready) return <div className="grid gap-6" aria-busy="true"><Skeleton className="h-[120px]" /><Skeleton className="h-56" /><Skeleton className="h-72" /></div>;
 
   const total = Object.keys(state.done).length;
   const placement = parse(state.quota.placement), by = fmtDay(placement);
@@ -37,12 +37,12 @@ export default function Analytics() {
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="grid grid-cols-2 gap-3 xl:grid-cols-4" aria-label="Insights">
+      <Stats label="Insights">
         <Stat label="Needed per day" note={`to finish all ${P.length} by ${by}`}><span className="num">{need.toFixed(1)}</span></Stat>
         <Stat label="Your 30-day average" note={avg >= need ? "On pace" : `${(need - avg).toFixed(1)} a day short of pace`}><span className="num">{avg.toFixed(1)}</span></Stat>
         <Stat label="Best streak" note="Longest run of active days"><Count value={bestStreak(state)} /></Stat>
         <Stat label="Most active on" note={`${days.size} active ${days.size === 1 ? "day" : "days"} so far`}><span className="num truncate">{bestDow}</span></Stat>
-      </section>
+      </Stats>
 
       <Card title="Activity" sub="Problems solved per day, last 26 weeks">
         <Heatmap days={days} now={now} />
@@ -61,11 +61,12 @@ export default function Analytics() {
         <Card title="By difficulty" sub="Solved LeetCode and SQL">
           <Donut center="solved" data={[{ name: "Easy", value: lv.Easy, color: "var(--easy)" }, { name: "Medium", value: lv.Medium, color: "var(--medium)" }, { name: "Hard", value: lv.Hard, color: "var(--hard)" }]} />
         </Card>
-        <Card title="How you solved" sub="Everything comes back as a revisit. Hint and Editorial come back sooner and more often." delay={0.05}>
+        <Card title="How you solved" sub="Everything comes back as a revisit. Hint and Editorial come back sooner and more often.">
           <Donut center="solved" data={[{ name: "Solo", value: how.s, color: "var(--accent)" }, { name: "Hint", value: how.h, color: "var(--medium)" }, { name: "Editorial", value: how.e, color: "var(--hard)" }]} />
         </Card>
       </div>
 
+      <div className="grid gap-x-6 gap-y-6 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
       <Card title="Weak spots" sub="Share of solves in each topic with no hint or editorial. Lowest first, from 3 solves up.">
         {weak.length ? (
           <ul className="flex flex-col gap-4">
@@ -85,9 +86,10 @@ export default function Analytics() {
         ) : <p className="empty">Solve 3 problems in a topic to see how often you needed help.</p>}
       </Card>
 
-      <Card title="Topics" sub="LeetCode tags, most common first. Light bar is the total, dark bar is what you solved.">
+      <Card title="Topics" sub="LeetCode tags, most common first. The pale bar is the total, the solid bar is what you solved.">
         <TopicBars rows={topics(state)} />
       </Card>
+      </div>
     </div>
   );
 }

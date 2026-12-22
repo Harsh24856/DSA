@@ -23,7 +23,7 @@ export function CourseOutline({ current }: { current: string }) {
             {s.part !== STAGES[s.n - 1]?.part && <p className="t-eyebrow m-0 mt-2 px-2 pb-1">{s.part === 1 ? "Part 1: Build GPT" : "Part 2: Build with LLMs"}</p>}
             <button type="button" onClick={() => flip(s.n)} aria-expanded={isOpen}
               className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-surface-2">
-              <span className="num grid size-6 shrink-0 place-items-center rounded-full bg-surface-2 text-xs font-semibold" data-here={s.n === here || undefined}>{s.n + 1}</span>
+              <span className="marker" data-here={s.n === here || undefined}>{s.n + 1}</span>
               <span className={`min-w-0 flex-1 truncate text-sm ${s.n === here ? "font-semibold text-ink" : "text-muted"}`}>{s.title}</span>
               <span className="num shrink-0 text-xs text-muted">{n}/{s.modules.length}</span>
               <CaretDown size={12} className={`shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
@@ -35,7 +35,7 @@ export function CourseOutline({ current }: { current: string }) {
                   return (
                     <li key={m.id}>
                       <Link href={`/genai/${m.id}`} aria-current={cur ? "page" : undefined}
-                        className={`flex items-start gap-2 rounded-control px-2 py-1 text-sm leading-snug transition-colors hover:bg-surface-2 ${cur ? "bg-accent-soft font-semibold text-ink" : "text-muted hover:text-ink"}`}>
+                        className={`flex items-start gap-2 rounded-control px-2 py-1.5 text-sm leading-snug transition-colors hover:bg-surface-2 ${cur ? "bg-accent-soft font-medium text-ink" : "text-muted hover:text-ink"}`}>
                         <span className="tick pointer-events-none mt-0.5 size-4 shrink-0" data-on={ok || undefined} aria-hidden>{ok && <Check size={10} weight="bold" />}</span>
                         <span className="min-w-0">{m.title}<span className="sr-only">{ok ? " (done)" : ""}</span></span>
                       </Link>

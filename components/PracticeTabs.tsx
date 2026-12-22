@@ -8,8 +8,8 @@ const TABS = [["/drill", "Pattern drill"], ["/mock", "Mock OA"], ["/other/revise
 export function PracticeTabs() {
   const path = usePathname();
   return (
-    <nav aria-label="Practice" className="mb-6 flex gap-2">
-      {TABS.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined} className="chip">{label}</Link>)}
+    <nav aria-label="Practice" className="tabs mb-8">
+      {TABS.map(([href, label]) => <Link key={href} href={href} aria-current={path === href ? "page" : undefined}>{label}</Link>)}
     </nav>
   );
 }

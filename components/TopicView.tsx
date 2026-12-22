@@ -19,6 +19,7 @@ import type { Viz } from "@/lib/patterns/types";
 import { Visualizer } from "./Visualizer";
 import { ComplexityChart } from "./ComplexityChart";
 import { Bar, Seg } from "./ui";
+import { EasyStart } from "./EasyStart";
 import { inline } from "./other/Rich";
 import { CODE_LANGS, useCodeLang } from "./useCodeLang";
 import { SolveButton } from "./SolvePanel";
@@ -62,26 +63,18 @@ export function TopicView({ id }: { id: string }) {
   const extra = problemsOf(t.id, 0), extraDone = extra.filter((x) => done[x[0]]).length;
 
   return (
-    <div ref={top} className="study scroll-mt-4">
-      <div className="photo-legible mb-4 flex flex-wrap items-center justify-between gap-3">
-        <Link href="/patterns" className="btn btn-ghost btn-sm -ml-3"><ArrowLeft size={14} aria-hidden />All topics</Link>
-        <div className="flex w-full max-w-60 flex-col gap-2">
-          <div className="flex items-center gap-3">
-            <Bar value={learned} max={t.patterns.length} className="flex-1" />
-            <span className="num shrink-0 text-sm text-muted">{learned}/{t.patterns.length} patterns</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <Bar value={dn} max={probs.length} className="flex-1" />
-            <span className="num shrink-0 text-sm text-muted">{dn}/{probs.length} solved</span>
-          </div>
-        </div>
+    <div ref={top} className="study scroll-mt-20">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <Link href="/patterns" className="back"><ArrowLeft size={14} aria-hidden />Patterns</Link>
+        <p className="num text-sm text-muted">{learned} of {t.patterns.length} patterns, {dn} of {probs.length} problems solved</p>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 xl:grid-cols-[232px_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 xl:grid-cols-[232px_minmax(0,1fr)]">
         {/* pattern list: rail on wide screens, chip strip otherwise */}
-        <nav aria-label={`${t.name} patterns`} className="glass sticky top-24 z-10 min-w-0 p-2 xl:self-start">
-          <h2 className="t-h2 mb-2 hidden px-2 pt-2 xl:block">{t.name}</h2>
-          <ol ref={rail} className="flex gap-2 overflow-x-auto xl:max-h-[calc(100dvh-160px)] xl:flex-col xl:overflow-y-auto">
+        <nav aria-label={`${t.name} patterns`} className="topic-rail">
+          <p className="mb-3 hidden px-2 font-semibold xl:block">{t.name}</p>
+          <Bar value={learned} max={t.patterns.length} className="mx-2 mb-4 hidden xl:block" />
+          <ol ref={rail} className="flex gap-2 overflow-x-auto xl:max-h-[calc(100dvh-136px)] xl:flex-col xl:gap-0.5 xl:overflow-y-auto">
             <li><RailItem on={sel === 0} onClick={() => pick(0)} label="Overview" /></li>
             {t.patterns.map((q, k) => {
               const pp = problemsOf(t.id, q.n), d = pp.filter((x) => done[x[0]]).length;
@@ -100,7 +93,7 @@ export function TopicView({ id }: { id: string }) {
         </nav>
 
         <AnimatePresence mode="wait">
-          <motion.div key={sel} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25, ease }} className="study-sheet min-w-0">
+          <motion.div key={sel} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15, ease }} className="min-w-0">
             {p ? <PatternView t={t} p={p} step={idx + 1} prev={t.patterns[idx - 1]} next={t.patterns[idx + 1]} pick={pick} />
               : sel === EXTRA ? <ExtraView t={t} pick={pick} /> : <Overview t={t} pick={pick} />}
           </motion.div>
@@ -113,10 +106,10 @@ export function TopicView({ id }: { id: string }) {
 function RailItem({ on, onClick, label, n, meta, done }: { on: boolean; onClick(): void; label: string; n?: number; meta?: string; done?: boolean }) {
   return (
     <button type="button" onClick={onClick} aria-current={on ? "page" : undefined}
-      className={`flex w-full cursor-pointer items-center gap-3 whitespace-nowrap rounded-control border px-3 py-2 text-left text-base font-medium transition-colors active:scale-[0.98] xl:whitespace-normal ${on ? "border-accent bg-accent text-accent-ink" : "border-line bg-surface text-ink hover:border-line-strong xl:border-transparent xl:bg-transparent xl:hover:bg-surface-2"}`}>
-      {n != null && <span className={`num grid size-5 shrink-0 place-items-center rounded-full text-sm font-semibold ${on ? "bg-accent-ink text-accent" : done ? "bg-accent text-accent-ink" : "bg-surface-2 text-muted"}`}>{done && !on ? <Check size={11} weight="bold" aria-label="all solved" /> : n}</span>}
-      <span className="min-w-0 flex-1 leading-snug">{label}</span>
-      {meta && <span className={`num hidden text-sm xl:inline ${on ? "opacity-80" : "text-muted"}`}>{meta}</span>}
+      className={`flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-control border px-2 py-1.5 text-left text-sm font-medium transition-colors xl:whitespace-normal xl:border-transparent ${on ? "border-accent bg-accent-soft text-ink" : "border-line text-muted hover:text-ink xl:hover:bg-surface-2"}`}>
+      {n != null && <span className={`num w-5 shrink-0 text-center ${done ? "text-accent" : ""}`}>{done ? <Check size={14} weight="bold" className="mx-auto" aria-label="done" /> : n}</span>}
+      <span className={`min-w-0 flex-1 leading-snug ${n == null ? "xl:pl-1" : ""}`}>{label}</span>
+      {meta && <span className="num hidden text-xs font-normal text-muted xl:inline">{meta}</span>}
     </button>
   );
 }
@@ -125,15 +118,16 @@ function RailItem({ on, onClick, label, n, meta, done }: { on: boolean; onClick(
 /** A block of theory as points: each paragraph is one numbered point, its key idea in bold, the rest of it underneath. */
 function Explained({ paras }: { paras: string[] }) {
   return (
-    <ol className="grid max-w-[72ch] gap-3">
+    <ol className="grid max-w-[72ch] gap-6">
       {paras.map((p, i) => {
         const key = keyPoint(p), lead = firstSentence(p), rest = p.slice(p.indexOf(lead) + lead.length).trim();
-        const more = key.endsWith(" ...") ? p.trim() : key.length > lead.length ? p.slice(p.indexOf(lead) + key.length).trim() : rest;
+        const cut = key.endsWith(" ..."), whole = cut && lead.length > 180;   // a short opener before a long sentence stands alone
+        const more = whole ? p.trim() : cut ? rest : key.length > lead.length ? p.slice(p.indexOf(lead) + key.length).trim() : rest;
         return (
-          <li key={i} className="tile flex gap-3 p-4">
-            <span className="num grid size-6 shrink-0 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-ink">{i + 1}</span>
+          <li key={i} className="flex gap-3">
+            <span className="marker mt-0.5">{i + 1}</span>
             <div className="min-w-0">
-              <p className="text-base font-semibold leading-relaxed">{inline(key.endsWith(" ...") ? lead.split(/[:;,]/)[0] : key)}</p>
+              <p className="text-base font-semibold leading-relaxed">{inline(whole ? lead.split(/[:;,]/)[0] : cut ? lead : key)}</p>
               {more && <p className="mt-1 text-base leading-relaxed">{inline(more)}</p>}
             </div>
           </li>
@@ -150,7 +144,7 @@ function StudyStep({ t }: { t: Topic }) {
   return (
     <p className="t-eyebrow">
       Step {k + 1} of {TOPICS.length}{st && <>, {st.title}</>}
-      {prev && <> · after <Link href={`/patterns/${prev.id}`} className="underline underline-offset-2 hover:text-accent">{prev.name}</Link></>}
+      {prev && <>, after <Link href={`/patterns/${prev.id}`} className="underline underline-offset-2 hover:text-accent">{prev.name}</Link></>}
     </p>
   );
 }
@@ -193,7 +187,7 @@ function LearnFirst({ t, p, pick }: { t: Topic; p: Pattern; pick(n: number): voi
   const { done } = usePatterns();
   const needs = (NEEDS[`${t.id}:${p.n}`] ?? []).flatMap((k) => { const x = patternByKey(k); return x ? [{ k, ...x }] : []; });
   return (
-    <section aria-labelledby="learn-first" className="glass p-4">
+    <section aria-labelledby="learn-first">
       <h3 id="learn-first" className="text-base font-semibold">Learn these first</h3>
       {needs.length === 0
         ? <p className="mt-1 text-base text-muted">Nothing beyond the {t.name} Overview: a good place to start this topic.</p>
@@ -215,7 +209,7 @@ function LearnFirst({ t, p, pick }: { t: Topic; p: Pattern; pick(n: number): voi
 function CostTable({ head, rows, title }: { head: string[]; rows: string[][]; title?: string }) {
   return (
     <div>
-      {title && <h4 className="mb-2 text-base font-semibold">{title}</h4>}
+      {title && <h3 className="mb-2 text-base font-semibold">{title}</h3>}
       <dl className="grid gap-2 sm:hidden">
         {rows.map((r, i) => (
           <div key={i} className="tile p-3 text-base">
@@ -239,30 +233,31 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
   const [lang, setLang] = useCodeLang();
   const [copied, setCopied] = useState(false);
   const inCpp = lang === "cpp" && !!t.cpp, code = o ? (inCpp ? t.cpp! : o.code) : "";
-  const hints = (xs: string[], warn = false) => <ul className="flex flex-col gap-2">{xs.map((x) => <li key={x} className={warn ? "callout callout-warn py-3 text-base leading-relaxed" : "inset bg-surface px-3 py-2 text-base leading-relaxed"}>{inline(x)}</li>)}</ul>;
+  const hints = (xs: string[], warn = false) => <ul className={`flex flex-col ${warn ? "gap-2" : "list-disc gap-3 pl-5 marker:text-accent"}`}>{xs.map((x) => <li key={x} className={warn ? "callout callout-warn py-3 text-base leading-relaxed" : "text-base leading-relaxed"}>{inline(x)}</li>)}</ul>;
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-12">
       <header>
         <StudyStep t={t} />
-        <h2 className="t-title xl:hidden">{t.name}</h2>
+        <h1 className="t-title mt-1">{t.name}</h1>
         <p className="mt-1 max-w-[66ch] text-base leading-relaxed text-muted">{t.blurb}</p>
         {WHY[t.id] && <p className="mt-2 max-w-[66ch] text-base leading-relaxed">{WHY[t.id]}</p>}
       </header>
-      <section aria-labelledby="basics" className="grid gap-3 md:grid-cols-3">
+      <EasyStart {...PLAIN[`${t.id}:0`]} />
+      <section aria-labelledby="basics" className="grid gap-6 border-y border-line py-6 md:grid-cols-3">
         <h3 id="basics" className="sr-only">Basics</h3>
-        {t.basics.map((b) => <p key={b} className="tile p-4 text-base leading-relaxed">{b}</p>)}
+        {t.basics.map((b) => <p key={b} className="text-base leading-relaxed">{b}</p>)}
       </section>
 
       {o && (
         <>
           <section aria-labelledby="ov-what">
-            <h3 id="ov-what" className="t-h3 mb-3 flex items-center gap-2"><BookOpen size={16} className="text-accent" aria-hidden />What it is</h3>
+            <h2 id="ov-what" className="t-h2 mb-3">What it is</h2>
             <Explained paras={o.what} />
           </section>
 
           {(TOPIC_FLOWS[t.id] ?? []).length > 0 && (
             <section aria-labelledby="ov-watch" className="grid min-w-0 gap-4">
-              <h3 id="ov-watch" className="t-h3 flex items-center gap-2"><PlayCircle size={16} className="text-accent" aria-hidden />See it move</h3>
+              <h2 id="ov-watch" className="t-h2">See it move</h2>
               {TOPIC_FLOWS[t.id].map((id) => <FlowPlayer key={id} id={id} />)}
             </section>
           )}
@@ -272,11 +267,11 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
           {o.viz.length > 0 && <VizTabs variants={o.viz} id={`${t.id}-0`} />}
 
           <section aria-labelledby="ov-build" className="grid min-w-0 gap-4">
-            <h3 id="ov-build" className="t-h3 flex items-center gap-2"><Lightbulb size={16} className="text-accent" aria-hidden />How it is built</h3>
+            <h2 id="ov-build" className="t-h2">How it is built</h2>
             <Explained paras={o.build} />
             <div className="min-w-0">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                <h4 className="text-base font-semibold">From scratch in {inCpp ? "C++" : "Python"}</h4>
+                <h3 className="t-h3">From scratch in {inCpp ? "C++" : "Python"}</h3>
                 <div className="flex flex-wrap items-center gap-2">
                   {t.cpp && <Seg label="Code language" value={lang} onChange={setLang} options={CODE_LANGS} />}
                   <button type="button" className="btn btn-sm" onClick={() => { void navigator.clipboard?.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
@@ -288,9 +283,9 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
             </div>
           </section>
 
-          <section aria-labelledby="ov-ops" className="glass grid gap-6 p-6">
+          <section aria-labelledby="ov-ops" className="grid gap-6">
             <div>
-              <h3 id="ov-ops" className="t-h3">Every operation and its cost</h3>
+              <h2 id="ov-ops" className="t-h2">Every operation and its cost</h2>
               <p className="mt-0.5 text-base text-muted">Average case, worst case, and the reason behind the number.</p>
             </div>
             {o.ops.map((g) => <CostTable key={g.title} title={o.ops.length > 1 ? g.title : undefined} head={["Operation", "Average", "Worst", "Why"]} rows={g.rows} />)}
@@ -299,33 +294,33 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
 
           <div className="grid gap-6 lg:grid-cols-2">
             <section aria-labelledby="ov-when">
-              <h3 id="ov-when" className="t-h3 mb-3 flex items-center gap-2"><Lightning size={16} className="text-accent" aria-hidden />Reach for it when</h3>
+              <h2 id="ov-when" className="t-h2 mb-3">Reach for it when</h2>
               {hints(o.when)}
             </section>
             <section aria-labelledby="ov-avoid">
-              <h3 id="ov-avoid" className="t-h3 mb-3 flex items-center gap-2"><Warning size={16} className="text-medium" aria-hidden />Use something else when</h3>
+              <h2 id="ov-avoid" className="t-h2 mb-3">Use something else when</h2>
               {hints(o.avoid, true)}
             </section>
           </div>
 
           <section aria-labelledby="ov-tips">
-            <h3 id="ov-tips" className="t-h3 mb-3">Interview tips and classic mistakes</h3>
+            <h2 id="ov-tips" className="t-h2 mb-3">Interview tips and classic mistakes</h2>
             {hints(o.tips)}
           </section>
         </>
       )}
 
-      <section aria-labelledby="which" className="glass p-6">
-        <h3 id="which" className="t-h3">Which pattern?</h3>
+      <section aria-labelledby="which">
+        <h2 id="which" className="t-h2">Which pattern?</h2>
         <p className="mt-0.5 text-base text-muted">Match the wording of the problem to a pattern. The first match is usually right.</p>
         <ol className="mt-6 flex flex-col gap-3">
           {t.patterns.map((q, k) => (
             <li key={q.n} className="grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_40px_minmax(0,240px)]">
               <div className="flex flex-wrap gap-2">
-                {q.signals.slice(0, 3).map((s) => <span key={s} className="rounded-lg bg-surface-2 px-3 py-1 text-base">“{s}”</span>)}
+                {q.signals.slice(0, 3).map((s) => <span key={s} className="rounded-control bg-surface-2 px-2 py-1 text-sm">“{s}”</span>)}
               </div>
               <svg viewBox="0 0 40 12" className="hidden h-3 w-10 md:block" aria-hidden><path d="M0 6 H34 M30 2 L36 6 L30 10" fill="none" stroke="var(--line-strong)" strokeWidth={1.5} /></svg>
-              <button type="button" onClick={() => pick(q.n)} className="flex cursor-pointer items-center justify-between gap-2 rounded-control bg-accent-soft px-3 py-2 text-left text-base font-semibold text-accent transition hover:bg-accent hover:text-accent-ink active:scale-[0.98]">
+              <button type="button" onClick={() => pick(q.n)} className="flex cursor-pointer items-center justify-between gap-2 rounded-control bg-accent-soft px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-accent hover:text-accent-ink">
                 <span><span className="num mr-2">{k + 1}</span>{q.name}</span><ArrowRight size={14} aria-hidden />
               </button>
             </li>
@@ -381,14 +376,14 @@ function PracticeList({ id, title, note = "Tracked here only, not in your daily 
   return (
         <section aria-labelledby={id}>
           <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
-            <h3 id={id} className="t-h3">{title} <span className="num ml-1 text-base font-normal text-muted">{dn} of {probs.length} solved</span></h3>
+            <h3 id={id} className="t-h2">{title} <span className="num ml-1 text-base font-normal text-muted">{dn} of {probs.length} solved</span></h3>
             <span className="text-sm text-muted">{note}</span>
           </div>
-          <ul className="grid grid-cols-[minmax(0,1fr)] gap-2">
+          <ul className="rows">
             {probs.map(([lc, title, slug, level, premium]) => {
               const on = !!done[lc];
               return (
-                <li key={lc} className={`inset flex items-center gap-3 px-3 py-3 transition-colors ${on ? "border-accent/40 bg-accent-soft" : "bg-surface"}`}>
+                <li key={lc} className="flex items-center gap-3 px-1 py-3">
                   <button type="button" role="checkbox" aria-checked={on} aria-label={(on ? "Untick " : "Tick ") + title} onClick={() => { if (!on) setBurst([lc, Date.now()]); toggle(lc, !on); }}
                     className="tick">
                     {burst?.[0] === lc && <TickBurst key={burst[1]} />}
@@ -418,57 +413,44 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
   const probs = problemsOf(t.id, p.n);
 
   return (
-    <article aria-labelledby="pat" className="flex flex-col gap-6">
+    <article aria-labelledby="pat" className="flex flex-col gap-10">
       <header>
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <p className="t-eyebrow">{t.name}: pattern {step} of {t.patterns.length} · step {STUDY_PATH.indexOf(`${t.id}:${p.n}`) + 1} of {STUDY_PATH.length} in the study path</p>
+        <div className="flex items-start justify-between gap-3">
+          <p className="t-eyebrow">{t.name}, pattern {step} of {t.patterns.length}. Step {STUDY_PATH.indexOf(`${t.id}:${p.n}`) + 1} of {STUDY_PATH.length} in the study path</p>
           <PatternDone k={patternKey(t.id, p.n)} />
         </div>
-        <h2 id="pat" className="t-title">{p.name}</h2>
+        <h1 id="pat" className="t-title mt-2">{p.name}</h1>
         <p className="mt-2 max-w-[68ch] text-base leading-relaxed text-muted">{p.summary}</p>
       </header>
 
       <LearnFirst t={t} p={p} pick={pick} />
 
-      {plain && (
-        <section aria-label="In plain words" className="callout">
-          <h3 className="t-eyebrow text-accent">In plain words</h3>
-          <p className="mt-1 max-w-[64ch] text-base leading-relaxed">{plain.plain}</p>
-          <p className="mt-3 text-base"><span className="font-semibold">Remember: </span><code className="font-mono text-base">{plain.remember}</code></p>
-        </section>
-      )}
+      {plain && <EasyStart {...plain} />}
 
       <VizTabs variants={variants} id={`${t.id}-${p.n}`} />
       {PATTERN_PLAY[`${t.id}:${p.n}`] && <FlowLab id={PATTERN_PLAY[`${t.id}:${p.n}`]} />}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-        <section aria-labelledby="when">
-          <h3 id="when" className="t-h3 mb-3 flex items-center gap-2"><Lightning size={16} className="text-accent" aria-hidden />When to use it</h3>
-          <ul className="flex flex-col gap-2">{p.signals.map((s) => <li key={s} className="inset bg-surface px-3 py-2 text-base">“{s}”</li>)}</ul>
-        </section>
+      <div className="grid gap-10">
         <section aria-labelledby="idea">
-          <h3 id="idea" className="t-h3 mb-3 flex items-center gap-2"><Lightbulb size={16} className="text-accent" aria-hidden />How it works</h3>
+          <h2 id="idea" className="t-h2 mb-3">How it works</h2>
           <div className="flex max-w-[68ch] flex-col gap-3 text-base leading-relaxed">{p.idea.map((x) => <p key={x}>{x}</p>)}</div>
-          <ol className="mt-4 flex flex-col gap-0 border-l-2 border-line pl-4">
+          <ol className="mt-4 flex flex-col gap-3">
             {p.steps.map((s, i) => (
-              <li key={s} className="relative pb-3 last:pb-0">
-                <span className="num absolute -left-[27px] top-0 grid size-5 place-items-center rounded-full bg-accent text-sm font-semibold text-accent-ink">{i + 1}</span>
-                <code className="font-mono text-base">{s}</code>
+              <li key={s} className="flex items-start gap-3">
+                <span className="marker">{i + 1}</span>
+                <code className="min-w-0 font-mono text-base">{s}</code>
               </li>
             ))}
           </ol>
         </section>
+        <section aria-labelledby="when">
+          <h2 id="when" className="t-h2 mb-3">When to use it</h2>
+          <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-accent">{p.signals.map((s) => <li key={s} className="text-base leading-relaxed">“{s}”</li>)}</ul>
+        </section>
       </div>
 
-      {p.theory && p.theory.length > 0 && (
-        <section aria-labelledby="theory">
-          <h3 id="theory" className="t-h3 mb-3 flex items-center gap-2"><BookOpen size={16} className="text-accent" aria-hidden />Deeper theory</h3>
-          <Explained paras={p.theory} />
-        </section>
-      )}
-
-      <section aria-labelledby="cx" className="glass p-6">
-        <h3 id="cx" className="t-h3 mb-4">Time and space</h3>
+      <section aria-labelledby="cx">
+        <h2 id="cx" className="t-h2 mb-4">Time and space</h2>
         <ComplexityChart c={p.complexity}>
           <div>
             <dl className="grid grid-cols-2 gap-2">
@@ -481,10 +463,10 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
         </ComplexityChart>
       </section>
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
+      <div className="grid gap-10">
         <section aria-labelledby="tpl" className="min-w-0">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h3 id="tpl" className="t-h3">Template in {inCpp ? "C++" : "Python"}</h3>
+            <h2 id="tpl" className="t-h2">Template in {inCpp ? "C++" : "Python"}</h2>
             <div className="flex flex-wrap items-center gap-2">
               {p.cpp && <Seg label="Code language" value={lang} onChange={setLang} options={CODE_LANGS} />}
               <button type="button" className="btn btn-sm" onClick={() => { void navigator.clipboard?.writeText(code); setCopied(true); setTimeout(() => setCopied(false), 1500); }}>
@@ -495,10 +477,17 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
           <pre className="code"><code>{code}</code></pre>
         </section>
         <section aria-labelledby="traps">
-          <h3 id="traps" className="t-h3 mb-3 flex items-center gap-2"><Warning size={16} className="text-medium" aria-hidden />Common traps</h3>
+          <h2 id="traps" className="t-h2 mb-3">Common traps</h2>
           <ul className="flex flex-col gap-2">{p.traps.map((x) => <li key={x} className="callout callout-warn py-3 text-base leading-relaxed">{x}</li>)}</ul>
         </section>
       </div>
+
+      {p.theory && p.theory.length > 0 && (
+        <section aria-labelledby="theory">
+          <h2 id="theory" className="t-h2 mb-3">Deeper theory</h2>
+          <Explained paras={p.theory} />
+        </section>
+      )}
 
       <PracticeList id="practice" title="Practice" probs={probs} />
 

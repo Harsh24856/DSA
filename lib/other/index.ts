@@ -6,8 +6,11 @@ import { withNeeds } from "./roadmap.ts";
 export const SUBJECT_IDS = ["os", "dbms", "cn", "sql", "oops", "aptitude", "syntax", "react", "node", "design"] as const;
 export type SubjectId = (typeof SUBJECT_IDS)[number];
 
-/** A subject with its roadmap (`needs` on every chapter) attached. */
-export const loadSubject = async (id: SubjectId): Promise<Subject> => withNeeds(await raw(id));
+/** A subject with its roadmap (`needs` on every chapter) and easy openers attached. */
+export const loadSubject = async (id: SubjectId): Promise<Subject> => {
+  const s = withNeeds(await raw(id)), all = id === "design" ? (await import("./easy-design")).EASY_DESIGN : (await import("./easy")).EASY;
+  return { ...s, chapters: s.chapters.map((c) => ({ ...c, easy: all[`${id}:${c.id}`] })) };
+};
 const raw = async (id: SubjectId): Promise<Subject> => {
   switch (id) {
     case "os": return (await import("./os")).OS;

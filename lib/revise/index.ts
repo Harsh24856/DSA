@@ -113,7 +113,7 @@ function dsaSheet(): Sheet {
     const code = codeFor(t.id);
     return {
       id: `t-${t.id}`, title: t.name, collapsible: true, lead: t.blurb, points: t.basics, code,
-      meta: `${code.length ? `${code.length} C++ ${code.length === 1 ? "template" : "templates"} · ` : ""}${t.patterns.length} patterns`,
+      meta: `${code.length ? `${code.length} C++ ${code.length === 1 ? "template" : "templates"}, ` : ""}${t.patterns.length} patterns`,
       items: t.patterns.map((p) => {
         const key = `${t.id}:${p.n}`;
         return {
@@ -146,7 +146,7 @@ async function subjectSheet(id: SubjectId): Promise<Sheet> {
   const s = await loadSubject(id);
   const chapters: RevSection[] = partsOf(s.chapters, s.parts).flatMap((part) => part.chapters.map((c) => ({
     id: c.id, title: part.title ? `${part.title}: ${c.title}` : c.title,
-    lead: short(c.summary, 240),
+    lead: `${short(c.summary, 240)}\n\n**Remember:** ${c.easy!.remember}`,
     points: c.points,
     table: c.table,
     items: c.cards.map((x) => ({ q: x.q, a: short(x.a), trap: x.trap ? short(x.trap, 200) : undefined })),

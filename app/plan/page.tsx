@@ -7,7 +7,7 @@ import { ArrowLeft, ArrowRight, CaretDown, Check, X } from "@phosphor-icons/reac
 import { useStore } from "@/lib/store";
 import { usePatterns } from "@/lib/patternStore";
 import { addDays, parse, ymd } from "@/lib/logic";
-import { Bar, Card, Skeleton, Stat } from "@/components/ui";
+import { Bar, Card, Skeleton, Stat, Stats } from "@/components/ui";
 import { PaceChart } from "@/components/charts";
 import PLAN from "@/lib/plan.json";
 import { TWISTERS } from "@/lib/twisters";
@@ -64,7 +64,7 @@ function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
       {list.map((it) => { const on = !!it.k && !!done[it.k]; return (
         <li key={it.t + it.u} className="flex items-start gap-2">
           {it.k ? (
-            <button type="button" onClick={() => toggle(it.k, !on)} aria-pressed={on} aria-label={`${on ? "Unmark" : "Mark"} ${it.t} done`} className="tick mt-0.5 size-5 shrink-0" data-on={on || undefined}>
+            <button type="button" onClick={() => toggle(it.k, !on)} aria-pressed={on} aria-label={`${on ? "Unmark" : "Mark"} ${it.t} done`} className="tick mt-0.5 shrink-0" data-on={on || undefined}>
               {on && <Check size={12} weight="bold" aria-hidden />}
             </button>
           ) : <span className="size-5 shrink-0" aria-hidden />}
@@ -107,7 +107,7 @@ function LastMove({ ops }: { ops: Op[] }) {
   return (
     <div role="status" aria-label="Last move" className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4">
       {o && (
-        <div className="card pointer-events-auto flex max-w-[560px] items-center gap-2 p-2 pl-4 text-sm">
+        <div className="card float pointer-events-auto flex max-w-[560px] items-center gap-2 p-2 pl-4 text-sm">
           <span className="min-w-0">{moveText(o)}</span>
           <button type="button" className="btn btn-sm btn-primary shrink-0" onClick={() => { toggle(o.key, false); setSince(o.ms + 1); }}>Undo</button>
           <button type="button" className="btn btn-sm btn-ghost btn-icon shrink-0" aria-label="Dismiss" onClick={() => setSince(o.ms + 1)}><X size={14} aria-hidden /></button>
@@ -128,13 +128,13 @@ function DayCard({ r, i, go, ops, moved }: { r: Day; i: number; go(i: number): v
       </div>}>
       <div className="flex flex-col">
         {slots(r).map((o) => (
-          <div key={o.s} className="grid gap-2 border-t border-line py-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-4">
-            <div className="num text-sm font-semibold whitespace-nowrap">{o.times.map(([a, b]) => <div key={a}>{a} to {b}</div>)}</div>
+          <div key={o.s} className="grid gap-2 border-t border-line py-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6">
+            <div className="num whitespace-nowrap text-sm text-muted">{o.times.map(([a, b]) => <div key={a}>{a} to {b}</div>)}</div>
             <div className="min-w-0">
               {o.s === "R" && r.rev ? <><p className="font-semibold">{r.rev[0]}</p><Link href={r.rev[1]} className="text-sm text-accent underline-offset-2 hover:underline">Open it</Link></>
                 : HABIT.includes(o.s) ? (() => { const k = `habit:${o.s}:${r.d}`, on = !!done[k]; return (
                   <div className="flex items-start gap-2">
-                    <button type="button" onClick={() => toggle(k, !on)} aria-pressed={on} aria-label={`${on ? "Unmark" : "Mark"} ${TEXT[o.s][0]} done for ${fmt(r.d)}`} className="tick mt-0.5 size-5 shrink-0" data-on={on || undefined}>
+                    <button type="button" onClick={() => toggle(k, !on)} aria-pressed={on} aria-label={`${on ? "Unmark" : "Mark"} ${TEXT[o.s][0]} done for ${fmt(r.d)}`} className="tick mt-0.5 shrink-0" data-on={on || undefined}>
                       {on && <Check size={12} weight="bold" aria-hidden />}
                     </button>
                     <div className="min-w-0"><p className={`font-semibold ${on ? "text-muted line-through" : ""}`}>{TEXT[o.s][0]}</p><p className="text-sm text-muted">{TEXT[o.s][1]}</p>
@@ -193,7 +193,7 @@ export default function Plan() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="max-w-prose text-sm text-muted">On top of the 3 daily questions, to 1 May. Gen AI revision ends {short(fin.G)}, System Design {short(fin.D)} and patterns {short(fin.P)}.</p>
+        <p className="lede">On top of the 3 daily questions, to 1 May. Gen AI revision ends {short(fin.G)}, System Design {short(fin.D)} and patterns {short(fin.P)}.</p>
         <details className="group mt-2 max-w-prose text-sm text-muted">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink [&::-webkit-details-marker]:hidden">How this plan works<CaretDown size={14} className="transition-transform duration-300 group-open:rotate-180" aria-hidden /></summary>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
@@ -208,22 +208,24 @@ export default function Plan() {
           </ul>
         </details>
       </header>
-      <div className="grid grid-cols-2 gap-2 xl:grid-cols-4">
+      <Stats label="Progress" className="grid-cols-2 lg:grid-cols-4">
         {(["P", "G", "D"] as S[]).map((s) => (
-          <Stat key={s} label={NAME[s]} note={`of ${stats.n[s][1]} done, ${stats.n[s][2]} planned by today`}><span className="num">{stats.n[s][0]}</span><Bar value={stats.n[s][0]} max={stats.n[s][1]} className="mt-2" /></Stat>
+          <Stat key={s} label={NAME[s]} note={<><Bar value={stats.n[s][0]} max={stats.n[s][1]} className="mb-2 mt-1" />{stats.n[s][2]} planned by today</>}>{stats.n[s][0]}<span className="text-sm font-normal tracking-normal text-muted">of {stats.n[s][1]}</span></Stat>
         ))}
-        <Stat label="Behind" note={stats.behind ? "items past their day" : "on track"}><span className="num">{stats.behind}</span></Stat>
-      </div>
-      <Card title="How well you are following it" sub="Items ticked against items the plan has finished by each day. Topic overviews and labs have no tick, so they are not counted.">
-        <div className="mb-4 grid grid-cols-3 gap-2">
-          <div className="tile p-4"><p className="caption-1 text-muted">Against plan</p><p className={`num t-h2 ${pace.gap < 0 ? "text-hard" : pace.gap > 0 ? "text-easy" : ""}`}>{pace.gap > 0 ? "+" : ""}{pace.gap}</p><p className="text-xs text-muted">{pace.gap < 0 ? "items behind" : pace.gap > 0 ? "items ahead" : "on plan"}</p></div>
-          <div className="tile p-4"><p className="caption-1 text-muted">Done so far</p><p className="num t-h2">{pace.doneNow}</p><p className="text-xs text-muted">plan says {pace.planNow}</p></div>
-          <div className="tile p-4"><p className="caption-1 text-muted">Last 7 days</p><p className="num t-h2">{pace.last7}</p><p className="text-xs text-muted">plan says {pace.plan7}</p></div>
-        </div>
-        <PaceChart rows={pace.rows} names={["Plan", "Done"]} label={`Items done compared with the plan: ${pace.doneNow} done, ${pace.planNow} planned by today, ${DUE.size} in all.`} />
-      </Card>
+        <Stat label="Behind" note={stats.behind ? "items past their day" : "on track"}>{stats.behind}</Stat>
+      </Stats>
       <DayCard r={days[i]} i={i} go={go} ops={ops} moved={moved.includes(days[i].d)} />
       {i !== first && <button type="button" className="btn self-start" onClick={() => setI(first)}>Back to today</button>}
+      <Card title="How well you are following it" sub="Items ticked against items the plan has finished by each day. Topic overviews and labs have no tick, so they are not counted.">
+        <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
+          <dl className="grid grid-cols-3 content-start gap-4 lg:grid-cols-1">
+            <div><dt className="text-sm text-muted">Against plan</dt><dd className={`num t-h2 ${pace.gap < 0 ? "text-hard" : pace.gap > 0 ? "text-easy" : ""}`}>{pace.gap > 0 ? "+" : ""}{pace.gap}</dd><dd className="text-xs text-muted">{pace.gap < 0 ? "items behind" : pace.gap > 0 ? "items ahead" : "on plan"}</dd></div>
+            <div><dt className="text-sm text-muted">Done so far</dt><dd className="num t-h2">{pace.doneNow}</dd><dd className="text-xs text-muted">plan says {pace.planNow}</dd></div>
+            <div><dt className="text-sm text-muted">Last 7 days</dt><dd className="num t-h2">{pace.last7}</dd><dd className="text-xs text-muted">plan says {pace.plan7}</dd></div>
+          </dl>
+          <PaceChart rows={pace.rows} names={["Plan", "Done"]} label={`Items done compared with the plan: ${pace.doneNow} done, ${pace.planNow} planned by today, ${DUE.size} in all.`} />
+        </div>
+      </Card>
       <Card title="Week by week" sub="Tap a date to open that day above.">
         <div className="flex flex-col">
           {WEEKS.map((w, wi) => {

@@ -28,12 +28,12 @@ const disc = (g, k, op, color) => { g.globalCompositeOperation = op; g.fillStyle
 const [metal, mg] = canvas(SIZE); mg.drawImage(raw, 0, 0, SIZE, SIZE); disc(mg, SIZE / 64, "screen", "#808080");
 const out = {};
 { const [c, g] = canvas(512); g.drawImage(metal, 0, 0, 512, 512); out["mark.webp"] = c.toDataURL("image/webp", 0.92); }
-// icon tiles: chrome D and lime node on black; pad is the mark's share of the tile, radius 0 where the system rounds it
+// icon tiles: chrome D and blue node on ink; pad is the mark's share of the tile, radius 0 where the system rounds it
 for (const [name, n, share, radius] of [["icon-32.png", 32, 0.96, 0.22], ["icon-192.png", 192, 0.8, 0.22], ["icon-512.png", 512, 0.8, 0.22], ["icon-maskable.png", 512, 0.6, 0], ["apple-touch-icon.png", 180, 0.76, 0]]) {
   const [t, tg] = canvas(1024), s = 1024 * share, k = s / 64;
-  tg.drawImage(metal, 0, 0, s, s); disc(tg, k, "multiply", "#C6F135");
+  tg.drawImage(metal, 0, 0, s, s); disc(tg, k, "multiply", "#8EACFF");
   const [c, g] = canvas(1024);
-  g.fillStyle = "#0A0A0A"; g.beginPath(); g.roundRect(0, 0, 1024, 1024, 1024 * radius); g.fill();
+  g.fillStyle = "#0B0E14"; g.beginPath(); g.roundRect(0, 0, 1024, 1024, 1024 * radius); g.fill();
   g.drawImage(t, (1024 - s) / 2 + 0.03 * s, (1024 - s) / 2);
   let src = c; for (let w = 512; w > n * 1.5; w /= 2) { const [h, hg] = canvas(w); hg.drawImage(src, 0, 0, w, w); src = h; }   // halve in steps so small icons stay sharp
   const [f, fg] = canvas(n); fg.drawImage(src, 0, 0, n, n); out[name] = f.toDataURL();

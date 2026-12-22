@@ -2,6 +2,8 @@
 // components/other/Rich.tsx: blank-line paragraphs, "- " bullets, `code` and **bold**.
 // Content is original, written from standard syllabi; the source PDFs only supplied the topic list.
 
+import type { Easy } from "./easy.ts";
+
 export type Table = { head: string[]; rows: string[][] };
 
 export type OtherLab = "paging" | "scheduling" | "banker" | "tcp" | "subnet" | "btree" | "sqlorder" | "normalize" | "vtable" | "aptitude" | "eventloop" | "hashring" | "ratelimit"
@@ -32,6 +34,7 @@ export type Reading = { title: string; by: string; url: string };
 export type Story = { who: string; when: string; what: string; lesson: string; url: string };
 
 export type Chapter = {
+  easy?: Easy;         // how the chapter opens (lib/other/easy.ts, attached by loadSubject)
   id: string;
   title: string;
   summary: string;

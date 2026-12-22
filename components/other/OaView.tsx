@@ -1,15 +1,14 @@
 "use client";
 // OA questions for CS core: practice one subject with answers as you go, or sit a timed mixed test with answers at the end.
 // The running round lives in localStorage, so a reload keeps it. Misses and test scores go in the patterns store.
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Check, Timer, X } from "@phosphor-icons/react";
+import { Check, Timer, X } from "@phosphor-icons/react";
 import { fmtDay, parse } from "@/lib/logic";
 import type { OaQuestion, OaSubject } from "@/lib/other/types";
 import { usePatterns } from "@/lib/patternStore";
 import { clock, mockLeft, oaRound, shuffle } from "@/lib/practice";
 import { inline, Rich } from "./Rich";
-import { Bar, Card, Skeleton } from "../ui";
+import { Bar, Card, Group, PageHead, Skeleton } from "../ui";
 
 const LS = "dsa-oa-v1", PRACTICE_SIZE = 10, TEST_SIZE = 20, TEST_MINUTES = 20;
 type Q = OaQuestion & { key: string; subject: string };
@@ -67,36 +66,34 @@ export function OaView({ subjects }: { subjects: OaSubject[] }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [run]);
 
-  const back = <Link href="/other" className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted no-underline transition-colors hover:text-accent"><ArrowLeft size={14} aria-hidden />All subjects</Link>;
-  if (!ready || !loaded) return <div className="flex flex-col gap-6">{back}<Skeleton className="h-72" /></div>;
+  const head = <PageHead back={["/other", "CS core"]} title="OA questions">{!run && <p className="lede">Practice for the CS core round of an online assessment: concepts, numericals and code output. All {pool.length} questions are original, not copied from any company's paper.</p>}</PageHead>;
+  if (!ready || !loaded) return <div className="flex flex-col gap-6">{head}<Skeleton className="h-72" /></div>;
 
   if (!run) {
     const past = Object.entries(done).filter(([k]) => k.startsWith("oatest:")).sort((a, b) => +b[0].slice(7) - +a[0].slice(7)).slice(0, 5);
     return (
-      <div className="gx flex flex-col gap-6">
-        {back}
-        <h2 className="t-title">OA questions</h2>
-        <Card title="Timed test" sub={`${TEST_SIZE} questions mixed across subjects, ${TEST_MINUTES} minutes, answers at the end.`}>
-          <p className="text-sm leading-relaxed">Practice for the CS core round of an online assessment: concepts, numericals and code output. All {pool.length} questions are original, written for this site, not copied from any company's paper.</p>
-          <button type="button" className="btn btn-primary mt-4" onClick={() => begin(null)}><Timer size={16} aria-hidden />Start the test</button>
+      <div className="flex flex-col gap-12">
+        {head}
+        <div className="card flex flex-wrap items-center justify-between gap-4 p-4 sm:p-6">
+          <div><h2 className="t-h2">Timed test</h2><p className="mt-0.5 text-sm text-muted">{TEST_SIZE} questions mixed across subjects, {TEST_MINUTES} minutes, answers at the end.</p></div>
+          <button type="button" className="btn btn-primary" onClick={() => begin(null)}><Timer size={16} aria-hidden />Start the test</button>
           {past.length > 0 && (
-            <ul className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
-              {past.map(([k, v]) => <li key={k} className="flex justify-between gap-4 text-sm"><span>{fmtDay(parse(v.d), true)}</span><span className="num text-muted"><span className="font-semibold text-ink">{v.s ?? 0}</span> of {v.n ?? TEST_SIZE} right</span></li>)}
+            <ul className="w-full border-t border-line pt-4">
+              {past.map(([k, v]) => <li key={k} className="flex justify-between gap-4 py-1 text-sm"><span>{fmtDay(parse(v.d), true)}</span><span className="num text-muted"><span className="font-semibold text-ink">{v.s ?? 0}</span> of {v.n ?? TEST_SIZE} right</span></li>)}
             </ul>
           )}
-        </Card>
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        </div>
+        <Group title="Practise one subject" note="Ten questions, with the answer after each one. The ones you miss come back first.">
           {subjects.map((s) => {
             const miss = s.questions.filter((q) => missed.has(`${s.id}:${q.id}`)).length;
             return (
-              <section key={s.id} className="card flex flex-col gap-3 p-6" aria-label={s.name}>
-                <h3 className="t-h3">{s.name}</h3>
-                <div className="flex flex-1 flex-wrap items-start gap-2"><span className="pill pill-muted">{s.questions.length} questions</span>{miss > 0 && <span className="pill pill-accent">{miss} to retry</span>}</div>
-                <button type="button" className="btn w-fit" aria-label={`Practice ${s.name}`} onClick={() => begin(s.id)}>Practice {PRACTICE_SIZE}</button>
-              </section>
+              <li key={s.id} className="flex items-center gap-4 px-2 py-3">
+                <div className="min-w-0 flex-1"><h3 className="font-medium">{s.name}</h3><p className="num text-sm text-muted">{s.questions.length} questions{miss > 0 && <span className="text-medium">, {miss} to retry</span>}</p></div>
+                <button type="button" className="btn btn-sm" aria-label={`Practice ${s.name}`} onClick={() => begin(s.id)}>Practice {PRACTICE_SIZE}</button>
+              </li>
             );
           })}
-        </div>
+        </Group>
       </div>
     );
   }
@@ -108,11 +105,12 @@ export function OaView({ subjects }: { subjects: OaSubject[] }) {
     const asked = timed ? qs.length : run.picks.filter(Boolean).length;
     const wrong = qs.map((q, k) => ({ q, k })).filter(({ k }) => !isRight(k) && (timed || run.picks[k]));
     return (
-      <div className="gx flex flex-col gap-6">
+      <div className="gx flex max-w-[880px] flex-col gap-6">
+        {head}
         <Card title={timed ? "Test finished" : "Round finished"} sub={`${score} of ${asked} right`}>
           <Bar value={score} max={asked || 1} />
           {timed && (
-            <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            <ul className="mt-4 grid gap-x-10 gap-y-2 sm:grid-cols-2">
               {subjects.filter((s) => qs.some((q) => q.subject === s.id)).map((s) => {
                 const mine = qs.map((q, k) => ({ q, k })).filter(({ q }) => q.subject === s.id);
                 return <li key={s.id} className="flex justify-between gap-4 text-sm"><span>{s.name}</span><span className="num text-muted">{mine.filter(({ k }) => isRight(k)).length} of {mine.length}</span></li>;
@@ -144,7 +142,8 @@ export function OaView({ subjects }: { subjects: OaSubject[] }) {
   const pick = (o: string) => { if (shown) return; update({ ...run, picks: run.picks.map((p, k) => (k === run.at ? (timed && p === o ? null : o) : p)) }); };
   const go = (at: number) => update({ ...run, at });
   return (
-    <div className="gx flex flex-col gap-6">
+    <div className="gx flex max-w-[880px] flex-col gap-6">
+        {head}
       <Card title={`Question ${run.at + 1} of ${qs.length}`} sub={subjects.find((s) => s.id === q.subject)!.name}
         aside={timed ? <p className="num text-3xl font-semibold" role="timer" aria-label={`${Math.ceil(left / 60000)} minutes left`}>{clock(left)}</p> : undefined}>
         {timed

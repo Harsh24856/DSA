@@ -3,35 +3,34 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { AnimatePresence, MotionConfig, motion, useReducedMotion } from "motion/react";
-import { CloudCheck, CloudSlash, GearSix, MagnifyingGlass } from "@phosphor-icons/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import { Brain, CalendarCheck, Cards, ChartBar, CloudCheck, CloudSlash, Code, Cpu, GearSix, Graph, List, ListChecks, MagnifyingGlass, Path, ShareNetwork, SidebarSimple, Target, X, type Icon } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
-import { diffDays, parse } from "@/lib/logic";
+import { diffDays, parse, todayPlan } from "@/lib/logic";
 import { Settings } from "./Settings";
 import { SolveProvider } from "./SolvePanel";
 import { LookLayer } from "./LookLayer";
-import { Logo } from "./Logo";
+import { Logo, LogoMark } from "./Logo";
 
 const Landing = dynamic(() => import("./landing/Landing").then((m) => m.Landing));
 const Search = dynamic(() => import("./Search").then((m) => m.Search), { ssr: false });
 
-const NAV = [
-  { href: "/", label: "Today" },
-  { href: "/plan", label: "Plan" },
-  { href: "/analytics", label: "Analytics" },
-  { href: "/patterns", label: "Patterns" },
-  { href: "/problems", label: "Problems" },
-  { href: "/drill", label: "Practice" },
-  { href: "/genai", label: "Gen AI" },
-  { href: "/other", label: "CS core" },
-  { href: "/other/design", label: "System design" },
+type Item = { href: string; label: string; icon: Icon };
+const GROUPS: [string, Item[]][] = [
+  ["Every day", [{ href: "/", label: "Today", icon: CalendarCheck }, { href: "/plan", label: "Plan", icon: Path }, { href: "/problems", label: "Problems", icon: ListChecks }, { href: "/analytics", label: "Analytics", icon: ChartBar }]],
+  ["Learn", [{ href: "/patterns", label: "Patterns", icon: Graph }, { href: "/other/design", label: "System design", icon: ShareNetwork }, { href: "/other", label: "CS core", icon: Cpu }, { href: "/genai", label: "Gen AI", icon: Brain }]],
+  ["Rehearse", [{ href: "/drill", label: "Practice", icon: Target }, { href: "/other/revise", label: "Revision", icon: Cards }, { href: "/syntax", label: "Syntax", icon: Code }]],
 ];
-const DESIGN = "/other/design";
+const NAV = GROUPS.flatMap(([, items]) => items);
+/** The section a path belongs to: the longest nav link it starts with. Mock OA is part of Practice. */
+const sectionOf = (path: string) => path.startsWith("/mock") ? NAV.find((n) => n.href === "/drill")! : NAV.filter((n) => path === n.href || (n.href !== "/" && path.startsWith(n.href + "/"))).sort((a, b) => b.href.length - a.href.length)[0];
+// section front pages get their title from here; every other page has its own (PageHead)
+const TITLED = ["/", "/plan", "/problems", "/analytics", "/patterns", "/other", "/genai", "/drill", "/mock", "/syntax"];
 // pages that stand on their own, without the app's navigation
 const STANDALONE = ["/auth", "/welcome", "/privacy", "/terms"];
 const isAppPath = (p: string) => p === "/" || ["/plan", "/analytics", "/patterns", "/problems", "/drill", "/mock", "/genai", "/other", "/syntax"].some((a) => p === a || p.startsWith(a + "/"));
 const EASE = [0.22, 1, 0.36, 1] as const;
-const SEARCH_NAV = [...NAV.filter((n) => n.href !== "/drill"), { href: "/drill", label: "Pattern drill" }, { href: "/mock", label: "Mock OA" }, { href: "/other/oa", label: "CS core OA questions" }, { href: "/syntax", label: "Syntax in six languages" }, { href: "/other/revise", label: "Last-day revision" }, { href: "/other/revise/dsa", label: "DSA cheat sheet" }];
+const SEARCH_NAV = [...NAV.filter((n) => n.href !== "/drill" && n.href !== "/other/revise" && n.href !== "/syntax").map(({ href, label }) => ({ href, label })), { href: "/drill", label: "Pattern drill" }, { href: "/mock", label: "Mock OA" }, { href: "/other/oa", label: "CS core OA questions" }, { href: "/syntax", label: "Syntax in six languages" }, { href: "/other/revise", label: "Last-day revision" }, { href: "/other/revise/dsa", label: "DSA cheat sheet" }];
 
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
@@ -39,18 +38,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const [settings, setSettings] = useState(false);
   const [menu, setMenu] = useState(false);
   const [search, setSearch] = useState(false);
-  const [near, setNear] = useState(false);   // pointer near the top: shows the hidden navbar (globals.css, .nav-zone)
-  useEffect(() => {
-    // the last move before the pointer leaves through the top keeps it shown, so overshooting into the tab bar is fine
-    const onMove = (e: PointerEvent) => { if (e.pointerType === "mouse") setNear(e.clientY < 200); };
-    addEventListener("pointermove", onMove, { passive: true });
-    return () => removeEventListener("pointermove", onMove);
-  }, []);
-  const reduce = useReducedMotion();
   const left = Math.max(0, diffDays(parse(state.quota.placement), now));
-  const inDesign = path === DESIGN || path.startsWith(DESIGN + "/");
-  const isOn = (href: string) => (href === "/" ? path === "/" : href === "/other" ? (path.startsWith(href) && !inDesign) || path.startsWith("/syntax") : path.startsWith(href) || (href === "/drill" && path.startsWith("/mock")));   // Syntax lives under CS core; System design has its own link
-  const page = NAV.find((n) => isOn(n.href));
+  const page = sectionOf(path);
+  const main = ready ? todayPlan(state, now).main : [], todo = main.filter((i) => !state.done[i]).length;
 
   useEffect(() => { setMenu(false); setSearch(false); }, [path]);
   useEffect(() => {
@@ -69,86 +59,94 @@ export function Shell({ children }: { children: React.ReactNode }) {
   if (STANDALONE.some((p) => path.startsWith(p)) || !isAppPath(path)) return <MotionConfig reducedMotion="user">{children}</MotionConfig>;   // includes the 404
   if (authChecked && !email) return <MotionConfig reducedMotion="user"><Landing /></MotionConfig>;   // the session ended while the app was open
 
+  // icons only, or icons and labels; kept in localStorage and read before first paint (theme script in app/layout.tsx)
+  const flipNav = () => {
+    const r = document.documentElement, mini = r.dataset.nav !== "mini";
+    if (mini) r.dataset.nav = "mini"; else delete r.dataset.nav;
+    try { localStorage.setItem("dsa-daily-nav", mini ? "mini" : "full"); } catch {}
+  };
+  const Sync = connected && synced ? CloudCheck : CloudSlash;
+  const links = (
+    <nav aria-label="Sections" className="grid gap-4">
+      {GROUPS.map(([group, items]) => (
+        <div key={group}>
+          <p className="side-group full">{group}</p>
+          <ul className="grid gap-0.5">
+            {items.map(({ href, label, icon: I }) => (
+              <li key={href}>
+                <Link href={href} title={label} aria-current={page?.href === href ? "page" : undefined} onClick={() => setMenu(false)} className="side-link">
+                  <I size={20} weight={page?.href === href ? "fill" : "regular"} aria-hidden /><span className="full flex-1">{label}</span><span className="mini sr-only">{label}</span>
+                  {href === "/" && todo > 0 && <span className="full num text-xs font-medium text-muted">{todo} left</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </nav>
+  );
+
   return (
     <MotionConfig reducedMotion="user">
     <SolveProvider>
     <LookLayer />
-    <a href="#main" className="sr-only z-50 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+    <a href="#main" className="sr-only z-50 rounded-control bg-accent px-3 py-2 text-sm font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
 
-    <div className={`nav-zone fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4 ${search || settings || near ? "nav-pinned" : ""}`}>
-      <header className="top-nav pointer-events-auto flex w-full items-center gap-2 p-2 lg:w-auto">
-        <Link href="/" aria-label="DSA Daily, today's plan" className="flex shrink-0 items-center rounded-lg px-2 py-1 transition-opacity duration-300 hover:opacity-80"><Logo /></Link>
-
-        <nav className="ml-2 hidden items-center gap-1 lg:flex" aria-label="Sections">
-          {NAV.map(({ href, label }) => {
-            const on = isOn(href);
-            return (
-              <Link key={href} href={href} aria-current={on ? "page" : undefined}
-                className={`relative flex h-8 items-center whitespace-nowrap rounded-lg px-2 text-sm xl:px-3 font-medium transition-colors duration-300 ${on ? "text-ink" : "text-muted hover:text-ink"}`}>
-                {on && <motion.span layoutId="nav-pill" className="absolute inset-0 rounded-lg bg-surface-2 ring-1 ring-line" transition={reduce ? { duration: 0 } : { duration: 0.5, ease: EASE }} />}
-                <span className="relative">{label}</span>
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-1 lg:ml-2">
-          <span className="num flex h-8 items-center rounded-lg px-2 text-xs font-semibold text-muted" title="Days left until placements" suppressHydrationWarning>{ready ? left : "-"}<span className="ml-1 font-sans font-medium">days</span></span>
-          <span className="hidden size-8 place-items-center text-muted sm:grid" role="status" title={email ? `${status}, ${email}` : status}>
-            {connected && synced ? <CloudCheck size={18} aria-hidden /> : <CloudSlash size={18} aria-hidden />}
-            <span className="sr-only">{status}</span>
-          </span>
-          <button type="button" onClick={() => setSearch(true)} aria-label="Search questions and pages" title="Search (Ctrl or Cmd + K)" className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted transition duration-300 hover:bg-surface-2 hover:text-ink active:scale-95">
-            <MagnifyingGlass size={18} aria-hidden />
-          </button>
-          <button type="button" onClick={() => setSettings(true)} aria-label="Settings" className="grid size-8 cursor-pointer place-items-center rounded-lg text-muted transition duration-300 hover:bg-surface-2 hover:text-ink active:scale-95">
-            <GearSix size={18} aria-hidden />
-          </button>
-          <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-controls="nav-panel" aria-label={menu ? "Close menu" : "Open menu"}
-            className="relative grid size-8 cursor-pointer place-items-center rounded-lg text-ink transition duration-300 hover:bg-surface-2 active:scale-95 lg:hidden">
-            {[-1, 1].map((d) => (
-              <motion.span key={d} className="absolute h-0.5 w-4 rounded-full bg-current" initial={false}
-                animate={menu ? { y: 0, rotate: d * 45 } : { y: d * 4, rotate: 0 }} transition={{ duration: reduce ? 0 : 0.5, ease: EASE }} />
-            ))}
-          </button>
+    <div className="app">
+      <aside className="side" aria-label="DSA Daily">
+        <Link href="/" aria-label="DSA Daily, today's plan" className="flex h-9 items-center px-1.5"><span className="full"><Logo /></span><LogoMark className="mini size-7" /></Link>
+        <button type="button" onClick={() => setSearch(true)} aria-label="Search questions and pages" title="Search (Ctrl or Cmd + K)" className="side-link w-full cursor-pointer border border-line-strong">
+          <MagnifyingGlass size={18} aria-hidden /><span className="full flex-1 text-left">Search</span><kbd className="full">⌘K</kbd>
+        </button>
+        {links}
+        <div className="mt-auto grid gap-0.5 pt-4">
+          <p className="side-link pointer-events-none" role="status" title={email ? `${status}, ${email}` : status}><Sync size={20} aria-hidden /><span className="full truncate">{status}</span><span className="mini sr-only">{status}</span></p>
+          <button type="button" onClick={() => setSettings(true)} aria-label="Settings" title="Settings" className="side-link w-full cursor-pointer"><GearSix size={20} aria-hidden /><span className="full">Settings</span></button>
+          <button type="button" onClick={flipNav} aria-label="Collapse or expand the sidebar" title="Collapse or expand the sidebar" className="side-link hidden w-full cursor-pointer xl:flex"><SidebarSimple size={20} aria-hidden /><span className="full">Collapse</span></button>
         </div>
-      </header>
+      </aside>
+
+      <div className="pane">
+        <header className="topbar">
+          <Link href="/" aria-label="DSA Daily, today's plan" className="mr-auto flex items-center"><Logo /></Link>
+          <button type="button" onClick={() => setSearch(true)} aria-label="Search questions and pages" className="btn btn-icon btn-ghost"><MagnifyingGlass size={20} aria-hidden /></button>
+          <button type="button" onClick={() => setSettings(true)} aria-label="Settings" className="btn btn-icon btn-ghost"><GearSix size={20} aria-hidden /></button>
+          <button type="button" onClick={() => setMenu((m) => !m)} aria-expanded={menu} aria-controls="nav-panel" aria-label={menu ? "Close menu" : "Open menu"} className="btn btn-icon btn-ghost text-ink">
+            {menu ? <X size={20} aria-hidden /> : <List size={20} aria-hidden />}
+          </button>
+        </header>
+
+        <main id="main" className="page">
+          {TITLED.includes(path) && (
+            <header className="page-head">
+              <h1 className="t-title">{page?.label ?? "Today"}</h1>
+              {path === "/" && <p className="text-sm text-muted" suppressHydrationWarning>{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })}{ready && `, ${left} days to placements`}</p>}
+            </header>
+          )}
+          {/* no exit animation: the router has already swapped children, so waiting on an exit only delays the new page */}
+          <motion.div key={path.split("/").slice(0, 3).join("/")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: EASE }}>
+            {children}
+          </motion.div>
+        </main>
+      </div>
     </div>
 
     <AnimatePresence>
       {menu && (
-        <motion.nav id="nav-panel" aria-label="Sections" className="nav-panel fixed inset-0 z-30 flex flex-col gap-2 overflow-y-auto px-6 pb-8 pt-24 lg:hidden"
-          initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3, ease: EASE }}>
-          {NAV.map(({ href, label }, i) => {
-            const on = isOn(href);
-            return (
-              <motion.div key={href} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, delay: Math.min(i * 0.06, 0.4), ease: EASE }}>
-                <Link href={href} aria-current={on ? "page" : undefined} onClick={() => setMenu(false)}
-                  className={`block rounded-xl px-4 py-3 heading-5 transition-colors duration-300 ${on ? "bg-surface-2 text-ink" : "text-muted hover:text-ink"}`}>{label}</Link>
-              </motion.div>
-            );
-          })}
-        </motion.nav>
+        <motion.div id="nav-panel" className="nav-panel fixed inset-x-0 bottom-0 top-14 z-30 overflow-y-auto p-4 lg:hidden"
+          initial={{ opacity: 0, y: -8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.2, ease: EASE }}>
+          {links}
+          <p className="mt-4 flex items-center gap-3 border-t border-line px-2.5 pt-4 text-sm text-muted"><Sync size={20} aria-hidden />{status}</p>
+        </motion.div>
       )}
     </AnimatePresence>
-
-    <main id="main" className="mx-auto w-full max-w-[1152px] px-4 pb-16 pt-24 sm:px-6">
-      <header className="mb-6">
-        <p className="caption-1 text-muted" suppressHydrationWarning>{now.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>
-        <h1 className="heading-4 mt-1">{page?.label ?? "Today"}</h1>
-      </header>
-      {/* no exit animation: the router has already swapped children, so waiting on an exit only delays the new page */}
-      <motion.div key={path.split("/").slice(0, 3).join("/")} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2, ease: EASE }}>
-        {children}
-      </motion.div>
-    </main>
 
     <Settings open={settings} onClose={() => setSettings(false)} />
     {search && <Search nav={SEARCH_NAV} onClose={() => setSearch(false)} />}
     <AnimatePresence>
       {toast && (
         <motion.div role="status" initial={{ opacity: 0, y: 16, x: "-50%" }} animate={{ opacity: 1, y: 0, x: "-50%" }} exit={{ opacity: 0, y: 8, x: "-50%" }}
-          className="fixed bottom-6 left-1/2 z-40 max-w-[calc(100vw-32px)] rounded-xl bg-ink px-4 py-2 text-sm font-medium text-bg">
+          className="float fixed bottom-6 left-1/2 z-40 max-w-[calc(100vw-32px)] rounded-tile bg-ink px-4 py-2 text-sm font-medium text-bg">
           {toast}
         </motion.div>
       )}

@@ -1,10 +1,10 @@
 // "Points, then paragraph": the key point of a paragraph is its opening sentence, so the summary can never drift from
-// the text it summarises. A sentence ends at . ! or ? followed by a space and a capital, a digit or a code mark, but not
+// the text it summarises. A sentence ends at . ! or ? followed by a space and a capital, a digit, a code mark or **bold**, but not
 // after an abbreviation such as "e.g." or "vs.", and never inside a number like 1.5 or O(n log n).
 const ABBR = /(?:\b(?:e\.g|i\.e|vs|etc|approx|cf|Mr|Dr|St|No)|\b[A-Za-z])\.$/;
 
 export function firstSentence(p: string): string {
-  const re = /[.!?](?=\s+(?:[A-Z0-9`"'(\[]|$))|[.!?]$/g;
+  const re = /[.!?](?=\s+(?:[A-Z0-9`"'(\[*]|$))|[.!?]$/g;
   for (let m = re.exec(p); m; m = re.exec(p)) {
     const head = p.slice(0, m.index + 1);
     if (!ABBR.test(head)) return head.trim();

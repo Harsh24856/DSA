@@ -56,7 +56,7 @@ const VIEWS: { name: string; path: string; open?: (p: Page) => Promise<void>; pr
   { name: "revise-cn", path: "/other/revise/cn#f-tcp" },
   { name: "revise-aptitude", path: "/other/revise/aptitude" },
   { name: "syntax", path: "/syntax" },
-  { name: "syntax-compare", path: "/syntax#interfaces", prep: async (p) => { await p.getByRole("group", { name: "Language" }).getByRole("button", { name: "Rust" }).click(); await p.getByRole("combobox").selectOption("java"); } },
+  { name: "syntax-compare", path: "/syntax#interfaces", prep: async (p) => { await p.getByRole("group", { name: "Language" }).getByRole("button", { name: "Rust" }).click(); await p.getByLabel("Compare with").selectOption("java"); } },
   { name: "syntax-react", path: "/syntax#rx-state" },
   { name: "syntax-builtin-cpp", path: "/syntax#bi-hashmap" },
   { name: "syntax-builtin-py", path: "/syntax#bi-heap", prep: async (p) => { await p.getByRole("group", { name: "Language" }).getByRole("button", { name: "Python" }).click(); } },
@@ -87,7 +87,9 @@ function lowContrast(scope: string) {
   cv.width = cv.height = 1;
   const cx = cv.getContext("2d", { willReadFrequently: true })!;
   type C = [number, number, number, number];
-  const rgba = (c: string): C => {
+  const seen = new Map<string, C>();   // reading the canvas back is slow, and a page repeats a few dozen colours
+  const rgba = (c: string): C => seen.get(c) ?? (seen.set(c, paint(c)), seen.get(c)!);
+  const paint = (c: string): C => {
     cx.clearRect(0, 0, 1, 1); cx.fillStyle = "#000"; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1);
     const d = cx.getImageData(0, 0, 1, 1).data;
     return [d[0], d[1], d[2], d[3] / 255];

@@ -195,6 +195,7 @@ test("OA test ends itself when the clock runs out", async ({ page }) => {
 test("search finds the OA section", async ({ page, isMobile }) => {
   test.skip(isMobile, "the shortcut needs a keyboard");
   await page.goto("/");
+  await expect(page.getByRole("button", { name: /^Solution for/ }).first()).toBeVisible();   // the page is live, so it hears the shortcut
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("dialog").getByRole("combobox").or(page.getByRole("dialog").getByRole("textbox")).or(page.getByRole("dialog").getByRole("searchbox")).first().fill("CS core OA");
   await page.getByRole("dialog").getByText("CS core OA questions").click();
@@ -240,7 +241,7 @@ test("Syntax: the same program in every language, run live, compared and ticked"
   await expect(page.locator(".pg-log")).toContainText("counter: 1 2 3");
   await langs.getByRole("button", { name: "C++" }).click();
   await expect(page.getByRole("button", { name: "Run", exact: true })).toBeVisible();   // compiled languages wait for Run
-  await page.getByRole("combobox").selectOption("rust");
+  await page.getByLabel("Compare with").selectOption("rust");
   await expect(page.getByLabel("Lambdas, closures, map and filter in Rust")).toContainText("move ||");
   await page.getByRole("button", { name: "Learned in C++" }).click();
   await expect(page.getByText(/^1 \/ \d+ learned$/)).toBeVisible();
@@ -252,6 +253,8 @@ test("Syntax: the same program in every language, run live, compared and ticked"
 test("Syntax tracks: Gen AI for Python only, React and Node.js for JavaScript and TypeScript", async ({ page }) => {
   await page.goto("/syntax#rx-forms");                          // a React topic opens in JavaScript
   const langs = page.getByRole("group", { name: "Language" }), topics = page.getByRole("navigation", { name: "Topics" });
+  // a list beside the page on wide screens, one picker on phones
+  const pick = async (name: string) => { if (await topics.isVisible()) await topics.getByRole("button", { name }).click(); else await page.getByRole("combobox", { name: "Topic", exact: true }).selectOption({ label: name }); };
   await expect(langs.getByRole("button", { name: "JavaScript" })).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByRole("heading", { name: "Events and controlled inputs" })).toBeVisible();
   const preview = page.frameLocator(".pg iframe");
@@ -260,12 +263,12 @@ test("Syntax tracks: Gen AI for Python only, React and Node.js for JavaScript an
   await expect(preview.getByText("Mock interview")).toBeVisible();
   await expect(topics.getByText("Python for Gen AI")).toHaveCount(0);
   await langs.getByRole("button", { name: "TypeScript" }).click();
-  await topics.getByRole("button", { name: "Express: routes, params and JSON" }).click();
+  await pick("Express: routes, params and JSON");
   await expect(page.locator(".pg-log")).toContainText('POST /notes 201 {"id":2,"text":"tries"}');   // Express runs on the Node emulation
   await langs.getByRole("button", { name: "Python" }).click();
   await expect(page.getByRole("heading", { name: "Printing and variables" })).toBeVisible();   // not written in Python: back to the first topic
   await expect(topics.getByText("React", { exact: true })).toHaveCount(0);
-  await topics.getByRole("button", { name: "Embeddings and cosine similarity" }).click();
+  await pick("Embeddings and cosine similarity");
   await expect(page.locator("pre.code").filter({ hasText: "best: cats purr" })).toBeVisible();
 });
 
@@ -276,7 +279,7 @@ test("Syntax built-in data structures: C++ and Python only, with types, every op
   await expect(page.getByRole("heading", { name: "What you can put in it" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Every operation" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Traps" })).toBeVisible();
-  await expect(page.getByText("unordered_map").first()).toBeVisible();
+  await expect(page.locator("section, article").getByText("unordered_map").first()).toBeVisible();
   await langs.getByRole("button", { name: "Python" }).click();
   await expect(page.getByRole("heading", { name: "Hash map: unordered_map and dict" })).toBeVisible();   // same topic, Python card
   await expect(page.getByText("hashable").first()).toBeVisible();

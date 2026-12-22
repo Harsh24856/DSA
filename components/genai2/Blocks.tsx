@@ -72,7 +72,7 @@ function Predict({ b, seed }: { b: Extract<Block, { kind: "predict" }>; seed: st
   const opts = useMemo(() => mcqOptions(b, seededRng(seed)), [b, seed]);
   const [choice, setChoice] = useState<string | null>(null);
   return (
-    <div className="card grid gap-4 p-6">
+    <div className="card grid gap-4 p-4 sm:p-6">
       <Label icon={Lightbulb}>Predict first, then check</Label>
       <h3 className="t-h3 leading-snug">{b.q}</h3>
       <Choices className="grid gap-2 md:grid-cols-2" opts={opts} answer={b.answer} pick={choice} onPick={setChoice} />
@@ -95,13 +95,13 @@ export function BlockView({ b, seed }: { b: Block; seed: string }) {
     }
     case "mermaid": return <Mermaid src={b.src} caption={b.caption} />;
     // prose: the bold lead line is the idea, the rest explains it
-    case "text": return <div className="gm-prose max-w-[68ch] px-1 text-base leading-7"><GRich text={b.md} className="gap-3" /></div>;
+    case "text": return <div className="gm-prose max-w-[70ch] text-base leading-7"><GRich text={b.md} className="gap-3" /></div>;
     case "points": return (
-      <section className="card flex flex-col gap-3 p-6">
+      <section className="rule flex flex-col gap-4">
         <h2 className="t-h2">{b.title}</h2>
         <ol className="m-0 grid list-none gap-3 p-0 text-base leading-relaxed">{b.items.map((p, i) => (
-          <li key={i} className="grid grid-cols-[28px_minmax(0,1fr)] gap-3">
-            <span className="num grid size-7 place-items-center rounded-full bg-accent-soft text-xs font-semibold text-ink" aria-hidden>{i + 1}</span>
+          <li key={i} className="grid max-w-[72ch] grid-cols-[24px_minmax(0,1fr)] gap-3">
+            <span className="marker" aria-hidden>{i + 1}</span>
             <GRich text={p} className="gap-2" />
           </li>))}
         </ol>
