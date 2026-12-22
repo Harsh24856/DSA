@@ -49,8 +49,6 @@ export const AGENT_LOOP_REACT: GModule = {
       answer: `About ${r0(task)}`, wrong: [`About ${r0(P)}`, `About ${r0(P - 0.05)}`, `About ${r0(1 - (1 - P) * N)}`],
       why: `Every step must work: ${P} to the power ${N} = ${task.toFixed(3)}, about ${r0(task)}. Small error rates compound over long runs, which is why agents need checks, retries and short paths.`,
     },
-    { kind: "play", id: "s8-reliability" },
-    { kind: "play", id: "s8-loop-cost" },
     {
       kind: "compare",
       head: ["", "Workflow", "Agent"],

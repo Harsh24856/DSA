@@ -48,7 +48,6 @@ export const NEURON_ACTIVATIONS: GModule = {
       wrong: [`${ZP} and 1`, `0 and ${leaky.d(ZP)}`, `${fmt(sig.f(ZP))} and ${fmt(sig.d(ZP))}`],
       why: `ReLU is max(0, z), so any negative z gives ${relu.f(ZP)}, and the flat part has slope ${relu.d(ZP)}. No gradient flows back to this neuron's weights for this example. A slope of ${leaky.d(ZP)} is Leaky ReLU, and ${fmt(sig.f(ZP))} is what sigmoid would give.`,
     },
-    { kind: "play", id: "s2-act-slope" },
     {
       kind: "compare",
       head: ["Activation", "Formula", "Output range", "Largest slope", "Weak spot"],

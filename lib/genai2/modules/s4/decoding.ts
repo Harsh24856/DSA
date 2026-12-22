@@ -55,7 +55,6 @@ export const DECODING: GModule = {
       why: `Add from the top until the total reaches ${P_TOP}: ${PP.slice(0, kept).map((x, i) => PP.slice(0, i + 1).reduce((a, b) => a + b, 0).toFixed(2)).join(", then ")}. After ${kept - 1} tokens the total is still below ${P_TOP}, so token ${kept} is needed, and then the set is complete.`,
     },
     { kind: "lab", id: "sampling" },
-    { kind: "play", id: "s4-beam" },
     {
       kind: "compare",
       head: ["Strategy", "How it picks", "Use it for"],
@@ -99,7 +98,6 @@ assert all(d in words[:${st.final.filter((x) => x > 0).length}] for d in draws) 
 `,
     },
     { kind: "text", md: "**Pick by task.** Extraction, classification and code want low temperature or greedy, so answers are repeatable. Brainstorming and stories want temperature near 1 with top-p around 0.9, so text varies without wandering into the tail. Beam search suits translation, where one faithful output is wanted; in open-ended writing it tends to give bland, repetitive text." },
-    { kind: "flow", id: "g-kv" },
     { kind: "text", md: `**The KV cache.** A new token's query meets the keys and values of every earlier token, in every layer. They never change, so they are stored, not recomputed. Per token: 2 (K and V) × layers × K, V heads × head size × bytes: ${n0(perTok)} bytes at ${KV_SHAPE.layers} layers and ${KVH} heads of ${KV_SHAPE.headDim} in ${KV_SHAPE.bytes}-byte numbers. Each step reads the whole cache, so memory reads, not math, set the pace. [[kv-cache-paged]] later scales it.` },
     { kind: "points", title: "How it works", items: [
       `**Sequences are scored in log space.** A text's probability is a product of per-token probabilities, and it underflows. ${n0(LN)} tokens at ${LP} each multiply to ${prodP} in float64, but the sum of logs is ${sumLog.toFixed(1)}, easy to add. Beam search ranks by that sum, so it needs a length penalty: every extra token adds a negative number.`,

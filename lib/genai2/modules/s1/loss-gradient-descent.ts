@@ -53,8 +53,6 @@ export const LOSS_GRADIENT_DESCENT: GModule = {
       `**The learning rate has a limit.** Near a minimum, each step multiplies the distance to it by 1 - lr h (h is the curvature). For L = (w - ${PC})², h = ${CURV}: lr = ${PLR} gives ${fmt(1 - PLR * CURV)}, so it halves; lr = ${LRBIG} gives ${fmt(1 - LRBIG * CURV)}, which grows and flips sign. Stable needs |1 - lr h| < 1.`,
       `**The cross-entropy gradient is simple.** For softmax probabilities p and a one-hot target y, the gradient of -ln p(correct) with respect to the raw scores is p - y. For p = ${pv(SOFT)} with the first answer right it is ${pv(gSoft.map((g) => Number(fmt(g))))}: the right score is pushed up, the others down in proportion to their probability.`,
     ] },
-    { kind: "play", id: "s1-lr" },
-    { kind: "flow", id: "s1-outlier" },
     {
       kind: "compare",
       head: ["Loss", "Formula, per example", "Used for", "Behaviour"],
@@ -134,7 +132,7 @@ assert abs(w - w_best) < 0.05 and abs(b - b_best) < 0.1
     { id: "mae-outlier", level: "hard", kind: "concept",
       q: "Your labels contain a few gross errors (typos). Which loss keeps the fit closest to the bulk of the data?",
       answer: "Mean absolute error", wrong: ["Mean squared error", "Squared error with a larger learning rate", "Cross-entropy on the raw numbers"],
-      why: `MAE counts a miss by its size, MSE by its square. In the walk-through one error of ${OUTLIER[OUTLIER.length - 1]} is ${Math.round((100 * OUTLIER[OUTLIER.length - 1] ** 2) / OUTLIER.reduce((s, e) => s + e * e, 0))}% of the squared total, so MSE bends the fit toward it. Cross-entropy is for probabilities, not raw numbers.` },
+      why: `MAE counts a miss by its size, MSE by its square. For the errors ${OUTLIER.join(", ")}, the last one is ${Math.round((100 * OUTLIER[OUTLIER.length - 1] ** 2) / OUTLIER.reduce((s, e) => s + e * e, 0))}% of the squared total, so MSE bends the fit toward it. Cross-entropy is for probabilities, not raw numbers.` },
     { id: "step-calc", level: "easy", kind: "numeric",
       q: `A model gives the right class probability ${PR}. What is its cross-entropy loss for this example, to 3 decimals?`,
       answer: fmt(-Math.log(PR)), wrong: [fmt(-Math.log(PWR)), fmt(1 - PR), fmt(-Math.log10(PR))],

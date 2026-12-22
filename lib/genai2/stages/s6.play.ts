@@ -1,7 +1,6 @@
 // Stage 6 (Using LLMs) slider walk-throughs, placed in modules by a `play` block. Every number is computed here.
 import type { Flow } from "../../other/flows.ts";
 import type { PlayFlow } from "../../other/flows-play-types.ts";
-import { pairwise, pct } from "./s6.calc.ts";
 
 const r1 = (x: number) => x.toFixed(1);
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
@@ -54,38 +53,8 @@ function retryOdds(v: Record<string, number>): Flow {
 
 // context-caching: input cost with a cached prefix. Multipliers from one provider's price list (most models): write 1.25x, read 0.1x.
 const WRITE = 1.25, READ = 0.1;
-function cache(v: Record<string, number>): Flow {
-  const { prefix: P, fresh: F, calls: n } = v;
-  const plain = n * (P + F), cached = WRITE * P + (n - 1) * READ * P + n * F, save = 1 - cached / plain;
-  const bars = (a: number, b: number) => [{ label: "no cache", value: a, tone: "warn" as const }, { label: "with cache", value: b, tone: b < a ? "ok" as const : "bad" as const }];
-  return { kind: "bars", title: `${n0(P)} token prefix, ${n0(F)} new tokens, ${n} call${n > 1 ? "s" : ""}`, format: (x) => n0(x), steps: [
-    { note: `Call 1 writes the prefix to the cache at ${WRITE}x the input price: ${n0(WRITE * P + F)} token-price units against ${n0(P + F)}. The first call costs more.`, tone: "warn", bars: bars(P + F, WRITE * P + F) },
-    { note: n === 1 ? "With one call the cache is never read, so it only costs extra. Caching pays when the same prefix comes back." : `Calls 2 to ${n} read the prefix at ${READ}x: ${n0(READ * P)} instead of ${n0(P)} each. Total ${n0(cached)} against ${n0(plain)}.`, tone: n === 1 ? "bad" : "ok", bars: bars(plain, cached) },
-    { note: save > 0 ? `That is ${Math.round(save * 100)}% less input cost, and a faster first token on every hit. It holds only if each call comes before the cache expires and the prefix is byte-for-byte the same.` : `No saving here: ${Math.round(-save * 100)}% more. One reuse is already enough to win.`, tone: save > 0 ? "ok" : "bad", bars: bars(plain, cached) },
-  ] };
-}
-
-// evals-judge: a pairwise judge that favours the first answer it sees, and the order-swap fix
-function position(v: Record<string, number>): Flow {
-  const pA = v.pA / 100, bias = v.bias / 100, r = pairwise(pA, bias);
-  const bars = (x: number, y: number, z: number) => [{ label: "A always first", value: x, tone: "bad" as const }, { label: "random order", value: y, tone: "warn" as const }, { label: "both orders", value: z, tone: "ok" as const }];
-  return { kind: "bars", title: `A is truly better ${v.pA}% of the time; judge bias ${v.bias}%`, max: 1, format: (x) => pct(x), steps: [
-    { note: `The judge compares answer A (new prompt) with B (old). ${v.bias}% of the time it just picks whichever it saw first. Always showing A first, A wins ${pct(r.aFirst)}, not ${pct(pA)}.`, tone: "bad", bars: bars(r.aFirst, 0, 0) },
-    { note: `Randomising the order cancels the bias on average: ${pct(r.mixed)}. ${bias > 0 ? "But the bias still adds noise, and pulls the result towards 50%." : "With no bias, order does not matter."}`, tone: "warn", bars: bars(r.aFirst, r.mixed, 0) },
-    { note: `Better: run every pair in both orders and count a win only when both runs agree. ${pct(r.tie)} of pairs disagree and count as ties. Among the rest, A wins ${pct(r.swapWin)}. ${Math.abs(r.swapWin - pA) < 0.05 ? "Close to the truth." : `Still off from ${pct(pA)}: a strong bias also hides real preferences, so fix the judge prompt too.`}`, tone: "ok", bars: bars(r.aFirst, r.mixed, r.swapWin) },
-  ] };
-}
 
 export const PLAY_6: Record<string, PlayFlow> = {
-  "s6-cache": {
-    title: "Prompt caching: when does it pay?",
-    knobs: [
-      { key: "prefix", label: "Stable prefix (tokens)", min: 1000, max: 50000, step: 1000, value: 10000 },
-      { key: "fresh", label: "New tokens per call", min: 100, max: 5000, step: 100, value: 500 },
-      { key: "calls", label: "Calls that share it", min: 1, max: 20, step: 1, value: 5 },
-    ],
-    make: cache,
-  },
   "s6-retry-odds": {
     title: "Validate and retry: how many get through?",
     knobs: [
@@ -111,13 +80,5 @@ export const PLAY_6: Record<string, PlayFlow> = {
       { key: "ttft", label: "Time to first token (ms)", min: 100, max: 3000, step: 100, value: 500 },
     ],
     make: stream,
-  },
-  "s6-position": {
-    title: "Position bias in a pairwise judge",
-    knobs: [
-      { key: "pA", label: "A is truly better (%)", min: 10, max: 90, step: 5, value: 50 },
-      { key: "bias", label: "Judge picks the first answer (%)", min: 0, max: 60, step: 5, value: 30 },
-    ],
-    make: position,
   },
 };

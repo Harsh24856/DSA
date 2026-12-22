@@ -84,7 +84,6 @@ ORDER BY id;`, sqlSetup: SETUP, result: { head: ["name", "band"], rows: [["Asha"
     },
     {
       id: "joins",
-      anim: "sql-join",
       title: "Joins",
       summary: "A join combines rows from two tables where a condition matches. The join type decides what happens to rows that find no partner.",
       real: [

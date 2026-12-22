@@ -1,27 +1,7 @@
 // Stage 9 (Production) slider walk-throughs, placed in modules by a `play` block. Every number is computed here or in s9.calc.ts.
 import type { Flow } from "../../other/flows.ts";
 import { PlayError, type PlayFlow } from "../../other/flows-play-types.ts";
-import { bestK, ROLL, continuous, decodeCeiling, decodeStep, effBits, GPU, kvGB, mean, MODEL, n0, pct, quantGB, relErr, specCost, specSpeedup, specTokens, staticSpans, weightsGB, WEIGHTS } from "./s9.calc.ts";
-
-const ms = (s: number) => `${(s * 1000).toFixed(s < 0.001 ? 2 : 1)} ms`;
-
-// time-memory: batch size moves decode from memory bound towards compute bound
-function roofline(v: Record<string, number>): Flow {
-  const { batch, bits, ctx } = v;
-  if (bits === 12) throw new PlayError("No common weight format uses 12 bits. Pick 4, 8 or 16.");
-  const bpw = bits / 8, w = weightsGB(MODEL.params, bpw), kv = kvGB(ctx, batch);
-  if (w + kv > GPU.mem) throw new PlayError(`${n0(batch)} users at ${n0(ctx)} tokens need ${kv.toFixed(0)} GB of KV cache on top of ${w} GB of weights, more than the ${GPU.mem} GB GPU. Lower the batch or the context.`);
-  const one = decodeStep(1, ctx, bpw), d = decodeStep(batch, ctx, bpw);
-  const f = (x: number) => `${n0(x)} tok/s`;
-  const bars = (a: number, b: number) => [{ label: "per user", value: a, tone: "ok" as const }, { label: "whole GPU", value: b, tone: "hot" as const }];
-  return { kind: "bars", title: `Batch ${batch}, ${bits}-bit weights, ${n0(ctx)} token context`, format: f, steps: [
-    { note: `One user alone: each step moves ${w} GB of weights and ${(kvGB(ctx, 1)).toFixed(2)} GB of KV cache, taking ${ms(one.memS)}. The maths takes only ${ms(one.compS)}. About ${n0(one.perUser)} tokens per second.`, tone: "warn", bars: bars(one.perUser, one.total) },
-    { note: `With ${batch} users in one batch, the weights are read once and used ${batch} times. The KV cache is not shared: it is now ${kv.toFixed(1)} GB. Step time: ${ms(d.memS)} to move bytes, ${ms(d.compS)} of maths.`, bars: bars(d.perUser, d.total) },
-    { note: d.bound === "memory"
-      ? `Still memory bound, so each user gets ${n0(d.perUser)} tok/s and the GPU makes ${n0(d.total)} in all, ${(d.total / one.total).toFixed(1)} times one user. Batching is close to free until the KV cache or the compute roof stops it.`
-      : `Now compute bound: the maths takes longer than moving the bytes. Each user drops to ${n0(d.perUser)} tok/s while the GPU makes ${n0(d.total)}. Past this point a bigger batch buys little.`, tone: d.bound === "memory" ? "ok" : "hot", bars: bars(d.perUser, d.total) },
-  ] };
-}
+import { ROLL, continuous, decodeCeiling, effBits, GPU, mean, n0, pct, quantGB, relErr, staticSpans, WEIGHTS } from "./s9.calc.ts";
 
 // batching-engines: static against continuous batching on a mix of short and long requests
 const MIX = { n: 16, short: 40 };
@@ -56,20 +36,6 @@ function quantPlay(v: Record<string, number>): Flow {
   ] };
 }
 
-// speculative-decoding: acceptance rate, draft length and draft cost against the speedup
-function spec(v: Record<string, number>): Flow {
-  const a = v.alpha / 100, { k } = v, c = v.cost / 100, e = specTokens(a, k), cost = specCost(k, c), s = e / cost, best = bestK(a, c);
-  const f = (x: number) => x.toFixed(2);
-  const bars = (x: number, y: number, z: number) => [{ label: "tokens a pass", value: x, tone: "ok" as const }, { label: "cost a pass", value: y, tone: "warn" as const }, { label: "speedup", value: z, tone: "hot" as const }];
-  return { kind: "bars", title: `Accept ${v.alpha}%, draft ${k}, draft cost ${v.cost}%`, format: f, steps: [
-    { note: `The draft guesses ${k} tokens. Each is accepted with chance ${f(a)}, and the run stops at the first rejection. The large pass always adds one token of its own, so on average it yields (1 - ${f(a)}^${k + 1}) / (1 - ${f(a)}) = ${f(e)} tokens.`, tone: "ok", bars: bars(e, 0, 0) },
-    { note: `That pass also cost ${k} draft steps at ${f(c)} of a large step each: ${f(cost)} large steps in all.`, tone: "warn", bars: bars(e, cost, 0) },
-    { note: s > 1
-      ? `Speedup ${f(e)} / ${f(cost)} = ${f(s)} times, with the output unchanged. ${best === k ? `${k} is the best draft length here.` : `A draft of ${best} would do better (${f(specSpeedup(a, best, c))} times).`} The gain assumes verifying ${k + 1} tokens costs about one step, which holds when the GPU is memory bound.`
-      : `Speedup ${f(s)}: no gain over plain decoding. The draft is accepted too rarely or costs too much. Shorten the draft or use a better one.`, tone: s > 1 ? "hot" : "bad", bars: bars(e, cost, s) },
-  ] };
-}
-
 // observability-rollouts: canary size against how fast a bad change shows, and how many users it hurts
 export const BASE_BAD = 0.02;
 // minutes until the extra bad answers reach 3 standard deviations of the normal count
@@ -99,15 +65,6 @@ export const PLAY_9: Record<string, PlayFlow> = {
     ],
     make: rollout,
   },
-  "s9-spec": {
-    title: "When does speculative decoding pay?",
-    knobs: [
-      { key: "alpha", label: "Draft tokens accepted (%)", min: 30, max: 95, step: 5, value: 80 },
-      { key: "k", label: "Tokens drafted per step", min: 1, max: 10, step: 1, value: 4 },
-      { key: "cost", label: "Draft step cost (% of large)", min: 1, max: 40, step: 1, value: 5 },
-    ],
-    make: spec,
-  },
   "s9-quant": {
     title: "Bits against size, speed and error",
     knobs: [
@@ -125,14 +82,5 @@ export const PLAY_9: Record<string, PlayFlow> = {
       { key: "every", label: "One long request in every", min: 2, max: 8, step: 1, value: 4 },
     ],
     make: batching,
-  },
-  "s9-roofline": {
-    title: "Batch size against tokens per second",
-    knobs: [
-      { key: "batch", label: "Users in the batch", min: 1, max: 160, step: 1, value: 32 },
-      { key: "bits", label: "Bits per weight", min: 4, max: 16, step: 4, value: 16 },
-      { key: "ctx", label: "Context per user (tokens)", min: 256, max: 8192, step: 256, value: 2048 },
-    ],
-    make: roofline,
   },
 };

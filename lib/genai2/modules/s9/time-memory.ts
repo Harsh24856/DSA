@@ -39,7 +39,6 @@ export const TIME_MEMORY: GModule = {
       answer: `About ${n0(ceil16)}`, wrong: [`About ${n0(GPU.tflops / MODEL.params)}`, `About ${n0(ceil16 * 10)}`, `About ${n0(ceil16 / 10)}`],
       why: `Each token needs every weight read once: ${weightsGB(MODEL.params, BF16)} GB. ${GPU.bw} TB/s ÷ ${weightsGB(MODEL.params, BF16)} GB ≈ ${n0(ceil16)} reads a second, so at most ${n0(ceil16)} tokens. The FLOP rate is not the limit here.`,
     },
-    { kind: "play", id: "s9-roofline" },
     { kind: "text", md: `**Memory = weights + KV cache + a little more.** Weights are parameters × bytes: ${weightsGB(MODEL.params, BF16)} GB for ${MODEL.params}B in bf16, ${w8i4} GB in 4-bit, ${w70} GB for 70B in bf16. The KV cache is per user and per token: ${perTokKiB} KiB a token for the example model, so ${USERS} users at ${n0(CTX)} tokens hold ${r1(kvBig)} GB. Leave room for activations and the runtime.` },
     { kind: "lab", id: "memory" },
     {

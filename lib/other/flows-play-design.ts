@@ -1,8 +1,8 @@
 // Interactive walk-throughs for System Design chapters (see flows-play.ts): the learner sets the load or the design knob and
 // every number in the walk-through is computed from it. Chapters that already have a lab (estimation, hashing, quorum,
 // rate limiting, availability) are not repeated here.
-import { PlayError, type PlayFlow } from "./flows-play-types.ts";
-import type { BarStep, ChainStep, Flow, GridStep, GridTable } from "./flows.ts";
+import { type PlayFlow } from "./flows-play-types.ts";
+import type { BarStep, Flow, GridStep } from "./flows.ts";
 import { geohashCell, geohashFor, ndcg, RANK_BUDGET } from "./design-calc.ts";
 
 const n0 = (x: number) => Math.round(x).toLocaleString("en-US");
@@ -28,55 +28,6 @@ function caching(v: Record<string, number>): Flow {
   ] };
 }
 
-/* ---------- queues: does the backlog drain? ---------- */
-const BACKLOG = 20_000;
-function queues(v: Record<string, number>): Flow {
-  const inR = v.rate, out = v.consumers * v.per, net = out - inR, head = ["minute", "arrived", "processed", "backlog"];
-  const rows: string[][] = [];
-  let backlog = BACKLOG;
-  const steps: GridStep[] = [{ note: `After an outage ${n0(BACKLOG)} jobs are waiting. New jobs arrive at ${n0(inR)} per second; ${v.consumers} consumers each process ${v.per} per second, ${n0(out)} in all.`, tables: [{ label: "per minute", head, rows: [["0", "-", "-", n0(BACKLOG)]] }] }];
-  for (let m = 1; m <= 4; m++) {
-    const arrived = inR * 60, can = out * 60, done = Math.min(can, backlog + arrived);
-    backlog = backlog + arrived - done;
-    rows.push([String(m), n0(arrived), n0(done), n0(backlog)]);
-    steps.push({ note: `Minute ${m}: ${n0(arrived)} arrive, ${n0(done)} are processed, so ${n0(backlog)} are left waiting.`, tone: net > 0 ? "ok" : "bad", tables: [{ label: "per minute", head, rows: [["0", "-", "-", n0(BACKLOG)], ...rows], tones: { [`${m}:3`]: net > 0 ? "ok" : "bad" } }] });
-  }
-  const need = Math.ceil((inR + 1) / v.per);
-  steps.push(net > 0
-    ? { note: `Consumers are ${n0(net)} per second faster than arrivals, so the backlog clears in about ${n0(BACKLOG / net)} seconds. Queues absorb bursts as long as consumers are faster on average.`, tone: "ok", tables: [{ label: "per minute", head, rows: [["0", "-", "-", n0(BACKLOG)], ...rows] }] }
-    : { note: `Arrivals beat consumers by ${n0(-net)} per second, so the backlog never drains and only grows. Add consumers: at least ${need} are needed, and the topic needs that many partitions.`, tone: "bad", tables: [{ label: "per minute", head, rows: [["0", "-", "-", n0(BACKLOG)], ...rows] }] });
-  return { kind: "grid", title: `${n0(inR)} jobs/s in, ${v.consumers} x ${v.per} jobs/s out`, steps };
-}
-
-/* ---------- ids: splitting 64 bits like Snowflake ---------- */
-function ids(v: Record<string, number>): Flow {
-  const m = v.machine, s = v.seq, t = 63 - m - s, years = 2 ** t / (365.25 * 86_400_000);
-  const head = ["part", "bits", "gives"];
-  const all = [["sign", "1", "always 0"], ["time (ms)", String(t), years >= 1 ? `${n1(years)} years` : `${n0(years * 365.25)} days`], ["machine", String(m), `${n0(2 ** m)} machines`], ["sequence", String(s), `${n0(2 ** s)} per ms`]];
-  const tab = (k: number, hot?: number): GridTable => ({ label: "a 64-bit ID", head, rows: all.slice(0, k), tones: hot === undefined ? {} : { [String(hot)]: "hot" } });
-  const steps: GridStep[] = [
-    { note: "A Snowflake-style ID packs a timestamp, a machine number and a counter into 64 bits, so any machine can make IDs alone and they still sort by time. The top bit stays 0 so IDs are positive.", tables: [tab(1, 0)] },
-    { note: `The time field gets what is left: 63 - ${m} - ${s} = ${t} bits of milliseconds, which lasts ${years >= 1 ? `${n1(years)} years` : `only ${n0(years * 365.25)} days`}.`, tone: years >= 30 ? "ok" : years >= 5 ? "warn" : "bad", tables: [tab(2, 1)] },
-    { note: `${m} machine bits allow ${n0(2 ** m)} ID generators running at once.`, tables: [tab(3, 2)] },
-    { note: `${s} sequence bits allow ${n0(2 ** s)} IDs per millisecond on one machine, about ${big(2 ** s * 1000)} per second.`, tables: [tab(4, 3)] },
-    { note: years < 5 ? `The trade-off bites: more machine or sequence bits shorten the time range. ${n1(years * 365.25)} days is far too short; give the clock more bits.` : `Every bit is a trade: more machines or more IDs per millisecond means fewer years before the clock field runs out. In all, ${big(2 ** (m + s) * 1000)} IDs per second across the fleet.`, tone: years < 5 ? "bad" : "ok", tables: [tab(4)] },
-  ];
-  return { kind: "grid", title: `${t} time bits, ${m} machine bits, ${s} sequence bits`, steps };
-}
-
-/* ---------- url: how long must a short code be? ---------- */
-function url(v: Record<string, number>): Flow {
-  const total = v.perDay * 1e6 * 365 * v.years, cap = 62 ** v.len, fill = total / cap, need = Math.ceil(Math.log(total) / Math.log(62));
-  const steps: ChainStep[] = [
-    { node: `${n0(v.perDay)} million URLs a day`, note: `Each new long URL gets a short code. Over ${v.years} years that is ${n0(v.perDay)} million x 365 x ${v.years} = ${big(total)} codes.` },
-    { node: `62 characters per position`, note: "Codes use a to z, A to Z and 0 to 9: 62 choices per character, so each extra character multiplies the space by 62." },
-    { node: `62^${v.len} = ${big(cap)} codes`, note: `${v.len} characters give ${big(cap)} possible codes.`, tone: "hot" },
-    { node: `${pct(fill)} of the space used`, note: fill <= 1 ? `The codes fill ${pct(fill)} of the space.${fill > 0.5 ? " Over half full, random codes collide often, so retries pile up." : " Plenty of room, so random codes rarely collide."}` : `${big(total)} codes do not fit in ${big(cap)}: the space runs out after about ${n1(cap / (v.perDay * 1e6 * 365))} years.`, tone: fill <= 0.5 ? "ok" : fill <= 1 ? "warn" : "bad" },
-    { node: `shortest that fits: ${need} characters`, note: `The shortest length that holds all ${big(total)} codes is ${need}, since 62^${need} = ${big(62 ** need)}. Pick one more for headroom.`, tone: "ok" },
-  ];
-  return { title: `${big(total)} short codes in ${v.len} characters`, steps };
-}
-
 /* ---------- feed: fan-out on write, and the celebrity exception ---------- */
 function feed(v: Record<string, number>): Flow {
   const f = v.followers * 1000, perDay = f * v.posts, celeb = v.followers > v.limit, hybrid = celeb ? 0 : perDay;
@@ -88,47 +39,6 @@ function feed(v: Record<string, number>): Flow {
     { note: celeb ? `${n0(f)} is above the ${n0(v.limit * 1000)} follower limit, so the hybrid design skips fan-out: followers pull this account's recent posts when they open their feed and merge them in.` : `${n0(f)} is below the ${n0(v.limit * 1000)} follower limit, so the hybrid design still pushes: fan-out keeps feed reads cheap.`, tone: celeb ? "ok" : "hot", bars: bars(f, perDay, hybrid, perDay > 5e7 ? "bad" : "warn") },
     { note: celeb ? `Hybrid saves ${big(perDay)} writes a day for this account, at the cost of one extra read per feed load for its followers.` : "Most accounts are small, so push serves them well; only the few huge accounts switch to pull.", tone: "ok", bars: bars(f, perDay, hybrid, perDay > 5e7 ? "bad" : "warn") },
   ] };
-}
-
-/* ---------- video: storage per day across renditions ---------- */
-const RENDITIONS: [name: string, mbPerMin: number][] = [["240p", 2.5], ["360p", 5], ["480p", 9], ["720p", 20], ["1080p", 40], ["4K", 150]];   // assumed bitrates
-function video(v: Record<string, number>): Flow {
-  const r = RENDITIONS.slice(0, v.renditions), minutes = v.uploads * 1000 * v.minutes, tb = r.map(([, mb]) => (minutes * mb) / 1e6);
-  const total = tb.reduce((a, b) => a + b, 0), steps: BarStep[] = [
-    { note: `${n0(v.uploads)} thousand videos a day at ${v.minutes} minutes each is ${big(minutes)} minutes of video to store, in ${r.length} versions so each device gets one that fits its screen and network.`, bars: r.map(([name]) => ({ label: name, value: 0 })) },
-  ];
-  r.forEach(([name, mb], i) => steps.push({ note: `${name} at an assumed ${mb} MB per minute: ${n1(tb[i])} TB a day.`, tone: "hot", bars: r.map(([nm], j) => ({ label: nm, value: j <= i ? tb[j] : 0, tone: j === i ? "hot" as const : undefined })) }));
-  const top = tb.indexOf(Math.max(...tb));
-  steps.push({ note: `${n1(total)} TB a day in all, about ${n1(total * 365 / 1000)} PB a year before replication. The biggest version, ${r[top][0]}, is ${pct(tb[top] / total)} of it, so rarely watched videos often skip it.`, tone: "warn", bars: r.map(([nm], j) => ({ label: nm, value: tb[j], tone: j === top ? "warn" as const : undefined })) });
-  return { kind: "bars", title: `${n0(v.uploads)}k uploads a day in ${r.length} versions`, format: (x) => `${n1(x)} TB`, steps };
-}
-
-/* ---------- storage: sending only the changed chunks ---------- */
-function chunks(v: Record<string, number>): Flow {
-  const size = v.size, c = v.chunk, start = Math.floor(size * 0.3), n = Math.ceil(size / c);
-  if (start + v.edit > size) throw new PlayError(`An edit of ${v.edit} MB starting ${start} MB into a ${size} MB file runs past its end. Make the file bigger or the edit smaller.`);
-  const first = Math.floor(start / c), last = Math.floor((start + v.edit - 1e-9) / c), touched = last - first + 1, sent = Math.min(size, touched * c);
-  const bars = (a: number, b: number) => [{ label: "whole file", value: a }, { label: "changed", value: b, tone: b ? "ok" as const : undefined }];
-  return { kind: "bars", title: `${v.edit} MB edited in a ${size} MB file`, max: size, format: (x) => `${n0(x)} MB`, steps: [
-    { note: `The client splits the ${size} MB file into ${n} chunks of ${c} MB and keeps a hash of each.`, bars: bars(size, 0) },
-    { note: `The user edits ${v.edit} MB starting ${start} MB in. That touches chunk${touched > 1 ? `s ${first + 1} to ${last + 1}` : ` ${first + 1}`}: ${touched} of ${n}.`, tone: "hot", bars: bars(size, 0) },
-    { note: `Only chunks whose hash changed are uploaded: ${n0(sent)} MB instead of ${n0(size)} MB.`, tone: "ok", bars: bars(size, sent) },
-    { note: `That saves ${pct(1 - sent / size)} of the upload. Smaller chunks save more on small edits but mean more hashes and more metadata rows; ${c} MB is the trade chosen here.`, tone: "warn", bars: bars(size, sent) },
-  ] };
-}
-
-/* ---------- mq: partitions limit consumer parallelism ---------- */
-function partitions(v: Record<string, number>): Flow {
-  const p = v.partitions, c = v.consumers, per = Math.floor(p / c), extra = p % c;
-  const assign: string[] = [];
-  let next = 0;
-  for (let i = 0; i < c; i++) { const k = per + (i < extra ? 1 : 0); assign.push(k === 0 ? "idle" : k === 1 ? `P${next}` : `P${next} to P${next + k - 1}`); next += k; }
-  const head = ["consumer", "partitions"], rows = assign.map((a, i) => [`C${i + 1}`, a]), idle = assign.filter((a) => a === "idle").length;
-  const steps: GridStep[] = [{ note: `A topic with ${p} partitions is read by a consumer group of ${c}. Each partition goes to exactly one consumer in the group, so its messages stay in order.`, tables: [{ label: "assignment", head, rows: rows.map((r) => [r[0], ""]) }] }];
-  rows.forEach((_, i) => steps.push({ note: assign[i] === "idle" ? `C${i + 1} gets nothing: every partition is taken, so it sits idle.` : `C${i + 1} reads ${assign[i]}.`, tone: assign[i] === "idle" ? "bad" : "hot",
-    tables: [{ label: "assignment", head, rows: rows.map((r, j) => [r[0], j <= i ? r[1] : ""]), tones: { [`${i}:1`]: assign[i] === "idle" ? "bad" : "hot" } }] }));
-  steps.push({ note: idle ? `${idle} consumer${idle > 1 ? "s are" : " is"} idle: at most ${p} can work at once. To scale reads, add partitions, not just consumers.` : `All ${c} consumers work${extra ? `, but ${extra} carr${extra > 1 ? "y" : "ies"} one extra partition, so load is uneven` : ", each with the same share"}. Parallelism is min(${p}, ${c}) = ${Math.min(p, c)}.`, tone: idle ? "bad" : "ok", tables: [{ label: "assignment", head, rows }] });
-  return { kind: "grid", title: `${p} partitions, ${c} consumers`, steps };
 }
 
 /* ---------- proximity: geohash length for a search radius ---------- */
@@ -159,21 +69,6 @@ function erasure(v: Record<string, number>): Flow {
     { note: `Each piece is 1/${k} GB, so the code stores ${k + m}/${k} = ${n2(ec)} GB per GB.`, tone: ec < 3 ? "ok" : "warn", bars: bars(ec) },
     { note: `Any ${k} of the ${k + m} pieces rebuild the object, so it survives losing any ${m} machine${m > 1 ? "s" : ""}${m > 2 ? `, more than the 2 that copies survive` : m === 2 ? ", the same as 3 copies" : ", fewer than 3 copies"}.`, tone: m >= 2 ? "ok" : "bad", bars: bars(ec) },
     { note: `The price: reading needs ${k} machines instead of 1, and a lost piece is rebuilt by reading ${k} others. So hot data often keeps copies and cold data gets the code.`, tone: "warn", bars: bars(ec) },
-  ] };
-}
-
-/* ---------- metrics: why rollups exist ---------- */
-function rollups(v: Record<string, number>): Flow {
-  const S = v.series * 1000, raw = (S * v.days * 86_400) / v.interval, minute = S * 30 * 1440, hour = S * 365 * 24, rawYear = (S * 365 * 86_400) / v.interval;
-  const label = ["raw", "1-min", "1-hour", "raw 1 year"];
-  const bars = (vals: number[], hot?: number, tone: BarStep["tone"] = "hot") => label.map((l, i) => ({ label: l, value: vals[i] ?? 0, tone: i === hot ? tone : undefined }));
-  const tiered = raw + minute + hour;
-  return { kind: "bars", title: `${n0(S)} series every ${v.interval} s, raw kept ${v.days} d`, max: Math.max(rawYear, tiered), format: big, steps: [
-    { note: `${n0(S)} time series (one per metric per host) each get a point every ${v.interval} seconds.`, bars: bars([]) },
-    { note: `Keep raw points for ${v.days} day${v.days > 1 ? "s" : ""}: ${big(raw)} points.`, tone: "hot", bars: bars([raw], 0) },
-    { note: `Then keep one averaged point per minute for 30 days: ${big(minute)} points.`, tone: "hot", bars: bars([raw, minute], 1) },
-    { note: `Then one point per hour for a year: ${big(hour)} points.`, tone: "hot", bars: bars([raw, minute, hour], 2) },
-    { note: `Keeping raw points for the whole year instead would be ${big(rawYear)} points, ${n1(rawYear / tiered)} times the ${big(tiered)} of the tiered plan. Old data is read at low resolution anyway.`, tone: rawYear > tiered ? "bad" : "warn", bars: bars([raw, minute, hour, rawYear], 3, rawYear > tiered ? "bad" : "warn") },
   ] };
 }
 
@@ -248,16 +143,9 @@ function ragCost(v: Record<string, number>): Flow {
 
 export const PLAY: Record<string, PlayFlow> = {
   "sd-play-cache": { title: "Cache hit rate and database load", knobs: [{ key: "reads", label: "reads (thousand/s)", min: 10, max: 200, step: 10, value: 50 }, { key: "hit", label: "hit rate", min: 0, max: 99, value: 90, unit: "%" }, { key: "cap", label: "database limit (thousand/s)", min: 2, max: 30, value: 10 }], make: caching },
-  "sd-play-queue": { title: "Does the backlog drain?", knobs: [{ key: "rate", label: "jobs arriving per second", min: 50, max: 500, step: 50, value: 300 }, { key: "consumers", label: "consumers", min: 1, max: 10, value: 4 }, { key: "per", label: "jobs per consumer per second", min: 20, max: 150, step: 10, value: 90 }], make: queues },
-  "sd-play-ids": { title: "Splitting 64 bits for IDs", knobs: [{ key: "machine", label: "machine bits", min: 5, max: 14, value: 10 }, { key: "seq", label: "sequence bits", min: 6, max: 16, value: 12 }], make: ids },
-  "sd-play-url": { title: "How long must a short code be?", knobs: [{ key: "perDay", label: "new URLs a day (millions)", min: 1, max: 500, value: 100 }, { key: "years", label: "years", min: 1, max: 20, value: 10 }, { key: "len", label: "code length", min: 5, max: 9, value: 7 }], make: url },
   "sd-play-feed": { title: "Fan-out and the celebrity limit", knobs: [{ key: "followers", label: "followers (thousands)", min: 1, max: 2000, value: 50 }, { key: "posts", label: "posts a day", min: 1, max: 20, value: 5 }, { key: "limit", label: "pull above (thousand followers)", min: 10, max: 1000, step: 10, value: 100 }], make: feed },
-  "sd-play-video": { title: "Video storage per day", knobs: [{ key: "uploads", label: "uploads a day (thousands)", min: 10, max: 1000, step: 10, value: 500 }, { key: "minutes", label: "average minutes", min: 1, max: 30, value: 8 }, { key: "renditions", label: "versions kept", min: 1, max: 6, value: 5 }], make: video },
-  "sd-play-chunks": { title: "Syncing only the changed chunks", knobs: [{ key: "size", label: "file size", min: 10, max: 1000, step: 10, value: 200, unit: " MB" }, { key: "chunk", label: "chunk size", min: 1, max: 16, value: 4, unit: " MB" }, { key: "edit", label: "edit size", min: 1, max: 50, value: 2, unit: " MB" }], make: chunks },
-  "sd-play-partitions": { title: "Partitions and consumers", knobs: [{ key: "partitions", label: "partitions", min: 1, max: 12, value: 6 }, { key: "consumers", label: "consumers in the group", min: 1, max: 8, value: 4 }], make: partitions },
   "sd-play-geohash": { title: "Geohash length for a radius", knobs: [{ key: "radius", label: "search radius", min: 0.5, max: 20, step: 0.5, value: 2, unit: " km" }], make: geohash },
   "sd-play-erasure": { title: "Erasure coding against copies", knobs: [{ key: "k", label: "data pieces", min: 2, max: 12, value: 8 }, { key: "m", label: "parity pieces", min: 1, max: 6, value: 4 }], make: erasure },
-  "sd-play-rollups": { title: "Why metrics are rolled up", knobs: [{ key: "series", label: "time series (thousands)", min: 10, max: 1000, step: 10, value: 100 }, { key: "interval", label: "sample every", min: 1, max: 60, value: 10, unit: " s" }, { key: "days", label: "raw kept for", min: 1, max: 30, value: 7, unit: " days" }], make: rollups },
   "sd-play-rank": { title: "Ranking inside the latency budget", knobs: [{ key: "candidates", label: "candidates scored", min: 200, max: 3000, step: 100, value: 1000 }, { key: "us", label: "microseconds per item", min: 10, max: 200, step: 10, value: 50 }, { key: "workers", label: "parallel workers", min: 1, max: 16, value: 1 }], make: rankBudget },
   "sd-play-ndcg": { title: "NDCG when the best result moves", knobs: [{ key: "pos", label: "best result at position", min: 1, max: 6, value: 3 }, { key: "k", label: "positions scored (k)", min: 3, max: 6, value: 5 }], make: ndcgPlay },
   "sd-play-auction": { title: "The ad auction", knobs: [{ key: "bid", label: "Laptop bid per click", min: 1, max: 10, step: 0.5, value: 5 }, { key: "ctr", label: "Shoes pCTR (per 1,000 views)", min: 5, max: 60, step: 5, value: 30 }], make: auction },
@@ -267,7 +155,6 @@ export const PLAY: Record<string, PlayFlow> = {
 
 /** System Design chapter id to its interactive walk-through, merged into the chapters by design.ts. */
 export const DESIGN_PLAY: Record<string, string> = {
-  caching: "sd-play-cache", queues: "sd-play-queue", ids: "sd-play-ids", url: "sd-play-url", feed: "sd-play-feed", video: "sd-play-video",
-  storage: "sd-play-chunks", mq: "sd-play-partitions", proximity: "sd-play-geohash", objectstore: "sd-play-erasure", metrics: "sd-play-rollups",
+  caching: "sd-play-cache", feed: "sd-play-feed", proximity: "sd-play-geohash", objectstore: "sd-play-erasure",
   mlrecs: "sd-play-rank", mlsearch: "sd-play-ndcg", mlads: "sd-play-auction", mlplatform: "sd-play-drift", mlllm: "sd-play-rag",
 };

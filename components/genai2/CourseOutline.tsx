@@ -23,13 +23,12 @@ export function CourseOutline({ current }: { current: string }) {
             {s.part !== STAGES[s.n - 1]?.part && <p className="t-eyebrow m-0 mt-2 px-2 pb-1">{s.part === 1 ? "Part 1: Build GPT" : "Part 2: Build with LLMs"}</p>}
             <button type="button" onClick={() => flip(s.n)} aria-expanded={isOpen}
               className="flex w-full items-center gap-2 rounded-control px-2 py-2 text-left transition-colors hover:bg-surface-2">
-              <span className="marker" data-here={s.n === here || undefined}>{s.n + 1}</span>
-              <span className={`min-w-0 flex-1 truncate text-sm ${s.n === here ? "font-semibold text-ink" : "text-muted"}`}>{s.title}</span>
-              <span className="num shrink-0 text-xs text-muted">{n}/{s.modules.length}</span>
+              <span className={`min-w-0 flex-1 text-[length:inherit] leading-snug ${s.n === here ? "font-semibold text-ink" : "text-muted"}`}>{s.title}</span>
+              {n > 0 && <span className="num shrink-0 text-sm text-muted">{n} of {s.modules.length}</span>}
               <CaretDown size={12} className={`shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
             </button>
             {isOpen && (
-              <ul className="m-0 mb-2 ml-5 grid list-none grid-cols-1 gap-0.5 border-l border-line p-0 pl-2">
+              <ul className="m-0 mb-2 grid list-none grid-cols-1 gap-0.5 p-0">
                 {s.modules.map((m) => {
                   const ok = !!done[moduleKey(m.id)], cur = m.id === current;
                   return (

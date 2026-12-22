@@ -42,7 +42,6 @@ export const API_ROLES_STREAMING: GModule = {
       wrong: ["The model finished and used all its budget exactly", "The input was too long, so the model skipped part of it", "The model refused to answer"],
       why: "max_tokens means the model was still writing when the cap stopped it. The text can end mid-sentence or, for JSON, mid-object. A finished answer says end_turn (or the provider's word for a natural stop).",
     },
-    { kind: "flow", id: "g-stateless" },
     { kind: "play", id: "s6-stream" },
     {
       kind: "compare",

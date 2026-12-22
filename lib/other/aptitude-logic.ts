@@ -934,7 +934,7 @@ const sylCards = SYL.map((x) => {
 const SYLLOGISM: Chapter = {
   id: "syllogism",
   title: "Syllogism",
-  play: "play-syllogism",
+
   summary: "A syllogism gives two or three statements and asks which conclusions must follow. Draw the smallest Venn picture the statements allow, then try to break each conclusion with another picture: if you cannot, it follows.",
   table: { head: ["Formula", "Use it for"], rows: [
     ["All A are B: A inside B", "draw A completely inside B"],
@@ -994,7 +994,7 @@ const sortedWord = [...ls.word].sort().join(""), stay = [...ls.word].filter((c, 
 const LETTER_SERIES: Chapter = {
   id: "letter-series",
   title: "Letter series",
-  play: "play-letter-series",
+
   summary: "Letter series hide a number pattern. Turn every letter into its position (A = 1 to Z = 26), find the rule in the numbers, then turn the answer back into a letter.",
   table: { head: ["Formula", "Use it for"], rows: [
     ["A = 1, B = 2, ..., Z = 26", "turning letters into numbers"],
@@ -1195,7 +1195,7 @@ const digitCode = (w: string) => [...w].map((c) => learned[c]).join("");
 const CODING: Chapter = {
   id: "coding",
   title: "Coding-decoding",
-  play: "play-coding",
+
   summary: "A word is turned into a code by a hidden rule, and you apply the same rule to another word. Write the positions of the letters of the word and its code one above the other: the gap between them shows the rule.",
   table: { head: ["Formula", "Use it for"], rows: [
     ["code = letter + k (wrap past Z)", "fixed shift: MANGO → OCPIQ is +2"],

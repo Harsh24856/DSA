@@ -9,7 +9,6 @@ export const SYNTAX: Subject = {
   chapters: [
     {
       id: "basics",
-      anim: "syn-types",
       title: "Variables, types and constants",
       summary: "C++ and Java are **statically typed** and compiled: every variable has a fixed type checked before the program runs. Python and JavaScript are **dynamically typed**: values carry types, variables do not. TypeScript adds static types on top of JavaScript and erases them when it runs.",
       real: [
@@ -730,7 +729,6 @@ try { throw new InsufficientFunds("x"); } catch (e: unknown) {          // catch
     },
     {
       id: "generics",
-      anim: "syn-generics",
       title: "Generics and templates",
       summary: "Write code once for many types. C++ templates generate a copy per type at compile time; Java generics are checked at compile time and erased at run time; TypeScript generics exist only for the type checker; Python has type hints; JavaScript simply accepts anything.",
       real: [

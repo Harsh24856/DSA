@@ -15,7 +15,7 @@ export function ChapterOutline({ subject, current }: { subject: SubjectMeta; cur
         const n = p.chapters.filter((c) => done[chapterKey(subject.id, c.id)]).length;
         return (
           <div key={p.title || "all"} className="grid gap-1">
-            {p.title && <p className="m-0 flex items-baseline justify-between gap-2 px-2 text-sm font-semibold text-ink"><span className="min-w-0">{p.title}</span><span className="num shrink-0 font-normal">{n}/{p.chapters.length}</span></p>}
+            {p.title && <p className="m-0 flex items-baseline justify-between gap-2 px-2 text-sm font-semibold text-ink"><span className="min-w-0">{p.title}</span>{n > 0 && <span className="num shrink-0 font-normal text-muted">{n} of {p.chapters.length}</span>}</p>}
             <ul className="m-0 grid list-none gap-0.5 p-0">
               {p.chapters.map((c) => {
                 const ok = !!done[chapterKey(subject.id, c.id)], cur = c.id === current;

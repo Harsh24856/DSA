@@ -42,7 +42,6 @@ export const LORA_QLORA: GModule = {
       why: "B × A = 0 when B is zero, so h = W x + 0. Training starts from the base model's known-good behaviour. Gradients still reach B, because they depend on A x, which is not zero.",
     },
     { kind: "lab", id: "lora" },
-    { kind: "play", id: "s5-ft-memory" },
     {
       kind: "compare",
       head: [`7B model, r = 16`, "Full", "LoRA", "QLoRA"],

@@ -69,7 +69,7 @@ export default function Drill() {
             const isRight = !!picked && o === q.answer.name, isWrong = picked === o && !isRight;
             return (
               <button key={o} type="button" aria-pressed={picked === o} onClick={() => { if (!picked) answer(q, o); }}
-                className={`btn h-auto justify-start gap-2 py-2 text-left whitespace-normal ${isRight ? "border-easy text-easy" : isWrong ? "border-hard text-hard" : ""}`}>
+                className={`btn h-auto justify-start gap-2 py-2 text-left whitespace-normal ${isRight ? "border-2 border-easy" : isWrong ? "border-2 border-hard" : ""}`}>
                 {isRight && <Check size={16} weight="bold" className="shrink-0" aria-hidden />}{isWrong && <X size={16} weight="bold" className="shrink-0" aria-hidden />}<span>{o}</span>
               </button>
             );

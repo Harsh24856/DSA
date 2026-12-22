@@ -1,13 +1,12 @@
 "use client";
-// Home of the Gen AI course: progress and Continue, a stage strip to jump anywhere, then the course in two parts,
-// one section at a time. Part 1 follows NeetCode's ML groups: each module is followed by the NeetCode problems it prepares
+// Home of the Gen AI course: where to continue, then the course in two parts, one section open at a time. Part 1 follows NeetCode's ML groups: each module is followed by the NeetCode problems it prepares
 // you for. Part 2 builds with LLMs; the big topics end in a graded project. The section you are on is open.
 import Link from "next/link";
 import { useState } from "react";
 import { ArrowRight, CaretDown, Check, Code, ListChecks } from "@phosphor-icons/react";
 import { STAGES, entry, moduleKey, nextUp } from "@/lib/genai2/core";
 import { usePatterns } from "@/lib/patternStore";
-import { Bar, Count, Group, RowLink } from "@/components/ui";
+import { Along, Group, RowLink } from "@/components/ui";
 import { NEETCODE, ncKey } from "@/lib/genai2/practice";
 import { NcRow } from "./PracticeList";
 import { ProgressCard } from "@/components/ProgressCard";
@@ -18,8 +17,8 @@ const stageOf = (id: string) => STAGES.find((s) => s.modules.some((m) => m.id ==
 export type LabCard = { id: string; title: string; blurb: string; steps: number; module: string };
 
 const PARTS: [1 | 2, string, string][] = [
-  [1, "Part 1: Build GPT", "Follows NeetCode's machine learning path. Learn each idea, then solve its problems on NeetCode."],
-  [2, "Part 2: Build with LLMs", "The tools teams use every day. The big topics end in a project you build and the tests grade."],
+  [1, "Build GPT", "Follows NeetCode's machine learning path. Learn each idea, then solve its problems on NeetCode."],
+  [2, "Build with LLMs", "The tools teams use every day. The big topics end in a project you build and the tests grade."],
 ];
 
 export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children?: React.ReactNode }) {
@@ -29,47 +28,28 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
   const next = nextUp(done), nextE = next ? entry(next) : undefined;
   const here = nextE ? stageOf(nextE.id) : 0;
   const [open, setOpen] = useState<Set<number>>(() => new Set([here]));
-  const show = (n: number, only = false) => setOpen((o) => { const x = new Set(only ? [] : o); if (!only && x.has(n)) x.delete(n); else x.add(n); return x; });
+  const show = (n: number) => setOpen((o) => { const x = new Set(o); if (!x.delete(n)) x.add(n); return x; });
 
   return (
     <div className="flex flex-col gap-12">
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-        <p className="lede">{ALL.length} modules and {NEETCODE.length} NeetCode problems. Build GPT from scratch first, problem by problem, then build real things with LLMs.</p>
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="num text-sm text-muted"><Count value={doneN} className="text-xl font-semibold text-ink" /> of {ALL.length} modules</span>
-          <ProgressCard />
-          <Link href={`/genai/${(nextE ?? ALL[0]).id}`} className="btn btn-primary max-w-full"><span className="truncate">{nextE ? `Continue: ${nextE.title}` : "Start again"}</span><ArrowRight size={16} className="shrink-0" aria-hidden /></Link>
+      <div className="grid justify-items-start gap-6">
+        <p className="lede">Build GPT from scratch first, one idea at a time, then build real things with LLMs. {doneN ? `You have finished ${doneN} of ${ALL.length} modules.` : `${ALL.length} modules, each with the problems that prove you got it.`}</p>
+        <div className="flex max-w-full flex-wrap items-center gap-3">
+          <Link href={`/genai/${(nextE ?? ALL[0]).id}`} className="btn btn-primary btn-lg max-w-full"><span className="truncate">{nextE ? `${doneN ? "Continue" : "Start"}: ${nextE.title}` : "Start again"}</span><ArrowRight size={18} className="shrink-0" aria-hidden /></Link>
+          {doneN > 0 && <ProgressCard />}
         </div>
       </div>
 
-      {/* every stage at a glance; a click opens it below */}
-      <nav aria-label="Stages" className="-mx-[16px] overflow-x-auto px-[16px] sm:mx-0 sm:px-0">
-        <ol className="m-0 flex w-max list-none gap-2 p-0 sm:w-auto sm:flex-wrap">
-          {STAGES.map((s) => {
-            const n = s.modules.filter((m) => isDone(m.id)).length, full = n === s.modules.length;
-            return (
-              <li key={s.n}>
-                <a href={`#stage-${s.n}`} onClick={() => show(s.n, true)} aria-current={s.n === here ? "step" : undefined}
-                  className="chip gap-2 whitespace-nowrap">
-                  <span className="num font-semibold">{s.n + 1}</span>{s.title}
-                  {full ? <Check size={12} weight="bold" className="text-accent" aria-label="complete" /> : <span className="num text-xs font-normal">{n}/{s.modules.length}</span>}
-                </a>
-              </li>
-            );
-          })}
-        </ol>
-      </nav>
-
       {PARTS.map(([part, title, blurb]) => (
-        <section key={part} aria-labelledby={`gp-${part}`} className="grid gap-x-10 gap-y-4 lg:grid-cols-[216px_minmax(0,1fr)]">
-          <div className="lg:pt-3">
-            <h2 id={`gp-${part}`} className="t-h3">{title}</h2>
-            <p className="mt-1 max-w-[62ch] text-sm text-muted">{blurb}</p>
+        <section key={part} aria-labelledby={`gp-${part}`} className="grid grid-cols-[minmax(0,1fr)] gap-4">
+          <div>
+            <h2 id={`gp-${part}`} className="t-h2">{title}</h2>
+            <p className="mt-1 max-w-[62ch] text-muted">{blurb}</p>
           </div>
           <ol className="rows min-w-0">
             {STAGES.filter((s) => s.part === part).map((s) => {
               const n = s.modules.filter((m) => isDone(m.id)).length, isOpen = open.has(s.n), full = n === s.modules.length;
-              const nc = NEETCODE.filter((p) => s.modules.some((m) => m.id === p.module)), projects = labs.filter((l) => s.modules.some((m) => m.id === l.module));
+              const projects = labs.filter((l) => s.modules.some((m) => m.id === l.module));
               return (
                 <li key={s.n} id={`stage-${s.n}`}>
                   <button type="button" onClick={() => show(s.n)} aria-expanded={isOpen} aria-controls={`stage-mods-${s.n}`} className="row w-full cursor-pointer flex-wrap items-start gap-y-3 text-left">
@@ -77,9 +57,8 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
                     <span className="min-w-0 flex-1 basis-52">
                       <span className="block font-medium">{s.title}</span>
                       <span className="mt-0.5 block max-w-[62ch] text-sm text-muted">{s.blurb}</span>
-                      {(nc.length > 0 || projects.length > 0) && <span className="num mt-2 block text-sm text-muted">{nc.length > 0 && `${nc.filter((p) => done[ncKey(p.id)]).length} / ${nc.length} NeetCode problems`}{nc.length > 0 && projects.length > 0 && ", "}{projects.length > 0 && "ends in a project"}</span>}
                     </span>
-                    <span className="w-full max-sm:pl-10 sm:w-32"><span className="num mb-2 flex items-center justify-between text-sm text-muted">{n} / {s.modules.length} modules<CaretDown size={14} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden /></span><Bar value={n} max={s.modules.length} /></span>
+                    <span className="flex w-full items-start justify-between gap-3 max-sm:pl-10 sm:w-44"><span className="flex-1"><Along done={n} of={s.modules.length} unit="modules" /></span><CaretDown size={16} className={`mt-1 shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden /></span>
                   </button>
                   {isOpen && (
                     <div id={`stage-mods-${s.n}`} className="grid gap-4 pb-6 sm:pl-10">

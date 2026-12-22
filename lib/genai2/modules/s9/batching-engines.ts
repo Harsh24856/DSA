@@ -45,7 +45,6 @@ export const BATCHING_ENGINES: GModule = {
       why: `A static batch ends together, when its longest member (${firstMax} tokens) ends. The slot sits idle from step ${first[0]} to ${firstMax}. Continuous batching would hand it to a waiting request at step ${first[0]}.`,
     },
     { kind: "play", id: "s9-batching" },
-    { kind: "flow", id: "s9-long-prompt" },
     {
       kind: "compare",
       head: ["Engine", "Its own docs say", "Typical use"],

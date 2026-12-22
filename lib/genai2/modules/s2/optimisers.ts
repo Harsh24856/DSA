@@ -42,7 +42,6 @@ export const OPTIMISERS: GModule = {
   blocks: [
     { kind: "lab", id: "descent" },
     { kind: "text", md: "**SGD** takes one step against the gradient: w = w - lr × g, using a mini-batch to estimate g. One learning rate serves every weight.\n\n**Momentum** keeps a running sum of past gradients and steps along that instead. Noise cancels out, and a steady slope builds up speed, like a ball rolling downhill. Try both in the lab above." },
-    { kind: "play", id: "s2-ravine" },
     { kind: "flow", id: "s2-adam" },
     { kind: "points", title: "How it works", items: [
       `**The two momentum forms are one optimiser.** The sum form v = β v + g, step lr × v, matches the average form m = β m + (1 - β) g, step lr/(1 - β) × m. So lr ${MLR} in one is ${fmt(MLR / (1 - BETA))} in the other, as a simulation confirms. Adam uses the average form.`,

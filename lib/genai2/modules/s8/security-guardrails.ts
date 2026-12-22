@@ -33,7 +33,6 @@ export const SECURITY_GUARDRAILS: GModule = {
       why: `Each try slips past with chance ${pct(1 - PC)}. All ${PT} fail only with chance ${PC}^${PT} = ${pct(1 - pAny)}, so at least one passes with chance ${pct(pAny)}. Attackers retry for free.`,
     },
     { kind: "play", id: "s8-attack" },
-    { kind: "flow", id: "s8-exfil" },
     {
       kind: "compare",
       head: ["Risk", "Example", "Defence"],

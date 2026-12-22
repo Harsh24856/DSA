@@ -47,7 +47,6 @@ function numbersChapter(): Chapter {
   return {
     id: "numbers",
     play: "play-numbers",
-    anim: "apt-euclid",
     title: "Number system",
     summary: "Divisibility, factors, HCF and LCM, remainders, unit digits and series sums. Almost every question reduces to a prime factorisation or a repeating cycle, so factorise first and look for the pattern.",
     diagram: `flowchart TB
@@ -144,7 +143,6 @@ function percentChapter(): Chapter {
   must(near(CS.p * (1 + CS.r / 100) ** 2 - CS.p - (CS.p * CS.r * 2) / 100, csDiff), "percent ci-si");
   return {
     id: "percent",
-    play: "play-percent",
     lab: "apt-percent",
     title: "Percentages, profit and loss",
     summary: "Think in multipliers: a 20% rise is × 1.2, a 15% fall is × 0.85, and successive changes multiply. Profit and loss are percentages of the cost price; discount is a percentage of the marked price.",
@@ -233,7 +231,6 @@ function ratioChapter(): Chapter {
   const AG = { times: 3, later: 12 }, agS = only(1, 100, (s) => AG.times * s + AG.later === 2 * (s + AG.later), "ratio ages");
   return {
     id: "ratio",
-    play: "play-ratio",
     lab: "apt-ratio",
     title: "Ratio, averages, mixtures and partnership",
     summary: "Ratios scale, averages are totals in disguise, mixtures use alligation and partnerships share profit by capital × time. Convert to totals or parts, change them, and convert back.",
@@ -319,7 +316,6 @@ function workChapter(): Chapter {
   const atFull = Math.floor(atDays), atCycles = Math.floor(atFull / 2), atAfter = ATu.T - atCycles * (ATu.units[0] + ATu.units[1]);
   return {
     id: "work",
-    play: "play-work",
     lab: "apt-work",
     title: "Time and work, pipes and cisterns",
     summary: "The LCM trick avoids fractions: take the total work as the LCM of the individual times, find each worker's units per day, then add or subtract. Pipes are workers too: a pipe that empties is a worker with a negative rate.",
@@ -498,7 +494,6 @@ function countingChapter(): Chapter {
   const ex = [1, 2, 3, 4, 5, 6].reduce((a, b) => a + b) / 6;
   return {
     id: "counting",
-    play: "play-counting",
     lab: "apt-counting",
     title: "Permutation and combination",
     summary: "Permutations count ordered arrangements, combinations count selections. Ask whether order matters, handle repeats and restrictions (together, never together, at least one), and multiply independent stages.",

@@ -92,7 +92,7 @@ export function DescentLab() {
         <button type="button" className="btn btn-sm" onClick={step} disabled={run.state !== "run"}>Step</button>
         <button type="button" className="btn btn-sm btn-ghost" onClick={() => reset()}>Reset</button>
       </div>
-      <p className="text-sm" role="status"><span className="num font-semibold">step {run.n} · θ = {run.x.toFixed(3)} · loss = {loss(run.x).toFixed(3)}</span><br /><span className="text-muted">{msg}</span></p>
+      <p className="text-sm" role="status"><span className="num font-semibold">step {run.n}, θ = {run.x.toFixed(3)}, loss = {loss(run.x).toFixed(3)}</span><br /><span className="text-muted">{msg}</span></p>
     </Lab>
   );
 }
@@ -167,7 +167,7 @@ export function SamplingLab() {
               <motion.div className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-line-strong" initial={false} animate={{ scaleX: probs[i] }} transition={spring} />
               <motion.div className="absolute inset-y-0 left-0 w-full origin-left rounded-full bg-accent" initial={false} animate={{ scaleX: final[i] }} transition={spring} />
             </div>
-            <span className="num text-right">{keep[i] ? `${(final[i] * 100).toFixed(1)}%` : "cut"}{counts && <span className="text-muted"> · {counts[i]}</span>}</span>
+            <span className="num text-right">{keep[i] ? `${(final[i] * 100).toFixed(1)}%` : "cut"}{counts && <span className="text-muted">, {counts[i]}</span>}</span>
           </div>
         ))}
       </div>
@@ -232,7 +232,7 @@ export function BpeLab() {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-sm" onClick={() => setI((v) => Math.max(0, v - 1))} disabled={i === 0}>Back</button>
         <button type="button" className="btn btn-sm btn-primary" onClick={() => setI((v) => Math.min(frames.length - 1, v + 1))} disabled={i >= frames.length - 1}>Next merge</button>
-        <span className="num text-sm" role="status">merge {i} of {frames.length - 1} · {total} tokens{f.merge && <span className="text-muted"> · {f.merge}</span>}</span>
+        <span className="num text-sm" role="status">merge {i} of {frames.length - 1}, {total} tokens{f.merge && <span className="text-muted">, {f.merge}</span>}</span>
       </div>
     </Lab>
   );

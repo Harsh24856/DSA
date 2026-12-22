@@ -33,7 +33,7 @@ export default function Problems() {
 
   return (
     <section aria-label="All problems">
-      <div className="mb-4 grid grid-cols-3 gap-2 md:grid-cols-[minmax(0,1fr)_repeat(3,auto)]">
+      <div className="mb-6 grid grid-cols-3 gap-2 md:grid-cols-[minmax(0,1fr)_repeat(3,auto)]">
         <label className="relative max-md:col-span-3">
           <span className="sr-only">Search problems by name</span>
           <MagnifyingGlass size={16} className="pointer-events-none absolute left-3 z-10 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
@@ -45,8 +45,8 @@ export default function Problems() {
       </div>
       {!ready ? <div className="flex flex-col gap-3 pt-2" aria-busy="true" aria-label="Loading">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12 rounded-tile" />)}</div> : (
         <>
-          <p className="num border-b border-line pb-2 text-sm text-muted" role="status">{ids.length === P.length ? `${P.length} problems` : `${ids.length} of ${P.length} problems`}</p>
-          <div>
+          <p className="num mb-3 text-muted" role="status">{ids.length === P.length ? `${P.length} problems` : `${ids.length} of ${P.length} problems`}</p>
+          <div className="card px-1 py-3 empty:hidden sm:p-4">
             {ids.slice(0, shown).map((i) => (
               <ProblemRow key={i} i={i} side={state.done[i] ? "solved " + parse(state.done[i].d).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "Phase " + P[i][4]} />
             ))}

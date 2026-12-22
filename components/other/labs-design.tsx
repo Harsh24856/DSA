@@ -113,7 +113,7 @@ export function RateLimitLab() {
       <ol className="flex flex-wrap gap-1" aria-label="Each request">
         {steps.map((s, i) => (
           <li key={i} className="num rounded-md px-2 py-0.5 text-xs" style={{ background: tint(18, s.ok ? "var(--easy)" : "var(--hard)") }}>
-            {s.t.toFixed(2)}s {s.ok ? "ok" : "429"} · {algo === "token" ? `${s.level} tokens left` : `${s.level} in window`}
+            {s.t.toFixed(2)}s {s.ok ? "ok" : "429"}, {algo === "token" ? `${s.level} tokens left` : `${s.level} in window`}
           </li>
         ))}
       </ol>

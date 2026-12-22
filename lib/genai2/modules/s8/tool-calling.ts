@@ -27,7 +27,6 @@ export const TOOL_CALLING: GModule = {
   blocks: [
     { kind: "figure", id: "s8-tool-call", caption: "Everything above the dashed line is text the model wrote. Everything below is your code: it checks, runs and trims. The model never touches the order system." },
     { kind: "text", md: "**A tool is a name, a description and an input schema.** You send these with the conversation. When the model decides a tool would help, it stops and replies with a call: the tool's name and arguments as JSON.\n\nYour code runs the function, sends the result back as a new message, and calls the model again. The description is the model's only guide to when the tool fits, so write it like documentation." },
-    { kind: "flow", id: "g-toolloop" },
     {
       kind: "predict",
       q: "The model replies with a call to get_weather with city set to \"Oslo\". At this moment, how many times has the weather service been called?",

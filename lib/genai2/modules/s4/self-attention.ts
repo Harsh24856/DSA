@@ -50,7 +50,6 @@ export const SELF_ATTENTION: GModule = {
     { kind: "figure", id: "s4-qkv", caption: "Each word's whole vector is projected three ways, by three learned matrices. The query of \"sat\" is compared with the key of every word, itself included." },
     { kind: "text", md: "**What attention answers:** for this word, which other words matter? In \"the animal did not cross the road because it was tired\", the word \"it\" should look hard at \"animal\".\n\nEach token makes a **query** (what am I looking for), a **key** (what do I offer) and a **value** (what do I pass on). Its query is scored against every key. The best matches get the most weight, and their values are mixed into its new vector." },
     { kind: "flow", id: "g-attn" },
-    { kind: "play", id: "s4-attn-scale" },
     {
       kind: "predict",
       q: `${EQ} tokens all get the same score, 3.0. What weights does softmax give them?`,

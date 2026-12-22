@@ -41,7 +41,6 @@ export const BACKPROP_GRAPH: GModule = {
       why: `When a value is used in two places, a small change to it moves the loss through both paths, so the effects add: ${G1} + (${G2}) = ${G1 + G2}. Frameworks accumulate (+=) into a gradient for exactly this reason. Residual connections rely on it too.`,
     },
     { kind: "text", md: "**Three rules cover almost everything.**\n\n- Chain: multiply local derivatives along a path.\n- Fan-out: a value used in two places gets the sum of both gradients.\n- Matrix form: for Y = X W, ∂L/∂W = Xᵀ ∂L/∂Y and ∂L/∂X = ∂L/∂Y Wᵀ. Every gradient has the shape of the thing it belongs to." },
-    { kind: "flow", id: "s2-matgrad" },
     {
       kind: "mermaid",
       src: `flowchart TB
@@ -63,7 +62,6 @@ export const BACKPROP_GRAPH: GModule = {
         ["Wins when", "Few inputs, many outputs", "Many inputs (weights), one output (the loss)"],
       ],
     },
-    { kind: "play", id: "s2-gradcheck" },
     {
       kind: "code",
       run: true,

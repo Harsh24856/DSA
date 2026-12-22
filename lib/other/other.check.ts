@@ -105,8 +105,8 @@ import { REACT } from "./react.ts";
 import { NODE } from "./node.ts";
 import { DESIGN } from "./design.ts";
 import { FLOWS, type BarStep, type Flow, type GridStep, type LaneStep } from "./flows.ts";
-import { TOPIC_FLOWS } from "./flows-dsa.ts";
-import { knobDefaults, PATTERN_PLAY, PLAY_FLOWS, PlayError } from "./flows-play.ts";
+import { knobDefaults, PLAY_FLOWS, PlayError } from "./flows-play.ts";
+import { MAPS } from "./maps.ts";
 import { MODULES as GENAI_MODULES } from "../genai2/index.ts";
 import { SQL_PLAY_SQL } from "./flows-play-sql-oop.ts";
 import { FACTS } from "../landingFacts.ts";
@@ -502,7 +502,6 @@ globalThis.__server.close(); process.exit(0);`);
 {
   const used = new Set<string>();
   for (const s of SUBJECTS) for (const c of s.chapters) if (c.anim) used.add(c.anim);
-  for (const [topic, ids] of Object.entries(TOPIC_FLOWS)) for (const id of ids) { assert.ok(FLOWS[id], `topic ${topic}: unknown flow ${id}`); used.add(id); }
   for (const m of Object.values(GENAI_MODULES)) for (const b of m.blocks) if (b.kind === "flow") used.add(b.id);
   for (const [id, f] of Object.entries(FLOWS)) {
     assert.ok(used.has(id), `flow ${id} is not shown anywhere`);
@@ -515,11 +514,27 @@ globalThis.__server.close(); process.exit(0);`);
       if (f.kind === "lanes") { const l = st as LaneStep; assert.ok(l.from in f.lanes && l.to in f.lanes && l.label, `flow ${id}: bad lane`); assert.ok(l.label.length <= 26, `flow ${id}: label too long: ${l.label}`); }
     }
     if (f.kind === "bars") for (const st of f.steps) assert.equal((st as BarStep).bars.length, f.steps[0].bars.length, `flow ${id}: bar count changes`);
+    if (!f.kind || f.kind === "chain") assert.ok(MAPS[id], `flow ${id} needs a map in maps.ts: steps with nothing drawn are just text`);
   }
+  // each map matches its flow: one entry per step, every part known and already on screen, every message along a wire
+  for (const [id, m] of Object.entries(MAPS)) {
+    assert.equal(m.steps.length, FLOWS[id]?.steps.length, `map ${id}: one entry per step`);
+    const wires = new Set(m.wires.split(" ").flatMap((w) => [w, w.split("-").reverse().join("-")])), touched = new Set<string>();
+    for (const w of wires) for (const p of w.split("-")) assert.ok(m.nodes[p], `map ${id}: wire to unknown part ${p}`);
+    m.steps.forEach(([where, state], i) => {
+      for (const move of where.split(" ")) {
+        const ends = move.split(">");
+        for (const p of ends) { assert.ok(m.nodes[p], `map ${id} step ${i + 1}: unknown part ${p}`); assert.ok((m.nodes[p][4] ?? 0) <= i, `map ${id} step ${i + 1}: ${p} is not on screen yet`); touched.add(p); }
+        if (ends.length === 2) assert.ok(wires.has(ends.join("-")), `map ${id} step ${i + 1}: no wire ${move}`);
+      }
+      for (const p of Object.keys(state ?? {})) assert.ok(m.nodes[p], `map ${id} step ${i + 1}: state of unknown part ${p}`);
+    });
+  }
+  // one picture per idea: a chapter outside System Design has a lab, a walk-through or sliders, not two of them
+  for (const s of SUBJECTS) for (const c of s.chapters) assert.ok([c.lab, c.anim, c.play].filter(Boolean).length <= (s.id === "design" || s.id === "aptitude" ? 2 : 1), `${s.id}/${c.id}: more than one moving picture`);
   // interactive walk-throughs: placed in a chapter, valid at their defaults, and valid (or a clear PlayError) on random numbers
   const played = new Set<string>();
   for (const sub of SUBJECTS) for (const c of sub.chapters) if (c.play) { assert.ok(PLAY_FLOWS[c.play], `${sub.id}/${c.id}: unknown interactive flow ${c.play}`); played.add(c.play); }
-  for (const [where, id] of Object.entries(PATTERN_PLAY)) { assert.ok(PLAY_FLOWS[id], `patterns ${where}: unknown interactive flow ${id}`); assert.ok(/^[a-z-]+:\d+$/.test(where), `patterns: bad place ${where}`); played.add(id); }
   for (const m of Object.values(GENAI_MODULES)) for (const b of m.blocks) if (b.kind === "play") played.add(b.id);
   const okFlow = (where: string, f: Flow) => {
     assert.ok(f.steps.length >= 2 && f.title, where);
@@ -556,7 +571,6 @@ globalThis.__server.close(); process.exit(0);`);
   }
   const noteHas = (id: string, s: string) => assert.ok(FLOWS[id].steps.some((x) => x.note.includes(s)), `flow ${id} should say ${s}`);
   // spot checks against values worked out independently
-  noteHas("apt-euclid", "HCF is 21"); noteHas("apt-euclid", "= 1260");
   noteHas("os-translate", "= 29092");
   noteHas("g-backprop", "from 9 to 5.76");
   noteHas("g-kappa", "= 0.38");
@@ -569,8 +583,6 @@ globalThis.__server.close(); process.exit(0);`);
   const real2 = (wdb.prepare("SELECT name, dept, pay, ROW_NUMBER() OVER w AS rk, SUM(pay) OVER w AS run FROM e WHERE dept IS NOT NULL WINDOW w AS (PARTITION BY dept ORDER BY pay DESC) ORDER BY dept, pay DESC").all() as Record<string, unknown>[]).map((r) => Object.values(r).map(cell));
   const shown = (FLOWS["sql-window"].steps.at(-1) as GridStep).tables[0].rows.map((r) => r.map(cell));
   assert.deepEqual(shown, real2, "SQL window flow matches SQLite");
-  const join2 = (wdb.exec("CREATE TABLE d (id INT, name TEXT); INSERT INTO d VALUES (1,'Eng'),(2,'Sales'),(3,'Legal');"), wdb.prepare("SELECT e.name, COALESCE(d.name,'NULL') FROM e LEFT JOIN d ON e.dept = d.id").all() as Record<string, unknown>[]).map((r) => Object.values(r).map(cell));
-  assert.deepEqual((FLOWS["sql-join"].steps[2] as GridStep).tables[0].rows.map((r) => r.map(cell)), join2, "SQL join flow matches SQLite");
   console.log(`flows ok: ${Object.keys(FLOWS).length} animated walk-throughs`);
 }
 

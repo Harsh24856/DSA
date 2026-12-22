@@ -39,7 +39,6 @@ export const LEARNING_AS_FITTING: GModule = {
       `**Many features, one matrix product.** With X of shape (n, d) and weights of shape (d,), X @ w + b scores all n examples at once. A column of 1s folds b into the weights, and the best weights solve (Xᵀ X) w = Xᵀ y. Libraries call lstsq, not an explicit inverse, which is less accurate.`,
       `**Not every model has a formula.** The one-step answer exists because the loss is quadratic in the parameters. A network's loss is not, so the next module replaces the formula with repeated small steps.`,
     ] },
-    { kind: "flow", id: "s1-lsq" },
     { kind: "flow", id: "s1-loop" },
     {
       kind: "compare",

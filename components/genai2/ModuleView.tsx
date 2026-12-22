@@ -13,21 +13,28 @@ import { CourseOutline } from "./CourseOutline";
 import { ModulePractice } from "./PracticeList";
 import { NEETCODE, ncKey } from "@/lib/genai2/practice";
 import { ginline, Questions } from "./Questions";
+import type { Lesson as LessonNodes } from "@/lib/lesson";
+import { Lesson } from "../Lesson";
 
 type Nav = { id: string; title: string } | null;
 export type LabLink = { id: string; title: string; steps: number } | null;
 
-export function ModuleView({ module: m, easy, prev, next, lab = null }: { module: GModule; easy: Easy; prev: Nav; next: Nav; lab?: LabLink }) {
+export function ModuleView({ module: m, easy, lesson, prev, next, lab = null }: { module: GModule; easy: Easy; lesson?: LessonNodes; prev: Nav; next: Nav; lab?: LabLink }) {
   const { done, toggle } = usePatterns();
   const id = m.id, on = !!done[moduleKey(id)];
   const stage = STAGES.find((s) => s.modules.some((e) => e.id === id))!;
   const pos = stage.modules.findIndex((e) => e.id === id) + 1;
   const nc = NEETCODE.filter((p) => p.module === id), hasNc = nc.length > 0 || NEETCODE.some((p) => p.also?.includes(id));
-  const jumps: [string, string][] = [["gm-learn", "Learn"], ...(hasNc ? [["gn-title", "Practice"] as [string, string]] : []), ...(lab ? [["gl-title", "Lab"] as [string, string]] : []), ["gq-list", "Questions"]];
+  // the lesson places the module's own pictures; what it does not use comes after it, for a second reading
+  const find = (kind: string, vid: string) => m.blocks.find((b) => "id" in b && b.id === vid && b.kind === (kind === "fig" ? "figure" : kind));
+  const visual = (kind: string, vid: string) => { const b = kind === "mermaid" ? m.blocks.filter((x) => x.kind === "mermaid")[Number(vid || 1) - 1] : find(kind, vid); return b ? <BlockView b={b} seed={id} /> : null; };
+  const used = new Set((lesson ?? []).flatMap((n) => (n.t === "viz" ? [n.kind === "mermaid" ? m.blocks.filter((x) => x.kind === "mermaid")[Number(n.id || 1) - 1] : find(n.kind, n.id)] : [])));
+  const rest = lesson ? m.blocks.filter((b) => b.kind !== "text" && !used.has(b)) : m.blocks;
+  const jumps: [string, string][] = [["gm-learn", "Learn"], ...(lesson ? [["gm-deeper", "Go deeper"] as [string, string]] : []), ...(hasNc ? [["gn-title", "Practice"] as [string, string]] : []), ...(lab ? [["gl-title", "Lab"] as [string, string]] : []), ["gq-list", "Questions"]];
 
   return (
     <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start">
-      <aside className="hidden lg:sticky lg:top-8 lg:block lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto">
+      <aside className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
         <Link href="/genai" className="back mb-4 px-2"><ArrowLeft size={14} aria-hidden />Course home</Link>
         <CourseOutline current={id} />
       </aside>
@@ -73,10 +80,11 @@ export function ModuleView({ module: m, easy, prev, next, lab = null }: { module
 
         <EasyStart {...easy} />
 
+        {lesson && <div id="gm-learn"><Lesson nodes={lesson} id={id} visual={visual} /></div>}
+
         {m.keyPoints.length > 0 && (
           <section className="rule flex flex-col gap-4" aria-labelledby="gk-title">
-            <h2 id="gk-title" className="t-h2">The short version</h2>
-            <p className="m-0 text-sm text-muted">Read these first. The rest of the page shows why each one is true.</p>
+            <h2 id="gk-title" className="t-h2">{lesson ? "Simply remember" : "The short version"}</h2>
             <ol className="m-0 grid list-none gap-3 p-0 text-base leading-relaxed">{m.keyPoints.map((p, i) => (
               <li key={p} className="grid max-w-[72ch] grid-cols-[24px_minmax(0,1fr)] gap-3">
                 <span className="marker" aria-hidden>{i + 1}</span>
@@ -86,9 +94,12 @@ export function ModuleView({ module: m, easy, prev, next, lab = null }: { module
           </section>
         )}
 
-        <div id="gm-learn" className="flex flex-col gap-10">
-          {m.blocks.map((b, k) => <BlockView key={k} b={b} seed={`${id}:predict:${k}`} />)}
-        </div>
+        {rest.length > 0 && (
+          <div id={lesson ? "gm-deeper" : "gm-learn"} className="flex flex-col gap-10">
+            {lesson && <div className="rule grid gap-2"><h2 className="t-h2">Go deeper</h2><p className="lede">Interview depth. Come back to this once the lesson above feels easy.</p></div>}
+            {rest.map((b, k) => <BlockView key={k} b={b} seed={`${id}:predict:${k}`} />)}
+          </div>
+        )}
 
         <ModulePractice id={id} />
 

@@ -31,7 +31,6 @@ export const STRUCTURED_OUTPUT: GModule = {
   blocks: [
     { kind: "figure", id: "s6-json-mask", caption: "Constrained decoding at an enum field. Tokens the schema forbids get probability 0, so the model can only write an allowed value." },
     { kind: "text", md: "**Three levels of reliability.** Asking for JSON in the prompt usually works, but sometimes adds chatter or the wrong types. **Validate and retry** parses the reply with a schema and sends any error back. **Constrained decoding**, the strict structured output mode some APIs offer, masks illegal tokens at every step, so the reply always fits the schema unless it is cut off." },
-    { kind: "flow", id: "g-grammar" },
     {
       kind: "predict",
       q: "Your schema lists the fields in the order {answer, reasoning}, and the model writes them in that order. What goes wrong?",

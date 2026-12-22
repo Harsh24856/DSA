@@ -162,7 +162,6 @@ const BASE: Subject = {
     },
     {
       id: "routing",
-      anim: "cn-lpm",
       title: "Routing and error reporting",
       summary: "Routers forward each packet using the longest matching prefix in their routing table. Routing protocols build those tables.",
       real: [

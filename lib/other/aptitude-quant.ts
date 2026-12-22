@@ -275,7 +275,7 @@ function ages(): Chapter {
   const [dgM, dgD] = dg[0];
   return {
     id: "ages",
-    play: "play-ages",
+
     title: "Problems on ages",
     summary: "Age problems are short linear equations. Pick one unknown (usually the younger person's present age or the ratio multiplier), write every other age in terms of it, and remember that the gap between two people's ages never changes.",
     table: { head: ["Formula", "Use it for"], rows: [

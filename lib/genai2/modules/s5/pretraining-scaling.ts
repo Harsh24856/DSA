@@ -57,7 +57,6 @@ export const PRETRAINING_SCALING: GModule = {
     },
     { kind: "play", id: "s5-compute-budget" },
     { kind: "text", md: "**Fitting training into memory.** Weights and gradients are kept in a 2-byte format. **bf16** keeps fp32's 8 exponent bits, so it covers the same range with fewer digits; **fp16** has more digits but overflows sooner and needs loss scaling. Newer GPUs also train parts in 1-byte **fp8**. Adam adds an fp32 copy of the weights plus two moments: 16 bytes per parameter in all, before activations." },
-    { kind: "play", id: "s5-train-memory" },
     {
       kind: "compare",
       head: ["Split", "Each GPU holds", "Talks", "Use when"],

@@ -88,13 +88,6 @@ function polyErrors(deg: number) {
   const err = (xs: number[], ys: number[]) => mean(xs.map((x, i) => (polyval(c, x) - ys[i]) ** 2));
   return { deg, c, train: err(tx, ty), val: err(vx, vy), size: Math.max(...c.map(Math.abs)) };
 }
-/** The same experiment with n training points instead of 12, scored on the same validation points. */
-export function polyErrorsN(deg: number, n: number) {
-  const r = seededRng(`s1-poly-${n}`), tx = Array.from({ length: n }, (_, i) => -1 + (2 * i) / (n - 1));
-  const ty = tx.map((x) => truth(x) + POLY.noise * gauss(r)), c = polyfit(tx, ty, deg);
-  const err = (xs: number[], ys: number[]) => mean(xs.map((x, i) => (polyval(c, x) - ys[i]) ** 2));
-  return { deg, n, train: err(tx, ty), val: err(POLY.vx, POLY.vy) };
-}
 export const DEGREES = Array.from({ length: 12 }, (_, d) => polyErrors(d));
 export const BEST_DEG = DEGREES.slice(0, 10).reduce((m, d) => (d.val < m.val ? d : m)).deg;
 
@@ -128,21 +121,11 @@ export const cosine = (a: number[], b: number[]) => {
 export const COUNTS = DOCS.map(counts), TFIDF = DOCS.map(tfidf);
 export const pairCos = (vecs: number[][]) => [[0, 1], [0, 2], [1, 2]].map(([i, j]) => ({ i, j, cos: cosine(vecs[i], vecs[j]) }));
 
-// ---------- word2vec: skip-gram pairs and one negative-sampling step ----------
+// ---------- word2vec: skip-gram pairs, and a small model trained on them ----------
 export const SENT = "the cat sat on the mat".split(" ");
 export const skipPairs = (words: string[], win: number) => words.flatMap((c, i) => words.flatMap((o, j) => (j !== i && Math.abs(i - j) <= win ? [[c, o] as [string, string]] : [])));
 export const sigmoid = (z: number) => 1 / (1 + Math.exp(-z));
 export const dot = (a: number[], b: number[]) => sum(a.map((x, i) => x * b[i]));
-/** One skip-gram step with one negative: centre vector v, true context u, sampled negative n. Loss = -ln sigmoid(v.u) - ln sigmoid(-v.n). */
-export function sgnsStep(v: number[], u: number[], n: number[], lr: number) {
-  const sp = sigmoid(dot(v, u)), sn = sigmoid(dot(v, n));
-  const loss = -Math.log(sp) - Math.log(1 - sn);
-  const gv = v.map((_, k) => (sp - 1) * u[k] + sn * n[k]), gu = v.map((x) => (sp - 1) * x), gn = v.map((x) => sn * x);
-  const v2 = v.map((x, k) => x - lr * gv[k]), u2 = u.map((x, k) => x - lr * gu[k]), n2 = n.map((x, k) => x - lr * gn[k]);
-  return { sp, sn, loss, v2, u2, n2, sp2: sigmoid(dot(v2, u2)), sn2: sigmoid(dot(v2, n2)), loss2: -Math.log(sigmoid(dot(v2, u2))) - Math.log(1 - sigmoid(dot(v2, n2))) };
-}
-export const W2V = { v: [0.2, -0.1, 0.4], u: [0.1, 0.3, -0.2], n: [0.3, -0.2, 0.5], lr: 0.5 };
-
 /** A real, tiny skip-gram with negative sampling, trained on first use (embCos) on a toy corpus where cat and dog, and milk and water, share contexts. */
 export const CORPUS = [
   "the cat drinks milk", "the dog drinks water", "the cat drinks water", "the dog drinks milk",
@@ -172,8 +155,6 @@ export const trainW2V = (window = W2V_CFG.window, snaps: number[] = []) => {
   }
   return { vocab, vec: (w: string) => V[id.get(w)!], at: (e: number, w: string) => snap.get(e)![id.get(w)!] };
 };
-/** Training pairs in one pass over the corpus, counted without training. */
-export const W2V_PAIRS = CORPUS.map(tokens).flatMap((s) => skipPairs(s, W2V_CFG.window)).length;
 export const SHOW = ["cat", "dog", "milk", "water"];
 let embCosCache: number[][] | undefined;
 /** Cosine grid over SHOW from the toy run. Trained on first call (about 27 ms), so pages that never show it never pay. */

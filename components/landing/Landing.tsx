@@ -23,7 +23,7 @@ const Playground = dynamic(() => import("../other/playground/Playground"), { ssr
 const WRAP = "mx-auto max-w-[1152px] px-4 sm:px-6";
 
 // pixel sizes of the screenshots, so the page does not shift as they load
-const SIZE = { today: [2560, 1600], playground: [1834, 980], story: [1374, 1024] };
+const SIZE = { today: [2560, 1600], playground: [2092, 992], story: [1632, 1036] };
 
 /** A real screenshot of the app in the visitor's theme (tools/landing_shots.mjs takes both). */
 function Shot({ name, alt, eager = false }: { name: keyof typeof SIZE; alt: string; eager?: boolean }) {
@@ -149,7 +149,7 @@ export function Landing() {
             </div>
             <div className="w-28 max-lg:order-first lg:w-full"><LogoMetal /></div>
           </div>
-          <div className="mt-12 sm:mt-16"><Shot name="today" eager alt="The Today page: a timeline to placement day, the next problem to solve and today's LeetCode and SQL lists." /></div>
+          <div className="mt-12 sm:mt-16"><Shot name="today" eager alt="The Today page: the next problem to solve, today's LeetCode and SQL lists, and this week." /></div>
         </section>
 
         <Rows title="Step through a real solution" text={`All ${F.visualised} LeetCode questions have a visualiser like this one, beside a solution in C++ and Python. Pause it, drag the slider or switch question.`}>

@@ -1,6 +1,7 @@
 // Interactive walk-throughs for the aptitude chapters (see flows-play.ts). Every number is computed from the learner's values.
 import { PlayError, type PlayFlow } from "./flows-play-types.ts";
-import type { Bar, Flow, FlowTone, GridTable } from "./flows.ts";
+import type { Bar, Flow, FlowTone, GridTable, SceneTone, Shape } from "./flows.ts";
+import { text } from "./scene-kit.ts";
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 /** "7/2" style fraction in lowest terms, or a whole number. */
@@ -12,23 +13,6 @@ const n4 = (x: number) => (Math.round(x * 1e4) / 1e4).toLocaleString("en-IN", { 
 const signed = (x: number) => (x < 0 ? `−${n2(-x)}` : `+${n2(x)}`);
 const sup = (k: number) => String(k).replace(/\d/g, (d) => "⁰¹²³⁴⁵⁶⁷⁸⁹"[+d]);
 const fact = (k: number): number => (k < 2 ? 1 : k * fact(k - 1));
-
-/** A and B working together: the LCM of their days is the whole job in units, so every number stays whole. */
-function workTogether(v: Record<string, number>): Flow {
-  const a = v.a, b = v.b;
-  if (a === b) throw new PlayError("Pick two different numbers of days, so the two rates differ.");
-  const L = (a * b) / gcd(a, b), ra = L / a, rb = L / b, together = frac(L, ra + rb);
-  const day = (k: number) => Math.min(L, k * (ra + rb));
-  const days = Math.ceil(L / (ra + rb));
-  return { kind: "bars", title: `A alone: ${a} days, B alone: ${b} days`, max: L, format: (x) => `${Math.round(x * 100) / 100}`, steps: [
-    { note: `Call the whole job ${L} units: the LCM of ${a} and ${b}, so both daily rates are whole numbers.`, bars: [{ label: "A in a day", value: 0 }, { label: "B in a day", value: 0 }, { label: "done so far", value: 0 }] },
-    { note: `A does ${L} / ${a} = ${ra} units a day.`, tone: "hot", bars: [{ label: "A in a day", value: ra, tone: "hot" }, { label: "B in a day", value: 0 }, { label: "done so far", value: 0 }] },
-    { note: `B does ${L} / ${b} = ${rb} units a day.`, tone: "hot", bars: [{ label: "A in a day", value: ra }, { label: "B in a day", value: rb, tone: "hot" }, { label: "done so far", value: 0 }] },
-    { note: `Together they do ${ra} + ${rb} = ${ra + rb} units a day.`, bars: [{ label: "A in a day", value: ra }, { label: "B in a day", value: rb }, { label: "done so far", value: day(1) }] },
-    ...(days > 2 ? [{ note: `After 2 days: ${day(2)} of ${L} units.`, bars: [{ label: "A in a day", value: ra }, { label: "B in a day", value: rb }, { label: "done so far", value: day(2) }] }] : []),
-    { note: `Days together = ${L} / ${ra + rb} = ${together}. Faster than either alone, as it must be.`, tone: "ok" as const, bars: [{ label: "A in a day", value: ra }, { label: "B in a day", value: rb }, { label: "done so far", value: L, tone: "ok" as const }] },
-  ] };
-}
 
 /** HCF and LCM from a table of prime powers: lowest power of each prime for the HCF, highest for the LCM. */
 function hcfLcm(v: Record<string, number>): Flow {
@@ -49,23 +33,6 @@ function hcfLcm(v: Record<string, number>): Flow {
     { note: h === 1 ? `For the HCF take each prime at its lowest power. No prime is in both, so the HCF is 1.` : `For the HCF take each prime at its lowest power: ${spell(lo)} = ${h}.`, tone: "hot", tables: [table([cells(ea), cells(eb), cells(lo), blank], { "2": "hot" })] },
     { note: `For the LCM take each prime at its highest power: ${spell(hi)} = ${l}.`, tone: "hot", tables: [table([cells(ea), cells(eb), cells(lo), cells(hi)], { "2": "ok", "3": "hot" })] },
     { note: `HCF is ${h} and LCM is ${l}. Check: ${h} × ${l} = ${h * l}, which is ${a} × ${b}.`, tone: "ok", tables: [table([cells(ea), cells(eb), cells(lo), cells(hi)], { "2": "ok", "3": "ok" })] },
-  ] };
-}
-
-/** Mark up on the cost price, then a discount on the marked price; profit is always measured on the cost. */
-function markupDiscount(v: Record<string, number>): Flow {
-  const { cp, m, d } = v;
-  const mp = (cp * (100 + m)) / 100, sp = (mp * (100 - d)) / 100;
-  if (!Number.isInteger(sp)) throw new PlayError("The selling price comes out in paise. Move the cost or the discount by a step.");
-  const gain = sp - cp, pct = (gain / cp) * 100, label = gain < 0 ? "loss" : "profit";
-  const bars = (c: number, mk: number, s: number, g: number, tone?: Record<number, FlowTone>): Bar[] =>
-    [["cost", c], ["marked", mk], ["selling", s], [label, g]].map(([lb, val], i) => ({ label: lb as string, value: val as number, tone: tone?.[i] }));
-  return { kind: "bars", title: `Cost ${inr(cp)}, marked up ${m}%, then ${d}% off`, max: Math.max(mp, cp), format: (x) => inr(Math.round(x)), steps: [
-    { note: `The shop buys the item for ${inr(cp)}. Every profit or loss percent is measured on this cost price.`, bars: bars(cp, 0, 0, 0, { 0: "hot" }) },
-    { note: `It marks the price up ${m}%: ${inr(cp)} × ${100 + m}/100 = ${inr(mp)}.`, tone: "hot", bars: bars(cp, mp, 0, 0, { 1: "hot" }) },
-    { note: `The ${d}% discount is on the marked price, not the cost: ${inr(mp)} × ${100 - d}/100 = ${inr(sp)}.`, tone: "warn", bars: bars(cp, mp, sp, 0, { 2: "warn" }) },
-    { note: gain === 0 ? `Selling price equals cost, so there is no profit and no loss.` : `${label === "loss" ? "Loss" : "Profit"} = ${inr(sp)} − ${inr(cp)} = ${inr(Math.abs(gain))}.`, tone: gain < 0 ? "bad" : undefined, bars: bars(cp, mp, sp, Math.abs(gain), { 3: gain < 0 ? "bad" : "hot" }) },
-    { note: `${label === "loss" ? "Loss" : "Profit"} percent = ${n2(Math.abs(gain))} / ${n2(cp)} × 100 = ${n2(Math.abs(pct))}%. The shortcut ${m} − ${d} − ${m} × ${d}/100 gives ${signed(m - d - (m * d) / 100)}% too.`, tone: "ok", bars: bars(cp, mp, sp, Math.abs(gain), { 3: gain < 0 ? "bad" : "ok" }) },
   ] };
 }
 
@@ -96,56 +63,28 @@ function compoundInterest(v: Record<string, number>): Flow {
   ] };
 }
 
-/** Partnership: profit is shared in the ratio of capital × months. */
-function partnership(v: Record<string, number>): Flow {
-  const { a, b, k } = v, profit = 54000, ma = 12, mb = 12 - k, xa = a * ma, xb = b * mb, g = gcd(xa, xb), pa = xa / g, pb = xb / g;
-  const raw = (profit * pa) / (pa + pb), exact = Number.isInteger(raw), sa = Math.round(raw * 100) / 100, sb = profit - sa;
-  const table = (cols: number, tones?: Record<string, FlowTone>): GridTable => {
-    const row = (cap: number, mo: number, x: number, part: number, share: number) => [n2(cap), mo, n2(x), part, n2(share)].map((c, i) => (i < cols ? c : ""));
-    return { head: ["capital ₹", "months", "product", "parts", "share ₹"], rowHead: ["A", "B"], rows: [row(a, ma, xa, pa, sa), row(b, mb, xb, pb, sb)], tones };
-  };
-  return { kind: "grid", title: `A puts in ${inr(a)}, B puts in ${inr(b)}${k ? ` after ${k} ${k === 1 ? "month" : "months"}` : ""}`, steps: [
-    { note: k === 0 ? `A invests ${inr(a)} and B invests ${inr(b)}, both for all 12 months.` : `A invests ${inr(a)} for all 12 months. B joins after ${k} ${k === 1 ? "month" : "months"}, so B's money works for ${mb} ${mb === 1 ? "month" : "months"}.`, tables: [table(2, { ":1": "hot" })] },
-    { note: `Profit is shared by capital × months: A has ${n2(a)} × 12 = ${n2(xa)} and B has ${n2(b)} × ${mb} = ${n2(xb)}.`, tone: "hot", tables: [table(3, { ":2": "hot" })] },
-    { note: `Divide both by ${n2(g)}: the profit ratio A : B is ${pa} : ${pb}, so the profit splits into ${pa + pb} parts.`, tone: "hot", tables: [table(4, { ":3": "hot" })] },
-    { note: `The year's profit is ${inr(profit)}. A gets ${pa}/${pa + pb} of it${exact ? "" : ", to the nearest paisa"}: ${inr(sa)}.`, tables: [table(5, { "0:4": "hot" })] },
-    { note: `B gets the other ${pb}/${pa + pb}: ${inr(sb)}. Check: ${inr(sa)} + ${inr(sb)} = ${inr(profit)}.`, tone: "ok", tables: [table(5, { ":4": "ok" })] },
-  ] };
-}
-
-/** Ages: write both ages from today's ratio as ax and bx, shift both by n years, solve for x. */
-function ages(v: Record<string, number>): Flow {
-  const { f, s, n } = v;
-  if (f - s < 15) throw new PlayError("Make the parent at least 15 years older than the child.");
-  const g0 = gcd(f, s), a = f / g0, b = s / g0, g1 = gcd(f + n, s + n), c = (f + n) / g1, d = (s + n) / g1;
-  const tx = (k: number) => (k === 1 ? "x" : `${k}x`), times = (k: number, e: string) => (k === 1 ? e : `${k}(${e})`);
-  const lhs = d * a - c * b, rhs = c * n - d * n, x = rhs / lhs;
-  const table = (now: string[], later: string[], tones?: Record<string, FlowTone>): GridTable => ({ head: ["now", `in ${n} years`], rowHead: ["parent", "child", "gap"], rows: now.map((v0, i) => [v0, later[i]]), tones });
-  const nowX = [tx(a), tx(b), tx(a - b)], laterX = [`${tx(a)} + ${n}`, `${tx(b)} + ${n}`, tx(a - b)], none = ["", "", ""];
-  return { kind: "grid", title: `Ratio ${a} : ${b} now, ${c} : ${d} in ${n} years`, steps: [
-    { note: `The ages are in the ratio ${a} : ${b} now, so write them as ${tx(a)} and ${tx(b)}. The gap is ${tx(a - b)}.`, tables: [table(nowX, none, { ":0": "hot" })] },
-    { note: `In ${n} years both are ${n} years older: ${tx(a)} + ${n} and ${tx(b)} + ${n}. The gap stays ${tx(a - b)}.`, tables: [table(nowX, laterX, { ":1": "hot" })] },
-    { note: `Then the ratio is ${c} : ${d}, so ${times(d, `${tx(a)} + ${n}`)} = ${times(c, `${tx(b)} + ${n}`)}.`, tone: "hot", tables: [table(nowX, laterX, { "0:1": "hot", "1:1": "hot" })] },
-    { note: `Expand: ${tx(d * a)} + ${d * n} = ${tx(c * b)} + ${c * n}, so ${lhs === 1 ? `x = ${x}` : `${tx(lhs)} = ${rhs} and x = ${x}`}.`, tone: "hot", tables: [table(nowX, laterX, { "0:1": "hot", "1:1": "hot" })] },
-    { note: `Parent ${f}, child ${s}. Check: in ${n} years ${f + n} : ${s + n} = ${c} : ${d}, and the gap is ${f - s} both times.`, tone: "ok", tables: [table([f, s, f - s].map(String), [f + n, s + n, f - s].map(String), { "2": "ok" })] },
-  ] };
-}
-
 /** Two trains crossing: the distance is both lengths, the speed is the relative speed. */
 function trains(v: Record<string, number>): Flow {
-  const { l1, v1, v2 } = v, l2 = 100, m1 = (v1 * 5) / 18, m2 = (v2 * 5) / 18, dist = l1 + l2, close = m1 + m2, gain = Math.abs(m1 - m2);
-  const fast = m1 >= m2 ? 0 : 1;
-  return { kind: "lanes", title: `Train A: ${l1} m at ${v1} km/h, train B: ${l2} m at ${v2} km/h`, lanes: ["train A", "train B"], steps: [
-    { from: 0, to: 0, label: `${l1} m at ${v1} km/h`, note: `Train A is ${l1} m long at ${v1} km/h. Times 5/18 turns that into ${n2(m1)} m/s.` },
-    { from: 1, to: 1, label: `${l2} m at ${v2} km/h`, note: `Train B is ${l2} m long at ${v2} km/h, which is ${n2(m2)} m/s.` },
-    { from: 0, to: 1, label: `closing at ${n2(close)} m/s`, tone: "hot", note: `Heading towards each other, the gap closes at ${n2(m1)} + ${n2(m2)} = ${n2(close)} m/s: add the speeds.` },
-    { from: 1, to: 0, label: `cover ${dist} m`, note: `From the fronts meeting to the tails parting, they cover both lengths: ${l1} + ${l2} = ${dist} m.` },
-    { from: 0, to: 1, label: `cross in ${n2(dist / close)} s`, tone: "ok", note: `Time to cross = ${dist} / ${n2(close)} = ${n2(dist / close)} seconds.` },
+  const { l1, v1, v2 } = v, l2 = 100, m1 = (v1 * 5) / 18, m2 = (v2 * 5) / 18, dist = l1 + l2, close = m1 + m2, gain = Math.abs(m1 - m2), aFast = m1 >= m2;
+  // both trains to scale on two tracks: `front` is where a train's front is, `dir` the way it faces
+  const k = 190 / dist, A = l1 * k, B = l2 * k;
+  const train = (id: string, front: number, dir: number, len: number, y: number, name: string, speed: number, tone: SceneTone): Shape[] => {
+    const x = dir > 0 ? front - len : front;
+    return [{ t: "line", id: `${id}rail`, x1: 12, y1: y + 20, x2: 468, y2: y + 20, tone: "muted", w: 2 }, { t: "rect", id, x, y: y - 16, w: len, h: 32, tone, fill: 40, edge: true },
+      text(`${id}n`, x + len / 2, y, name, "ink", 17, true), text(`${id}v`, x + len / 2, y - 32, `${n2(speed)} m/s`, tone, 16)];
+  };
+  const both = (fa: number, fb: number, dirB: number, tone: SceneTone, extra: Shape[] = []) => [...train("a", fa, 1, A, 60, "A", m1, "hot"), ...train("b", fb, dirB, B, 150, "B", m2, tone), ...extra];
+  const span = (from: number, to: number, s: string, tone: SceneTone): Shape[] => [{ t: "line", id: "span", x1: from, y1: 196, x2: to, y2: 196, tone, w: 4 }, text("spant", (from + to) / 2, 216, s, tone, 18, true)];
+  const back = aFast ? [240 - B, 240] : [240, 240 - A], past = aFast ? [240 + A, 240] : [240, 240 + B];   // [front of A, front of B] as an overtake starts and ends
+  return { kind: "scene", height: 234, title: `Train A: ${l1} m at ${v1} km/h, train B: ${l2} m at ${v2} km/h`, steps: [
+    { note: `Times 5/18 turns km/h into m/s: A does ${n2(m1)} m/s and B does ${n2(m2)} m/s.`, shapes: both(A + 14, 466 - B, -1, "warn") },
+    { note: `They head towards each other, so the gap closes at ${n2(m1)} + ${n2(m2)} = ${n2(close)} m/s: add the speeds.`, tone: "hot", shapes: both(240, 240, -1, "warn", span(240 - A, 240 + B, `${l1} + ${l2} = ${dist} m still to pass`, "hot")) },
+    { note: `From the fronts meeting to the tails parting, they cover both lengths, ${dist} m. Time to cross = ${dist} / ${n2(close)} = ${n2(dist / close)} seconds.`, tone: "ok", shapes: both(240 + (A * m1 + B * m1) / close, 240 + (A * m1 + B * m1) / close - A - B, -1, "warn", [text("spant", 240, 210, `crossed in ${n2(dist / close)} s`, "ok", 18, true)]) },
     ...(gain === 0
-      ? [{ from: 0, to: 0, label: "same way: never passes", tone: "warn" as const, note: "Going the same way at the same speed, the gap never closes, so neither train passes the other." }]
+      ? [{ note: "Going the same way at the same speed, the gap never closes, so neither train passes the other.", tone: "warn" as const, shapes: both(200, 380, 1, "warn", [text("spant", 240, 210, "same way, same speed", "warn", 18, true)]) }]
       : [
-        { from: fast, to: 1 - fast, label: `same way: ${n2(gain)} m/s`, tone: "warn" as const, note: `Going the same way, subtract the speeds: the faster train gains only ${n2(Math.max(m1, m2))} − ${n2(Math.min(m1, m2))} = ${n2(gain)} m/s.` },
-        { from: fast, to: 1 - fast, label: `overtake in ${n2(dist / gain)} s`, tone: "ok" as const, note: `Overtaking covers the same ${dist} m, so it takes ${dist} / ${n2(gain)} = ${n2(dist / gain)} seconds.` },
+        { note: `Going the same way, subtract the speeds: the faster train gains only ${n2(Math.max(m1, m2))} − ${n2(Math.min(m1, m2))} = ${n2(gain)} m/s.`, tone: "warn" as const, shapes: both(back[0], back[1], 1, "warn", [text("spant", 240, 210, `${aFast ? "A" : "B"} gains ${n2(gain)} m/s`, "warn", 18, true)]) },
+        { note: `Overtaking covers the same ${dist} m, so it takes ${dist} / ${n2(gain)} = ${n2(dist / gain)} seconds.`, tone: "ok" as const, shapes: both(past[0], past[1], 1, "warn", [text("spant", 240, 210, `past in ${n2(dist / gain)} s`, "ok", 18, true)]) },
       ]),
   ] };
 }
@@ -154,15 +93,26 @@ function trains(v: Record<string, number>): Flow {
 function boats(v: Record<string, number>): Flow {
   const { b, s, d } = v;
   if (s >= b) throw new PlayError("The boat could never go upstream. Make the boat faster than the stream.");
-  const D = b + s, U = b - s, td = d / D, tu = d / U;
-  return { kind: "lanes", title: `Boat ${b} km/h, stream ${s} km/h, ${d} km each way`, lanes: ["upstream town", "downstream town"], steps: [
-    { from: 0, to: 0, label: `boat: ${b} km/h`, note: `In still water the boat goes ${b} km/h. That is its own speed, b.` },
-    { from: 0, to: 0, label: `stream: ${s} km/h`, note: `The river flows at ${s} km/h towards the downstream town. A floating log would move at this speed.` },
-    { from: 0, to: 1, label: `down: ${b} + ${s} = ${D} km/h`, tone: "hot", note: `Going downstream the stream helps: ${b} + ${s} = ${D} km/h.` },
-    { from: 1, to: 1, label: `${d} km in ${n2(td)} h`, note: `Time downstream = ${d} / ${D} = ${n2(td)} hours.` },
-    { from: 1, to: 0, label: `up: ${b} − ${s} = ${U} km/h`, tone: "warn", note: `Coming back upstream the stream holds it back: ${b} − ${s} = ${U} km/h.` },
-    { from: 0, to: 0, label: `${d} km in ${n2(tu)} h`, note: `Time upstream = ${d} / ${U} = ${n2(tu)} hours, longer than going down.` },
-    { from: 0, to: 0, label: `round trip ${n2(td + tu)} h`, tone: "ok", note: `The round trip takes ${n2(td)} + ${n2(tu)} = ${n2(td + tu)} hours. Check: (${D} + ${U}) / 2 = ${b} is the boat, and (${D} − ${U}) / 2 = ${s} is the stream.` },
+  const D = b + s, U = b - s, td = d / D, tu = d / U, k = 150 / D;
+  // the river flows left to right; under it, the speeds as arrows laid end to end
+  const arrow = (id: string, from: number, to: number, y: number, label: string, tone: SceneTone): Shape[] => {
+    const w = to > from ? -9 : 9;
+    return [{ t: "line", id, x1: from, y1: y, x2: to, y2: y, tone, w: 5 }, { t: "path", id: `${id}h`, pts: [to + w, y - 7, to, y, to + w, y + 7], tone, w: 5 }, text(`${id}t`, (from + to) / 2, y + 22, label, tone, 16, true)];
+  };
+  const river = (at: number, tone: SceneTone, extra: Shape[] = []): Shape[] => [
+    { t: "rect", id: "water", x: 20, y: 40, w: 440, h: 74, tone: "hot", fill: 14 },
+    ...[0, 1, 2, 3].map((i): Shape => ({ t: "path", id: `wave${i}`, pts: [60 + i * 104, 100, 70 + i * 104, 95, 80 + i * 104, 100, 90 + i * 104, 95, 100 + i * 104, 100], tone: "muted", w: 2 })),
+    text("up", 66, 20, "upstream", "muted", 17), text("down", 404, 20, "downstream", "muted", 17),
+    { t: "path", id: "hull", pts: [at - 30, 66, at + 30, 66, at + 20, 84, at - 20, 84, at - 30, 66], tone, w: 4 }, { t: "path", id: "sail", pts: [at, 66, at, 46, at + 16, 62, at, 62], tone, w: 3 }, ...extra,
+  ];
+  const X = 165;
+  return { kind: "scene", height: 226, title: `Boat ${b} km/h, stream ${s} km/h, ${d} km each way`, steps: [
+    { note: `In still water the boat goes ${b} km/h. The river flows at ${s} km/h towards the downstream town: a floating log would move at that speed.`, shapes: river(66, "ink", [...arrow("boat", X, X + b * k, 140, `boat ${b}`, "ink"), ...arrow("flow", X, X + s * k, 190, `stream ${s}`, "hot")]) },
+    { note: `Going downstream the stream helps: ${b} + ${s} = ${D} km/h.`, tone: "hot", shapes: river(240, "hot", [...arrow("boat", X, X + b * k, 140, `boat ${b}`, "ink"), ...arrow("flow", X + b * k, X + D * k, 140, `+ ${s}`, "hot"), ...arrow("sum", X, X + D * k, 190, `${D} km/h`, "hot")]) },
+    { note: `Time downstream = ${d} / ${D} = ${n2(td)} hours.`, shapes: river(408, "ink", [text("tt", 240, 160, `${d} km in ${n2(td)} h`, "ink", 20, true)]) },
+    { note: `Coming back upstream the stream holds it back: ${b} − ${s} = ${U} km/h.`, tone: "warn", shapes: river(240, "warn", [...arrow("boat", X + D * k, X + D * k - b * k, 140, `boat ${b}`, "ink"), ...arrow("flow", X + D * k - b * k, X + D * k - U * k, 190, `− ${s}`, "hot"), ...arrow("sum", X + D * k, X + D * k - U * k, 190, `${U} km/h`, "warn")]) },
+    { note: `Time upstream = ${d} / ${U} = ${n2(tu)} hours, longer than going down.`, shapes: river(66, "ink", [text("tt", 240, 160, `${d} km in ${n2(tu)} h`, "ink", 20, true)]) },
+    { note: `The round trip takes ${n2(td)} + ${n2(tu)} = ${n2(td + tu)} hours. Check: (${D} + ${U}) / 2 = ${b} is the boat, and (${D} − ${U}) / 2 = ${s} is the stream.`, tone: "ok", shapes: river(66, "ok", [text("tt", 240, 160, `there and back: ${n2(td + tu)} h`, "ok", 20, true)]) },
   ] };
 }
 
@@ -170,18 +120,23 @@ function boats(v: Record<string, number>): Flow {
 function rectangle(v: Record<string, number>): Flow {
   const { l, b, p } = v;
   if (p === 0) throw new PlayError("Move the change off 0% so the sides actually change.");
-  const k = (100 + p) / 100, l2 = l * k, b2 = b * k, per = 2 * (l + b), area = l * b, areaPct = 2 * p + (p * p) / 100;
-  const before = [l, b, per, area].map(n2), after = [l2, b2, 2 * (l2 + b2), l2 * b2].map(n4), change = [p, p, p, areaPct].map((x) => `${signed(x)}%`);
-  /** the first `shown` rows get their after and change columns */
-  const table = (shown: number, tones?: Record<string, FlowTone>): GridTable => ({ head: ["before", "after", "change"], rowHead: ["length", "breadth", "perimeter", "area"],
-    rows: before.map((x, i) => (i < shown ? [x, after[i], change[i]] : [x, "", ""])), tones });
+  const k = (100 + p) / 100, l2 = l * k, b2 = b * k, per = 2 * (l + b), area = l * b, areaPct = 2 * p + (p * p) / 100, per2 = n4(2 * (l2 + b2)), area2 = n4(l2 * b2);
   const up = p > 0 ? "up" : "down", pp = p < 0 ? `(−${-p})` : `${p}`;
-  return { kind: "grid", title: `A ${l} m by ${b} m rectangle, every side ${up} ${Math.abs(p)}%`, steps: [
-    { note: `Perimeter = 2(${l} + ${b}) = ${per} m and area = ${l} × ${b} = ${area} m².`, tables: [table(0, { ":0": "hot" })] },
-    { note: `Every side goes ${up} ${Math.abs(p)}%, so each is multiplied by ${n2(k)}: ${n2(l2)} m and ${n2(b2)} m.`, tone: "hot", tables: [table(2, { "0:1": "hot", "1:1": "hot" })] },
-    { note: `The perimeter is a length too, so it also changes by ${signed(p)}%: 2(${n2(l2)} + ${n2(b2)}) = ${after[2]} m.`, tables: [table(3, { "2": "hot" })] },
-    { note: `Area multiplies two lengths, so it is multiplied by ${n2(k)} × ${n2(k)} = ${n4(k * k)}: ${n2(l2)} × ${n2(b2)} = ${after[3]} m².`, tone: "hot", tables: [table(4, { "3": "hot" })] },
-    { note: `Area change = 2 × ${pp} + ${pp} × ${pp} / 100 = ${signed(areaPct)}%, whatever the starting sides were.`, tone: "ok", tables: [table(4, { "3:2": "ok", "2:2": "ok" })] },
+  // both rectangles share a corner, so what was added (or lost) is the strip between them
+  const z = Math.min(300 / (l * Math.max(1, k)), 190 / (b * Math.max(1, k))), X = 90, Y = 40, w1 = l * z, h1 = b * z, w2 = w1 * k, h2 = h1 * k, w = Math.max(w1, w2), h = Math.max(h1, h2);
+  const draw = (after: boolean, inside: string, tone: SceneTone, side: SceneTone = "ink", edge = false): Shape[] => [
+    ...(after ? [{ t: "rect", id: "new", x: X, y: Y, w: w2, h: h2, tone, fill: 26, edge: true } as Shape] : []),
+    { t: "rect", id: "old", x: X, y: Y, w: w1, h: h1, tone: "ink", fill: after ? 0 : 8, edge: true },
+    ...(edge ? [{ t: "path", id: "edge", pts: [X, Y, X + w2, Y, X + w2, Y + h2, X, Y + h2, X, Y], tone, w: 6 } as Shape] : []),
+    text("l", X + w / 2, 18, after ? `${l} to ${n2(l2)} m` : `${l} m`, side, 17, true), text("b", 44, Y + h / 2 - 11, after ? `${b} to` : `${b} m`, side, 17, true), ...(after ? [text("b2", 44, Y + h / 2 + 11, `${n2(b2)} m`, side, 17, true)] : []),
+    text("in", 240, Y + h + 26, inside, tone, 20, true),
+  ];
+  return { kind: "scene", height: Y + h + 46, title: `A ${l} m by ${b} m rectangle, every side ${up} ${Math.abs(p)}%`, steps: [
+    { note: `Perimeter = 2(${l} + ${b}) = ${per} m and area = ${l} × ${b} = ${area} m².`, shapes: draw(false, `area ${area} m²`, "ink") },
+    { note: `Every side goes ${up} ${Math.abs(p)}%, so each is multiplied by ${n2(k)}: ${n2(l2)} m and ${n2(b2)} m.`, tone: "hot", shapes: draw(true, `sides × ${n2(k)}`, "hot", "hot") },
+    { note: `The perimeter is a length too, so it also changes by ${signed(p)}%: 2(${n2(l2)} + ${n2(b2)}) = ${per2} m.`, shapes: draw(true, `perimeter ${signed(p)}%`, "warn", "ink", true) },
+    { note: `Area multiplies two lengths, so it is multiplied by ${n2(k)} × ${n2(k)} = ${n4(k * k)}: ${n2(l2)} × ${n2(b2)} = ${area2} m².`, tone: "hot", shapes: draw(true, `area ${area2} m²`, "hot") },
+    { note: `Area change = 2 × ${pp} + ${pp} × ${pp} / 100 = ${signed(areaPct)}%, whatever the starting sides were.`, tone: "ok", shapes: draw(true, `area ${signed(areaPct)}%`, "ok") },
   ] };
 }
 
@@ -193,43 +148,28 @@ function triangle(v: Record<string, number>): Flow {
   const big = Math.max(...ang), at = names.filter((_, i) => ang[i] === big);
   const kind = big === 90 ? "right" : big > 90 ? "obtuse" : "acute";
   const equal = new Set(ang).size === 2 ? " Two angles are equal, so the sides opposite them are equal: it is isosceles." : "";
-  const table = (inside: string[], outside: string[], tones?: Record<string, FlowTone>): GridTable => ({ head: names, rowHead: ["inside", "outside"], rows: [inside, outside], tones });
-  const ins = ang.map(deg), outs = out.map(deg), none = ["", "", ""];
+  // A and B on the base, C above it by the sine rule, scaled to fit
+  const rad = Math.PI / 180, side = Math.sin(B * rad) / Math.sin(C * rad), cx = side * Math.cos(A * rad), cy = side * Math.sin(A * rad);
+  const left = Math.min(0, cx), wide = Math.max(1, cx) - left, k = Math.min(330 / wide, 190 / cy), X = (q: number) => 240 + (q - left - wide / 2) * k, H = cy * k;
+  const pt = [[X(0), 44 + H], [X(1), 44 + H], [X(cx), 44]] as const, mx = (pt[0][0] + pt[1][0] + pt[2][0]) / 3, my = (pt[0][1] + pt[1][1] + pt[2][1]) / 3;
+  /** `show` is the label at each corner, "" for none; `o` marks which outside angles are drawn. */
+  const draw = (show: string[], tones: (SceneTone | undefined)[], outs: boolean[] = [], total = ""): Shape[] => [
+    { t: "path", id: "tri", pts: [...pt[0], ...pt[1], ...pt[2], ...pt[0]], w: 4 },
+    ...outs.flatMap((on, i): Shape[] => { if (!on) return []; const from = pt[i === 1 ? 0 : 1], [x, y] = pt[i], q = Math.hypot(x - from[0], y - from[1]) || 1, ex = x + ((x - from[0]) / q) * 46, ey = y + ((y - from[1]) / q) * 46; return [{ t: "line", id: `ext${i}`, x1: x, y1: y, x2: ex, y2: ey, tone: "hot", dash: true, w: 3 }, text(`out${i}`, i === 2 ? ex - 26 : ex, i === 2 ? ey + 6 : ey - 18, `${out[i]}°`, "hot", 17, true)]; }),
+    ...pt.flatMap(([x, y], i): Shape[] => { const q = Math.hypot(x - mx, y - my) || 1; return [{ t: "dot", id: `p${i}`, x, y, r: 7, tone: tones[i] ?? "ink" }, text(`a${i}`, Math.max(46, Math.min(434, i === 2 && outs[2] ? x + 44 : x + ((x - mx) / q) * 34)), i === 2 ? 18 : y + 28, show[i], tones[i] ?? "ink", 19, true)]; }),
+    ...(total ? [text("total", 240, 44 + H + 60, total, "hot", 18, true)] : []),
+  ];
+  const ins = names.map((n, i) => `${n} ${deg(ang[i])}`);
   const last = kind === "right"
     ? `${at[0]} = 90°, so it is a right triangle. The side opposite ${at[0]} is the hypotenuse, and Pythagoras holds: the squares of the other two sides add to its square.`
     : at.length === 3 ? "All three angles are 60°, so the triangle is acute and equilateral: all three sides are equal."
     : `The largest angle${at.length > 1 ? "s are" : " is"} ${at.join(" and ")} = ${big}°, ${kind === "obtuse" ? "over" : "under"} 90°, so the triangle is ${kind}. The longest side is opposite ${at.length > 1 ? "those angles" : at[0]}.`;
-  return { kind: "grid", title: `A triangle with A = ${A}° and B = ${B}°`, steps: [
-    { note: `Two angles are given: A = ${A}° and B = ${B}°. The third, C, is unknown.`, tables: [table([deg(A), deg(B), "?"], none)] },
-    { note: `The angles of a triangle add to 180°, so C = 180 − ${A} − ${B} = ${C}°.`, tone: "hot", tables: [table(ins, none, { "0:2": "hot" })] },
-    { note: `The outside angle at A is 180 − ${A} = ${out[0]}°, the same as the two far angles B + C = ${B} + ${C}.`, tone: "hot", tables: [table(ins, [outs[0], "", ""], { "1:0": "hot", "0:1": "hot", "0:2": "hot" })] },
-    { note: `Likewise the outside angles at B and C are ${out[1]}° and ${out[2]}°. All three outside angles add to 360°.`, tables: [table(ins, outs, { "1": "hot" })] },
-    { note: last + equal, tone: "ok", tables: [table(ins, outs, Object.fromEntries(at.map((n) => [`0:${names.indexOf(n)}`, "ok" as const])))] },
-  ] };
-}
-
-/** Arrangements of a word with repeated letters: n! over the factorial of each repeat count. */
-function arrangements(v: Record<string, number>): Flow {
-  const counts = [["A", v.a], ["B", v.b], ["C", v.c]].filter(([, c]) => (c as number) > 0) as [string, number][];
-  const n = counts.reduce((s, [, c]) => s + c, 0), total = fact(n);
-  const word = counts.flatMap(([ch, c]) => Array.from({ length: c }, (_, i) => ({ ch, i: i + 1, c })));
-  const subs = "₀₁₂₃₄₅₆₇₈₉", rep1 = counts.find(([, c]) => c > 1)?.[0];
-  const letters = (plainUpTo: number) => [word.map((w) => (counts.findIndex(([ch]) => ch === w.ch) < plainUpTo || w.c === 1 ? w.ch : `${w.ch}${subs[w.i]}`))];
-  const cols = (ch: string) => Object.fromEntries(word.map((w, i) => [w.ch === ch ? `:${i}` : "", "hot" as const]).filter(([k]) => k));
-  const head = ["all", ...counts.map(([ch]) => `${ch}'s`), "ways"];
-  let left = total;
-  const after: number[] = counts.map(([, c]) => (left /= fact(c)));
-  const calc = (first: string, done: number, tones?: Record<string, FlowTone>): GridTable => ({ head, rows: [[first, ...counts.map(([, c], i) => (i < done ? `÷ ${c}!` : "")), done === counts.length ? String(left) : ""]], tones });
-  const spell = counts.map(([ch, c]) => `${c} ${ch}${c > 1 ? "'s" : ""}`).join(", ");
-  return { kind: "grid", title: `Arranging ${word.map((w) => w.ch).join("")}`, steps: [
-    { note: `The word ${word.map((w) => w.ch).join("")} has ${n} letters: ${spell}.`, tables: [{ label: "letters", rows: letters(counts.length) }, calc(`${n}!`, 0)] },
-    { note: `Pretend every letter is different${rep1 ? `, with tags like ${rep1}₁ and ${rep1}₂` : ", as they already are here"}. Then there are ${n}! = ${total} orders.`, tone: "hot", tables: [{ label: "letters", rows: letters(0) }, calc(String(total), 0)] },
-    ...counts.map(([ch, c], i) => ({
-      note: c === 1 ? `There is only one ${ch}, so it causes no repeats: divide by 1! = 1.` : `Swapping the ${c} ${ch}'s among themselves gives the same word, ${c}! = ${fact(c)} ways, so divide: ${i === 0 ? total : after[i - 1]} / ${fact(c)} = ${after[i]}.`,
-      tone: c > 1 ? ("hot" as const) : undefined,
-      tables: [{ label: "letters", rows: letters(i + 1), tones: cols(ch) }, calc(String(total), i + 1)],
-    })),
-    { note: `Arrangements = ${n}! / (${counts.map(([, c]) => `${c}!`).join(" × ")}) = ${total} / ${counts.reduce((s, [, c]) => s * fact(c), 1)} = ${left}.`, tone: "ok" as const, tables: [{ label: "letters", rows: letters(counts.length) }, calc(String(total), counts.length, { [`0:${counts.length + 1}`]: "ok" })] },
+  return { kind: "scene", height: 44 + H + 78, title: `A triangle with A = ${A}° and B = ${B}°`, steps: [
+    { note: `Two angles are given: A = ${A}° and B = ${B}°. The third, C, is unknown.`, shapes: draw([ins[0], ins[1], "C ?"], ["hot", "hot"]) },
+    { note: `The angles of a triangle add to 180°, so C = 180 − ${A} − ${B} = ${C}°.`, tone: "hot", shapes: draw(ins, [undefined, undefined, "hot"], [], `${A} + ${B} + ${C} = 180`) },
+    { note: `The outside angle at A is 180 − ${A} = ${out[0]}°, the same as the two far angles B + C = ${B} + ${C}.`, tone: "hot", shapes: draw(ins, [undefined, "hot", "hot"], [true, false, false], `${B} + ${C} = ${out[0]}`) },
+    { note: `Likewise the outside angles at B and C are ${out[1]}° and ${out[2]}°. All three outside angles add to 360°.`, shapes: draw(ins, [], [true, true, true], `outside: ${out.join(" + ")} = 360`) },
+    { note: last + equal, tone: "ok", shapes: draw(ins, names.map((n) => (at.includes(n) ? "ok" : undefined))) },
   ] };
 }
 
@@ -249,19 +189,10 @@ function dice(v: Record<string, number>): Flow {
 }
 
 export const PLAY: Record<string, PlayFlow> = {
-  "play-work": { title: "A and B together", knobs: [
-    { key: "a", label: "A alone takes", min: 2, max: 30, value: 12, unit: " days" },
-    { key: "b", label: "B alone takes", min: 2, max: 30, value: 18, unit: " days" },
-  ], make: workTogether },
   "play-numbers": { title: "HCF and LCM by prime factors", knobs: [
     { key: "a", label: "First number", min: 2, max: 200, value: 84 },
     { key: "b", label: "Second number", min: 2, max: 200, value: 120 },
   ], make: hcfLcm },
-  "play-percent": { title: "Markup, then a discount", knobs: [
-    { key: "cp", label: "Cost price", min: 100, max: 5000, step: 100, value: 800, unit: " rupees" },
-    { key: "m", label: "Marked up by", min: 5, max: 100, step: 5, value: 40, unit: "%" },
-    { key: "d", label: "Discount", min: 5, max: 60, step: 5, value: 25, unit: "%" },
-  ], make: markupDiscount },
   "play-si": { title: "Simple interest year by year", knobs: [
     { key: "p", label: "Principal", min: 1000, max: 20000, step: 500, value: 5000, unit: " rupees" },
     { key: "r", label: "Rate", min: 1, max: 15, value: 8, unit: "% a year" },
@@ -272,16 +203,6 @@ export const PLAY: Record<string, PlayFlow> = {
     { key: "r", label: "Rate", min: 5, max: 20, step: 5, value: 10, unit: "% a year" },
     { key: "n", label: "Time", min: 2, max: 3, value: 3, unit: " years" },
   ], make: compoundInterest },
-  "play-ratio": { title: "Sharing a profit of ₹54,000", knobs: [
-    { key: "a", label: "A invests", min: 10000, max: 100000, step: 5000, value: 40000, unit: " rupees" },
-    { key: "b", label: "B invests", min: 10000, max: 100000, step: 5000, value: 75000, unit: " rupees" },
-    { key: "k", label: "B joins after", min: 0, max: 11, value: 4, unit: " months" },
-  ], make: partnership },
-  "play-ages": { title: "Ages from two ratios", knobs: [
-    { key: "f", label: "Parent's age now", min: 25, max: 80, value: 40, unit: " years" },
-    { key: "s", label: "Child's age now", min: 1, max: 40, value: 10, unit: " years" },
-    { key: "n", label: "Years later", min: 1, max: 20, value: 5, unit: " years" },
-  ], make: ages },
   "play-speed": { title: "Two trains crossing", knobs: [
     { key: "l1", label: "Train A's length", min: 50, max: 400, step: 10, value: 150, unit: " m" },
     { key: "v1", label: "Train A's speed", min: 18, max: 144, step: 18, value: 54, unit: " km/h" },
@@ -301,11 +222,6 @@ export const PLAY: Record<string, PlayFlow> = {
     { key: "A", label: "Angle A", min: 10, max: 150, step: 5, value: 50, unit: "°" },
     { key: "B", label: "Angle B", min: 10, max: 150, step: 5, value: 60, unit: "°" },
   ], make: triangle },
-  "play-counting": { title: "Arranging letters with repeats", knobs: [
-    { key: "a", label: "Number of A's", min: 1, max: 3, value: 3 },
-    { key: "b", label: "Number of B's", min: 1, max: 3, value: 2 },
-    { key: "c", label: "Number of C's", min: 0, max: 2, value: 1 },
-  ], make: arrangements },
   "play-probability": { title: "Two dice and a target sum", knobs: [
     { key: "s", label: "Target sum", min: 2, max: 12, value: 7 },
   ], make: dice },

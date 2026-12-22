@@ -8,7 +8,7 @@ import { ArrowLeft, ArrowRight, Check } from "@phosphor-icons/react";
 import { usePatterns } from "@/lib/patternStore";
 import { CONTAINERS, groupsFor, langsOf, playMode, SYN_GROUPS, SYN_LANGS, SYN_TOPICS, synKey, topicsFor, type BuiltinRef, type SynLang } from "@/lib/syntax/topics";
 import { inline } from "./other/Rich";
-import { Bar, Seg } from "./ui";
+import { Along, Seg } from "./ui";
 
 const Playground = dynamic(() => import("./other/playground/Playground"), { ssr: false, loading: () => <div className="pg h-[360px]" aria-hidden /> });
 const LANG_KEY = "dsa-syntax-lang";
@@ -52,7 +52,7 @@ export function SyntaxView({ code, out, outBy }: { code: Record<string, Partial<
       <p className="lede">The same {CORE} small programs in six languages, so you can learn a new one by comparing it with one you know. Python adds a Gen AI track; JavaScript and TypeScript add React and Node.js.</p>
       <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
         <Seg<SynLang> label="Language" value={lang} onChange={setLang} className="max-sm:grid max-sm:w-full max-sm:grid-cols-3" options={SYN_LANGS} />
-        <div className="flex min-w-60 flex-1 items-center gap-3 text-sm text-muted"><Bar value={count} max={list.length} className="flex-1" /><span className="num">{count} / {list.length} learned</span></div>
+        <div className="w-44"><Along done={count} of={list.length} unit={count ? "learned" : "topics"} /></div>
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 xl:grid-cols-[232px_minmax(0,1fr)] xl:items-start">
       <label className="flex items-center gap-3 text-sm xl:hidden"><span className="text-muted">Topic</span>
@@ -60,7 +60,7 @@ export function SyntaxView({ code, out, outBy }: { code: Record<string, Partial<
           {groupsFor(lang).map((g) => <optgroup key={g.title} label={g.title}>{g.topics.map((x) => <option key={x.id} value={x.id}>{x.title}{learned(x.id, lang) ? " (learned)" : ""}</option>)}</optgroup>)}
         </select>
       </label>
-      <nav aria-label="Topics" className="hidden gap-5 overflow-y-auto xl:sticky xl:top-8 xl:grid xl:max-h-[calc(100dvh-4rem)]">
+      <nav aria-label="Topics" className="hidden gap-5 overflow-y-auto xl:sticky xl:top-24 xl:grid xl:max-h-[calc(100dvh-7rem)]">
         {groupsFor(lang).map((g) => (
           <div key={g.title}>
             <p className="mb-1 px-2 text-sm font-semibold">{g.title}</p>

@@ -37,7 +37,7 @@ export function PagingLab() {
         const shown = run.steps.slice(0, t), faults = shown.filter((s) => !s.hit).length;
         return (
           <div key={run.a} className="grid gap-2">
-            <div className="flex items-baseline justify-between text-sm"><span className="font-semibold">{run.name}</span><span className="num" role="status">{faults} faults so far · {run.faults} total</span></div>
+            <div className="flex items-baseline justify-between text-sm"><span className="font-semibold">{run.name}</span><span className="num" role="status">{faults} faults so far, {run.faults} total</span></div>
             <div className="overflow-x-auto">
               <table className="gx-heat" aria-label={`${run.name} frames after each reference`}>
                 <thead><tr><th scope="row">ref</th>{refs.map((p, i) => <th key={i} scope="col" className={i === t - 1 ? "text-accent" : ""}>{p}</th>)}</tr></thead>

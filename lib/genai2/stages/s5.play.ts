@@ -109,17 +109,6 @@ export function ftMemory(Nb: number, r: number) {
   const N = Nb * 1e9, d = Math.max(128, Math.round(Math.sqrt(N / (12 * 32)) / 128) * 128), T = 32 * 4 * 2 * d * r;
   return { d, T, full: (16 * N) / 1e9, lora: (2 * N + 16 * T) / 1e9, qlora: (0.5 * N + 16 * T) / 1e9 };
 }
-const gb = (v: number) => (v < 10 ? `${v.toFixed(1)} GB` : `${Math.round(v)} GB`);
-const fits = (v: number) => (v <= 24 ? "fits a 24 GB GPU" : v <= 80 ? "needs an 80 GB GPU" : `needs about ${Math.ceil(v / 80)} GPUs of 80 GB`);
-function memory(v: Record<string, number>): Flow {
-  const { N, r } = v, m = ftMemory(N, r);
-  const bars = (on: number) => [["full", m.full], ["LoRA", m.lora], ["QLoRA", m.qlora]].map(([label, value], i) => ({ label: label as string, value: value as number, tone: i === on ? (i ? "ok" as const : "warn" as const) : undefined }));
-  return { kind: "bars", title: `Fine-tuning a ${N}B model, LoRA rank ${r}`, format: gb, steps: [
-    { note: `Full fine-tuning keeps a bf16 weight, a gradient, two Adam moments and an fp32 copy for every parameter: 16 bytes × ${N}B = ${gb(m.full)}. It ${fits(m.full)}.`, tone: "warn", bars: bars(0) },
-    { note: `LoRA freezes the base (2 bytes each) and trains ${big(m.T)} adapter numbers at 16 bytes: ${gb(m.lora)}. It ${fits(m.lora)}.`, tone: "hot", bars: bars(1) },
-    { note: `QLoRA stores the frozen base in 4 bits, half a byte each: ${gb(m.qlora)}. It ${fits(m.qlora)}. Activations add more on top.`, tone: "ok", bars: bars(2) },
-  ] };
-}
 
 // pretraining-scaling: memory per GPU for mixed-precision Adam (ZeRO paper, arXiv 1910.02054: 2Ψ fp16 weights, 2Ψ fp16
 // gradients, 12Ψ for the fp32 copy, momentum and variance). ZeRO stage 1 splits the optimizer states over the GPUs,
@@ -128,44 +117,8 @@ export function trainMem(params: number, gpus: number, stage: number) {
   const w = 2 * params, g = 2 * params, o = 12 * params;
   return { w: stage >= 3 ? w / gpus : w, g: stage >= 2 ? g / gpus : g, o: stage >= 1 ? o / gpus : o };
 }
-function trainMemory(v: Record<string, number>): Flow {
-  const { b, n, z } = v, P = b * 1e9, GB = 1e9, CARD = 80;
-  const base = trainMem(P, n, 0), m = trainMem(P, n, z);
-  const tot = (x: { w: number; g: number; o: number }) => (x.w + x.g + x.o) / GB;
-  const bars = (x: { w: number; g: number; o: number }) => [
-    { label: "fp16 weights", value: x.w / GB }, { label: "fp16 gradients", value: x.g / GB },
-    { label: "fp32 copy + Adam m, v", value: x.o / GB, tone: "warn" as const },
-    { label: "total per GPU", value: tot(x), tone: tot(x) <= CARD ? "ok" as const : "bad" as const },
-    { label: "one 80 GB GPU", value: CARD },
-  ];
-  const fits = tot(m) <= CARD;
-  return { kind: "bars", title: `${b}B parameters on ${n} GPU${n > 1 ? "s" : ""}, ZeRO stage ${z}`, max: Math.max(tot(base), CARD), format: (x) => `${x.toFixed(x < 10 ? 1 : 0)} GB`, steps: [
-    { note: `Plain data parallel: every GPU holds everything. 2 bytes of weights, 2 of gradients and 12 of optimizer state per parameter make 16 bytes: ${tot(base).toFixed(0)} GB before a single activation. Try: raise the ZeRO stage.`,
-      tone: tot(base) <= CARD ? "ok" : "bad", bars: bars(base) },
-    { note: z === 0 ? `Stage 0 changes nothing: the ${n} GPUs only split the batch. ${fits ? "It fits." : "It does not fit on one card."}`
-      : `ZeRO stage ${z} splits the ${["", "optimizer state", "optimizer state and gradients", "optimizer state, gradients and weights"][z]} across the ${n} GPUs: ${tot(m).toFixed(1)} GB each. ${fits ? "Now it fits, with room left for activations." : "Still too big: add GPUs, a higher stage, or split the model itself."}`,
-      tone: fits ? "ok" : "bad", bars: bars(m) },
-  ] };
-}
 
 export const PLAY_5: Record<string, PlayFlow> = {
-  "s5-train-memory": {
-    title: "Fit training on your GPUs",
-    knobs: [
-      { key: "b", label: "Parameters (billions)", min: 1, max: 70, step: 1, value: 7 },
-      { key: "n", label: "GPUs", min: 1, max: 64, step: 1, value: 8 },
-      { key: "z", label: "ZeRO stage", min: 0, max: 3, step: 1, value: 0 },
-    ],
-    make: trainMemory,
-  },
-  "s5-ft-memory": {
-    title: "Will it fit on my GPU?",
-    knobs: [
-      { key: "N", label: "Model size, billions", min: 1, max: 70, step: 1, value: 8 },
-      { key: "r", label: "LoRA rank r", min: 4, max: 128, step: 4, value: 16 },
-    ],
-    make: memory,
-  },
   "s5-grpo-group": {
     title: "GRPO advantages for one group",
     knobs: [

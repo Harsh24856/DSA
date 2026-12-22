@@ -39,8 +39,6 @@ export const CONTEXT_CACHING: GModule = {
       wrong: ["Close to 100%, because the rest of the prompt is the same", "About 50%", "100% within the same minute"],
       why: "A cache hit needs the prefix to match exactly, from the very first token. The timestamp changes every second and sits at the start, so nothing after it can be reused. Move per-request values after the cached part.",
     },
-    { kind: "flow", id: "g-cache" },
-    { kind: "play", id: "s6-cache" },
     { kind: "lab", id: "cost" },
     {
       kind: "mermaid",

@@ -18,19 +18,6 @@ const translate = (): Flow => {
 const EMP: [string, number | null, number][] = [["Asha", 1, 90], ["Ben", 1, 70], ["Chen", 2, 50], ["Dia", 2, 65], ["Eli", null, 40]];
 const DEPT: [number, string][] = [[1, "Eng"], [2, "Sales"], [3, "Legal"]];
 const empTable = (tones?: GridTable["tones"]): GridTable => ({ label: "employees", head: ["name", "dept", "pay"], rows: EMP.map(([n, d, s]) => [n, d ?? "NULL", s]), tones });
-const deptTable = (tones?: GridTable["tones"]): GridTable => ({ label: "departments", head: ["id", "name"], rows: DEPT.map(([i, n]) => [i, n]), tones });
-
-const joins = (): Flow => {
-  const name = (id: number | null) => DEPT.find((d) => d[0] === id)?.[1];
-  const inner = EMP.filter((e) => name(e[1])).map((e) => [e[0], name(e[1])!] as (string | number)[]);
-  const left = EMP.map((e) => [e[0], name(e[1]) ?? "NULL"] as (string | number)[]);
-  return { kind: "grid", title: "INNER JOIN vs LEFT JOIN", steps: [
-    { note: "Two tables. Eli has no department, and nobody works in Legal. Watch what happens to those two rows.", tables: [empTable({ "4": "warn" }), deptTable({ "2": "warn" })] },
-    { note: "INNER JOIN keeps only pairs that match on dept = id. Eli and Legal both disappear, with no error at all.", tables: [{ label: "INNER JOIN", head: ["name", "department"], rows: inner, tones: { ":1": "ok" } }] },
-    { note: "LEFT JOIN keeps every row from the left table. Eli stays, with NULL for the department. Legal is still missing, because it is on the right.", tables: [{ label: "employees LEFT JOIN departments", head: ["name", "department"], rows: left, tones: { "4": "warn" } }] },
-    { note: "To find employees with no department, keep the LEFT JOIN and add WHERE d.id IS NULL. This anti-join pattern comes up in interviews constantly.", tone: "ok", tables: [{ label: "WHERE d.id IS NULL", head: ["name", "department"], rows: left.filter((r) => r[1] === "NULL"), tones: { "0": "ok" } }] },
-  ] };
-};
 
 const grouping = (): Flow => {
   const g = new Map<string, number[]>();
@@ -139,20 +126,6 @@ const batching = (): Flow => {
   ] };
 };
 
-/* ---------- aptitude ---------- */
-const euclid = (): Flow => {
-  const start = [252, 105]; let [a, b] = start; const rows: (string | number)[][] = [], steps: GridStep[] = [];
-  const head = ["a", "b", "a mod b"];
-  steps.push({ note: `HCF of ${a} and ${b}. Anything dividing both also divides their remainder, so we can keep swapping for smaller numbers.`, tables: [{ head, rows: [[a, b, ""]] }] });
-  while (b) {
-    const r = a % b; rows.push([a, b, r]);
-    steps.push({ note: r ? `${a} mod ${b} = ${r}. Replace (a, b) with (${b}, ${r}).` : `${a} mod ${b} = 0, so the HCF is ${b}.`, tone: r ? undefined : "ok", tables: [{ head, rows: [...rows], tones: { [`${rows.length - 1}:${r ? 2 : 1}`]: r ? "hot" : "ok" } }] });
-    [a, b] = [b, r];
-  }
-  steps.push({ note: `LCM follows at once: ${start[0]} x ${start[1]} / ${a} = ${start[0] * start[1] / a}. Use this instead of factorising big numbers in a timed test.`, tone: "ok", tables: [{ head: ["HCF", "LCM"], rows: [[a, start[0] * start[1] / a]], tones: { "0": "ok" } }] });
-  return { kind: "grid", title: "HCF by Euclid's algorithm", steps };
-};
-
 export const CS_FLOWS: Record<string, Flow> = {
   "os-switch": { title: "A context switch", steps: [
     { node: "timer interrupt fires", note: "Process A was running. A hardware timer forces the CPU into the kernel, so no process can hog it forever." },
@@ -161,20 +134,6 @@ export const CS_FLOWS: Record<string, Flow> = {
     { node: "switch address space", note: "Threads of one process skip this step, which is a large part of why they are cheaper to switch between." , tone: "warn" },
     { node: "restore B's registers", note: "Load B's saved state. Caches and the TLB now hold A's data, which is the hidden cost: B starts slow." },
     { node: "B continues", note: "B has no idea it ever stopped. This happens many times a second.", tone: "ok" },
-  ] },
-  "os-race": { kind: "lanes", title: "A lost update", lanes: ["Thread A", "count", "Thread B"], steps: [
-    { from: 1, to: 0, label: "read 5", note: "count++ looks like one operation but is three: read, add, write. Thread A reads 5." },
-    { from: 1, to: 2, label: "read 5", note: "The scheduler switches before A writes. Thread B also reads 5.", tone: "warn" },
-    { from: 0, to: 1, label: "write 6", note: "A adds one and writes 6." },
-    { from: 2, to: 1, label: "write 6", note: "B also computed 6 and overwrites it. Two increments, but count only went up by one.", tone: "bad" },
-    { from: 1, to: 1, label: "should be 7", note: "This bug appears rarely and vanishes under a debugger. A mutex or an atomic increment makes the three steps indivisible.", tone: "ok" },
-  ] },
-  "os-deadlock": { kind: "lanes", title: "A deadlock, step by step", lanes: ["Thread 1", "Lock A", "Lock B", "Thread 2"], steps: [
-    { from: 0, to: 1, label: "take A", note: "Thread 1 takes lock A. So far so good.", tone: "ok" },
-    { from: 3, to: 2, label: "take B", note: "Thread 2 takes lock B at the same moment.", tone: "ok" },
-    { from: 0, to: 2, label: "wait for B", note: "Thread 1 now needs B too, and blocks while still holding A.", tone: "warn" },
-    { from: 3, to: 1, label: "wait for A", note: "Thread 2 needs A and blocks while holding B. Each waits for the other, forever. All four deadlock conditions hold.", tone: "bad" },
-    { from: 0, to: 0, label: "always A, then B", note: "Fix it by taking locks in one global order. That breaks the circular wait, and it is the fix used in real code.", tone: "ok" },
   ] },
   "os-translate": translate(),
   "dbms-wal": { title: "How a commit survives a crash", steps: [
@@ -218,13 +177,6 @@ export const CS_FLOWS: Record<string, Flow> = {
     { node: "HTTP request and response", note: "The server, often behind a CDN and a load balancer, returns the HTML." },
     { node: "parse, fetch, paint", note: "HTML builds the DOM, and CSS and JS trigger more requests, then the page paints.", tone: "ok" },
   ] },
-  "cn-lpm": { kind: "grid", title: "Longest prefix match", steps: [
-    { note: "A router gets a packet for 10.1.2.5. Its table has several routes, and more than one may match.", tables: [{ label: "Destination 10.1.2.5", head: ["prefix", "next hop"], rows: [["0.0.0.0/0", "ISP"], ["10.0.0.0/8", "core"], ["10.1.0.0/16", "campus"], ["10.1.2.0/24", "lab"]] }] },
-    { note: "Compare the first n bits of each prefix with the destination. All four match, since /0 matches everything.", tone: "warn", tables: [{ label: "Destination 10.1.2.5", head: ["prefix", "next hop"], rows: [["0.0.0.0/0", "ISP"], ["10.0.0.0/8", "core"], ["10.1.0.0/16", "campus"], ["10.1.2.0/24", "lab"]], tones: { ":0": "warn" } }] },
-    { note: "The most specific route wins, so /24 beats /16, /8 and /0. The packet goes to lab.", tone: "ok", tables: [{ label: "Destination 10.1.2.5", head: ["prefix", "next hop"], rows: [["0.0.0.0/0", "ISP"], ["10.0.0.0/8", "core"], ["10.1.0.0/16", "campus"], ["10.1.2.0/24", "lab"]], tones: { "3": "ok" } }] },
-    { note: "This rule explains the 2008 YouTube hijack: a false /24 beat YouTube's real /22 worldwide.", tone: "bad", tables: [{ label: "Destination in YouTube's range", head: ["prefix", "next hop"], rows: [["208.65.152.0/22", "YouTube"], ["208.65.153.0/24", "Pakistan Telecom"]], tones: { "1": "bad" } }] },
-  ] },
-  "sql-join": joins(),
   "sql-group": grouping(),
   "sql-window": windows(),
   "oop-ctor": { title: "Building new Dog()", steps: [
@@ -286,5 +238,4 @@ export const CS_FLOWS: Record<string, Flow> = {
     { note: "The reader pauses and the writer catches up.", bars: [{ label: "buffer", value: 4, tone: "ok" }, { label: "limit", value: 16, tone: "warn" }] },
     { note: "The 'drain' event says resume. pipeline() does all of this for you, so memory stays flat whatever the file size.", tone: "ok", bars: [{ label: "buffer", value: 8, tone: "ok" }, { label: "limit", value: 16, tone: "warn" }] },
   ] },
-  "apt-euclid": euclid(),
 };

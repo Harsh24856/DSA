@@ -48,7 +48,6 @@ export const MLP_FORWARD: GModule = {
   S --> P["prediction: the largest"]:::ok`,
       caption: "A digit classifier's forward pass: multiply, bend, multiply, then softmax. Take out the ReLU and the two Linear layers collapse into one.",
     },
-    { kind: "play", id: "s2-mlp-params" },
     { kind: "points", title: "How it works", items: [
       `**The bias is a column in disguise.** Append a 1 to every input row and a row of biases to W, and X W + b becomes (X with a 1 added) times (W with b stacked below). The shapes are (B, ${IN + 1}) and (${IN + 1}, ${HID}): ${n0((IN + 1) * HID)} numbers, the same as Linear(${IN}, ${HID}).`,
       `**Each hidden unit is a template.** Column j of W1 holds ${IN} weights, one per pixel. Reshape it to ${SIDE} by ${SIDE} and you can see what the unit responds to: its pre-activation is large when the image matches. A hidden layer is ${HID} template matches done at once.`,

@@ -28,7 +28,7 @@ await Promise.all(["dark", "light"].map(async (theme) => {
   await pg.frameLocator("iframe.pg-frame").getByRole("button", { name: "Add one" }).click();
   await shot("playground", pg);
 
-  await page.goto(`${BASE}/other/design#consistency`); await page.waitForTimeout(2500);
+  await page.goto(`${BASE}/other/design/consistency`); await page.waitForTimeout(2500);
   await shot("story", page.locator("h4", { hasText: "In the real world" }).locator(".."));
 }));
 await b.close();

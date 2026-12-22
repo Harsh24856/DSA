@@ -72,7 +72,7 @@ export function ChunkLab() {
         <Slider label="chunk size (words)" value={size} min={8} max={60} onChange={setSize} />
         <Slider label="overlap (words)" value={ov} min={0} max={20} onChange={setOverlap} />
       </div>
-      <p className="num text-sm" role="status">{chunks.length} chunks from {WORDS.length} words · {chunks.reduce((s, [a, b]) => s + b - a, 0) - WORDS.length} words stored twice</p>
+      <p className="num text-sm" role="status">{chunks.length} chunks from {WORDS.length} words, {chunks.reduce((s, [a, b]) => s + b - a, 0) - WORDS.length} words stored twice</p>
       <ol className="grid max-h-[300px] gap-2 overflow-y-auto pr-1">
         <AnimatePresence initial={false}>
           {chunks.map(([a, b], i) => (
@@ -201,7 +201,7 @@ export function LoraLab() {
       <div className="grid grid-cols-3 gap-2">
         <div className="tile"><div className="text-xs text-muted">full update</div><div className="num text-sm font-semibold">{big(full)}</div></div>
         <div className="tile"><div className="text-xs text-muted">LoRA, one layer</div><div className="num text-sm font-semibold">{big(lora)} ({((lora / full) * 100).toFixed(2)}%)</div></div>
-        <div className="tile"><div className="text-xs text-muted">32 layers × q,k,v,o</div><div className="num text-sm font-semibold">{(model / 1e6).toFixed(1)}M · {((model * 2) / 1e6).toFixed(0)} MB</div></div>
+        <div className="tile"><div className="text-xs text-muted">32 layers × q,k,v,o</div><div className="num text-sm font-semibold">{(model / 1e6).toFixed(1)}M, {((model * 2) / 1e6).toFixed(0)} MB</div></div>
       </div>
     </Lab>
   );

@@ -2,6 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 
 const ROUTES = ["/", "/plan", "/analytics", "/patterns", "/patterns/array", "/problems", "/drill", "/mock", "/genai", "/genai/practice", "/genai", "/genai/interview", "/genai", "/genai/arrays-broadcasting", "/genai", "/genai/lab/transformer", "/other", "/syntax", "/other", "/other/oa", "/other", "/other/os", "/other/os/scheduling"];
 
+/** The menu that holds a page; the others are links in the bar itself. */
+const MENU: Record<string, "Learn" | "Practice"> = { "/patterns": "Learn", "/genai": "Learn", "/other": "Learn", "/problems": "Practice", "/drill": "Practice", "/mock": "Practice", "/syntax": "Practice" };
+
 /** Main content is on screen: it has text, and nothing in the viewport is still faded out. */
 async function visible(page: Page) {
   return page.evaluate(() => {
@@ -32,13 +35,12 @@ test("every page shows its content right after a nav click", async ({ page }) =>
     for (const r of ROUTES) {
       // half the time leave the old page scrolled down, which is when blank pages showed up
       if (round % 2) await page.mouse.wheel(0, 3000);
-      if (r === "/patterns/array" || r.startsWith("/other/") || r.startsWith("/genai/") || r === "/syntax" || r === "/mock") await page.locator(`main a[href="${r}"]`).first().click();   // reached from its hub page
+      if (r === "/patterns/array" || r.startsWith("/other/") || r.startsWith("/genai/")) await page.locator(`main a[href="${r}"]`).first().click();   // reached from its hub page
       else {
-        // phones keep the links behind the menu button in the floating bar
-        const menu = page.getByRole("button", { name: "Open menu" });
-        if (await menu.isVisible()) await menu.click();
-        else await page.mouse.move(640, 30);   // with a mouse the navbar shows only when the pointer is near the top
-        await page.getByRole("navigation", { name: "Sections" }).filter({ visible: true }).locator(`a[href="${r}"]`).click();
+        // the top bar, or the tab bar on phones; most pages sit in its Learn and Practice menus
+        const menu = MENU[r];
+        if (menu) await page.getByRole("button", { name: menu, exact: true }).filter({ visible: true }).click();
+        await page.getByRole("navigation", { name: "Sections" }).locator(`a[href="${r}"]`).filter({ visible: true }).click();
       }
       await expect(page).toHaveURL(r);
       await expect.poll(() => visible(page), { timeout: Number(process.env.NAV_BUDGET ?? 500), intervals: [50] }).toBe("ok");

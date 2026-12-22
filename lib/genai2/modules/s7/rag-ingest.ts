@@ -48,7 +48,6 @@ export const RAG_INGEST: GModule = {
         ["Lower cost or latency at scale", "Fine-tune a smaller model", "a tuned small model can match a big one on one task"],
       ],
     },
-    { kind: "flow", id: "s7-ingest" },
     { kind: "figure", id: "s7-chunk-overlap", caption: `Chunks of ${PS} tokens that overlap by ${PO}. The shared spans are stored twice, which is the price of never cutting a short passage in half.` },
     {
       kind: "predict",
@@ -56,7 +55,6 @@ export const RAG_INGEST: GModule = {
       answer: String(pCount), wrong: [String(Math.floor(PN / PS)), String(Math.ceil(PN / PS) + 1), String(Math.ceil(PN / PO))],
       why: `Starts at ${chunkStarts(PN, PS, PO).join(", ")}. The chunk at ${chunkStarts(PN, PS, PO).at(-1)} already reaches the end, so it is the last: ${pCount} chunks. ${Math.floor(PN / PS)} forgets that the overlap makes each step shorter than a chunk.`,
     },
-    { kind: "play", id: "s7-chunks" },
     { kind: "lab", id: "chunk" },
     {
       kind: "compare",
