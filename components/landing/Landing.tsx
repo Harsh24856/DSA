@@ -5,7 +5,6 @@ import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
-import { motion } from "motion/react";
 import { CaretDown, Play } from "@phosphor-icons/react";
 import { FACTS as F } from "@/lib/landingFacts";
 import { CTA } from "./CTA";
@@ -18,24 +17,45 @@ import { PatternWall } from "../fx/PatternWall";
 import { SmoothScroll } from "../fx/SmoothScroll";
 import { PlanDemo } from "./PlanDemo";
 
-const HeroDemo = dynamic(() => import("./HeroDemo").then((m) => m.HeroDemo), { ssr: false, loading: () => <Skeleton className="h-[560px] rounded-2xl" /> });
-const Playground = dynamic(() => import("../other/playground/Playground"), { ssr: false, loading: () => <Skeleton className="h-[300px] rounded-2xl" /> });
+const HeroDemo = dynamic(() => import("./HeroDemo").then((m) => m.HeroDemo), { ssr: false, loading: () => <Skeleton className="h-[560px]" /> });
+const Playground = dynamic(() => import("../other/playground/Playground"), { ssr: false, loading: () => <Skeleton className="h-[300px]" /> });
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-function Reveal({ children, className = "" }: { children: ReactNode; className?: string }) {
-  return <motion.div className={className} initial={{ opacity: 0, y: 32 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-64px" }} transition={{ duration: 0.7, ease: EASE }}>{children}</motion.div>;
-}
+const WRAP = "mx-auto max-w-[1152px] px-4 sm:px-6";
 
 // pixel sizes of the screenshots, so the page does not shift as they load
-const SIZE: Record<string, number[]> = { "/landing/playground.jpg": [2108, 984], "/landing/story.jpg": [2108, 904] };
+const SIZE = { today: [2560, 1600], playground: [1834, 980], story: [1374, 1024] };
 
-function Shot({ src, alt }: { src: string; alt: string }) {
-  const [w, h] = SIZE[src];
+/** A real screenshot of the app in the visitor's theme (tools/landing_shots.mjs takes both). */
+function Shot({ name, alt, eager = false }: { name: keyof typeof SIZE; alt: string; eager?: boolean }) {
+  const [w, h] = SIZE[name];
   return (
-    <div className="overflow-hidden rounded-2xl border border-line-strong bg-surface p-2">
-      <Image src={src} alt={alt} width={w} height={h} sizes="(min-width: 1152px) 1104px, 100vw" className="h-auto w-full rounded-lg" />
+    <div className="overflow-hidden rounded-card border border-line-strong bg-surface">
+      {["dark", "light"].map((t) => <Image key={t} src={`/landing/${name}-${t}.jpg`} alt={alt} width={w} height={h} loading={eager ? "eager" : "lazy"} sizes={name === "story" ? "(min-width: 1024px) 660px, 100vw" : "(min-width: 1152px) 1104px, 100vw"} className={`shot-${t} h-auto w-full`} />)}
     </div>
+  );
+}
+
+/** A section: its heading, then whatever shows it. */
+function Section({ id, title, text, children, className = "" }: { id?: string; title: string; text?: string; children: ReactNode; className?: string }) {
+  return (
+    <section id={id} className={`${WRAP} scroll-mt-16 py-16 sm:py-24 ${className}`}>
+      <h2 className="heading-4 max-w-[720px] text-balance sm:heading-3">{title}</h2>
+      {text && <p className="mt-4 max-w-[60ch] text-base text-muted sm:text-lg">{text}</p>}
+      <div className="mt-10">{children}</div>
+    </section>
+  );
+}
+
+/** Heading on the left, its rows on the right: the same shape the app uses for every list. */
+function Rows({ id, title, text, children }: { id?: string; title: string; text?: string; children: ReactNode }) {
+  return (
+    <section id={id} className={`${WRAP} grid scroll-mt-16 gap-x-16 gap-y-8 py-16 sm:py-24 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]`}>
+      <div className="lg:sticky lg:top-24 lg:self-start">
+        <h2 className="heading-4 text-balance sm:heading-3">{title}</h2>
+        {text && <p className="mt-4 max-w-[48ch] text-base text-muted sm:text-lg">{text}</p>}
+      </div>
+      <div className="min-w-0">{children}</div>
+    </section>
   );
 }
 
@@ -53,13 +73,13 @@ export default function App() {
 }`;
 
 /** The screenshot until asked, so a visitor who never tries it downloads nothing extra. */
-function TryPlayground({ src, alt }: { src: string; alt: string }) {
+function TryPlayground() {
   const [on, setOn] = useState(false);
   if (on) return <Playground mode="react" code={SAMPLE} title="Change the code and watch the button update" onClose={() => setOn(false)} />;
   return (
-    <div className="relative">
-      <Shot src={src} alt={alt} />
-      <button type="button" className="btn btn-primary absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap" onClick={() => setOn(true)}><Play size={16} weight="fill" aria-hidden />Try it here</button>
+    <div className="grid gap-4">
+      <Shot name="playground" alt="A code editor beside a live preview of a React counter component, with a console below." />
+      <button type="button" className="btn w-fit" onClick={() => setOn(true)}><Play size={16} weight="fill" aria-hidden />Try it here</button>
     </div>
   );
 }
@@ -90,11 +110,11 @@ const FAQ: [string, string][] = [
 
 function FaqItem({ q, a }: { q: string; a: string }) {
   return (
-    <details className="group rounded-xl border border-line bg-surface">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 rounded-xl p-4 title-3 transition-colors duration-300 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
-        {q}<CaretDown size={16} className="shrink-0 text-muted transition-transform duration-300 group-open:rotate-180" aria-hidden />
+    <details className="group">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-4 py-4 text-base font-medium transition-colors hover:text-accent sm:text-lg [&::-webkit-details-marker]:hidden">
+        {q}<CaretDown size={16} className="shrink-0 text-muted transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <p className="px-4 pb-4 body-6 text-muted">{a}</p>
+      <p className="max-w-[62ch] pb-6 text-base text-muted">{a}</p>
     </details>
   );
 }
@@ -104,139 +124,107 @@ export function Landing() {
   return (
     <div className="min-h-[100dvh] bg-bg text-ink">
       <SmoothScroll />
-      <a href="#main" className="sr-only z-50 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
+      <a href="#main" className="sr-only z-50 rounded-control bg-accent px-3 py-2 text-sm font-semibold text-accent-ink focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replace(/</g, "\\u003c") }} />
 
-      <div className="pointer-events-none fixed inset-x-0 top-0 z-40 flex justify-center px-4 pt-4">
-        <header className="top-nav pointer-events-auto flex w-full max-w-fit items-center gap-2 p-2">
-          <Link href="/welcome" aria-label="DSA Daily" className="flex rounded-lg px-2 py-1"><Logo /></Link>
-          <nav className="hidden items-center gap-1 md:flex" aria-label="Page sections">
+      <header className="sticky top-0 z-40 border-b border-line bg-bg">
+        <div className={`${WRAP} flex h-16 items-center gap-8`}>
+          <Link href="/welcome" aria-label="DSA Daily"><Logo /></Link>
+          <nav className="hidden items-center gap-6 md:flex" aria-label="Page sections">
             {[["#benefits", "Features"], ["#how", "How it works"], ["#faq", "Questions"]].map(([h, l]) => (
-              <a key={h} href={h} className="flex h-8 items-center rounded-lg px-3 text-sm font-medium text-muted transition-colors duration-300 hover:text-ink">{l}</a>
+              <a key={h} href={h} className="text-sm font-medium text-muted transition-colors hover:text-ink">{l}</a>
             ))}
           </nav>
-          <div className="ml-2"><CTA size="sm" /></div>
-        </header>
-      </div>
+          <div className="ml-auto"><CTA size="sm" /></div>
+        </div>
+      </header>
 
       <main id="main">
-        <section className="mx-auto grid max-w-[1152px] items-center gap-8 px-4 pb-16 pt-24 sm:px-6 lg:min-h-[min(100dvh,800px)] lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:gap-12">
-          <motion.div className="flex flex-col items-start max-lg:order-2 max-lg:items-center max-lg:text-center" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: EASE }}>
-            <h1 className="hero-text heading-3 max-w-[680px] text-balance sm:heading-2">Know what to solve today, and see why it works</h1>
-            <p className="mt-6 max-w-[48ch] text-base text-muted sm:text-lg">A daily placement plan for LeetCode, SQL and Codeforces, with every algorithm drawn step by step.</p>
-            <div className="mt-8"><CTA /></div>
-          </motion.div>
-          <motion.div className="mx-auto w-44 max-lg:order-1 sm:w-56 lg:w-full lg:max-w-[400px]" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.9, ease: EASE }}>
-            <LogoMetal />
-          </motion.div>
+        <section className={`${WRAP} pt-12 sm:pt-16`}>
+          <div className="grid items-center gap-x-16 gap-y-8 lg:grid-cols-[minmax(0,1fr)_240px]">
+            <div>
+              <h1 className="heading-3 max-w-[760px] text-balance sm:heading-2 lg:heading-1">Know what to solve today, and see why it works</h1>
+              <p className="mt-6 max-w-[48ch] text-base text-muted sm:text-lg">A daily placement plan for LeetCode, SQL and Codeforces, with every algorithm drawn step by step.</p>
+              <div className="mt-8"><CTA /></div>
+            </div>
+            <div className="w-28 max-lg:order-first lg:w-full"><LogoMetal /></div>
+          </div>
+          <div className="mt-12 sm:mt-16"><Shot name="today" eager alt="The Today page: a timeline to placement day, the next problem to solve and today's LeetCode and SQL lists." /></div>
         </section>
 
-        <section className="mx-auto max-w-[760px] px-4 py-16 sm:px-6">
-          <Reveal>
-            <h2 className="heading-5 text-center sm:heading-4">Step through a real solution</h2>
-            <p className="mx-auto mb-8 mt-4 max-w-[60ch] text-center body-3 text-muted">All {F.visualised} LeetCode questions have a visualiser like this one, beside a solution in C++ and Python.</p>
-            <HeroDemo />
-          </Reveal>
-        </section>
+        <Rows title="Step through a real solution" text={`All ${F.visualised} LeetCode questions have a visualiser like this one, beside a solution in C++ and Python. Pause it, drag the slider or switch question.`}>
+          <HeroDemo />
+        </Rows>
 
         <GraphStory lines={TAGLINE} />
 
-        <section className="mx-auto grid max-w-[1152px] gap-8 px-4 py-24 sm:px-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)] lg:gap-16">
-          <h2 className="heading-4 text-balance sm:heading-3 lg:sticky lg:top-32 lg:self-start">Placement prep usually fails before you solve anything</h2>
-          <div className="flex flex-col gap-12">
-            {PROBLEMS.map(([t, d]) => (
-              <Reveal key={t}><h3 className="heading-6">{t}</h3><p className="mt-2 max-w-[60ch] body-3 text-muted">{d}</p></Reveal>
-            ))}
-          </div>
-        </section>
+        <Rows title="Placement prep usually fails before you solve anything">
+          <ul className="rows">
+            {PROBLEMS.map(([t, d]) => <li key={t} className="py-6"><h3 className="heading-6">{t}</h3><p className="mt-2 max-w-[60ch] text-base text-muted">{d}</p></li>)}
+          </ul>
+        </Rows>
 
-        <section id="benefits" className="mx-auto flex max-w-[1152px] scroll-mt-24 flex-col gap-24 px-4 py-16 sm:px-6">
-          <Reveal className="grid items-center gap-8 lg:grid-cols-2 lg:gap-12">
-            <div>
-              <h2 className="heading-5 sm:heading-4">Your plan is already written</h2>
-              <p className="mt-4 body-3 text-muted">Three LeetCode and one SQL on weekdays, more on weekends. Miss a day and it rolls forward, so the list never piles up. Problems you needed a hint for return after 3, 7 and 21 days.</p>
-            </div>
-            <div className="min-w-0"><PlanDemo /></div>
-          </Reveal>
-          <Reveal>
-            <h2 className="heading-5 sm:heading-4">Write code here and watch it run</h2>
-            <p className="mb-8 mt-4 max-w-[68ch] body-3 text-muted">React updates as you type. Express answers real requests in the browser. Python and SQL are the real thing compiled to WebAssembly, with nothing to install.</p>
-            <TryPlayground src="/landing/playground.jpg" alt="A code editor beside a live preview of a React counter component, with a console below." />
-          </Reveal>
-        </section>
+        <Section id="benefits" title="Your plan is already written" text="Three LeetCode and one SQL on weekdays, more on weekends. Miss a day and it rolls forward, so the list never piles up. Problems you needed a hint for return after 3, 7 and 21 days.">
+          <PlanDemo />
+        </Section>
 
-        <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
-          <h2 className="heading-4 max-w-[680px] text-balance sm:heading-3">{F.patterns} patterns, so a new question looks familiar</h2>
-          <p className="mb-12 mt-4 max-w-[60ch] body-3 text-muted">{F.topics} topics teach the idea first, then the C++ and Python template, the traps, and the questions that use it.</p>
+        <Section title={`${F.patterns} patterns, so a new question looks familiar`} text={`${F.topics} topics teach the idea first, then the C++ and Python template, the traps, and the questions that use it.`}>
           <PatternWall />
-        </section>
+        </Section>
 
-        <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
-          <Reveal className="grid items-center gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-12">
-            <div className="min-w-0 max-lg:order-2"><Shot src="/landing/story.jpg" alt="A chapter on consistency showing real incidents from GitHub and Amazon, each with a takeaway and a link to the source." /></div>
-            <div>
-              <h2 className="heading-5 sm:heading-4">Learn from what actually broke</h2>
-              <p className="mt-4 body-3 text-muted">{F.subjects} CS subjects and {F.chapters} chapters, with {F.stories} real incidents and designs. A 43 second network blip took GitHub 24 hours to recover from. You will remember why.</p>
-            </div>
-          </Reveal>
-        </section>
+        <Section title="Write code here and watch it run" text="React updates as you type. Express answers real requests in the browser. Python and SQL are the real thing compiled to WebAssembly, with nothing to install.">
+          <TryPlayground />
+        </Section>
 
-        <section id="how" className="mx-auto max-w-[1152px] scroll-mt-24 px-4 py-16 sm:px-6">
-          <Reveal>
-            <h2 className="heading-4 sm:heading-3">How it works</h2>
-            <ol className="mt-8 grid list-none gap-8 p-0 md:grid-cols-3 md:gap-12">
-              {STEPS.map(([t, d], i) => (
-                <li key={t}>
-                  <span className="num grid size-10 place-items-center rounded-full bg-accent-soft text-base font-semibold text-accent" aria-hidden>{i + 1}</span>
-                  <h3 className="mt-4 title-2">{t}</h3>
-                  <p className="mt-2 body-6 text-muted">{d}</p>
-                </li>
-              ))}
-            </ol>
-          </Reveal>
-        </section>
+        <Rows title="Learn from what actually broke" text={`${F.subjects} CS subjects and ${F.chapters} chapters, with ${F.stories} real incidents and designs. A 43 second network blip took GitHub 24 hours to recover from. You will remember why.`}>
+          <Shot name="story" alt="A chapter on consistency showing real incidents from GitHub and Amazon, each with a takeaway and a link to the source." />
+        </Rows>
 
-        <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
-          <Reveal className="card grid gap-8 p-6 sm:p-12 lg:grid-cols-2 lg:gap-16">
-            <div>
-              <h2 className="heading-4 text-balance sm:heading-3">Everything is checked, not just written</h2>
-              <p className="mt-4 body-3 text-muted">Python solutions run against LeetCode&apos;s own examples. SQL answers run in SQLite and are compared with their result tables. Java and C++ programs are compiled and run.</p>
-            </div>
-            <dl className="grid grid-cols-2 gap-8">
-              {([[F.problems, "problems in the daily plan"], [F.visualised, "LeetCode questions with a visualiser"], [F.questions, "interview questions with answers"], [F.genaiModules, "Gen AI modules"]] as const).map(([n, l]) => (
-                <div key={l} className="flex flex-col-reverse justify-end"><dt className="mt-2 caption-5 text-muted">{l}</dt><dd className="heading-3"><Count value={n} /></dd></div>
-              ))}
-            </dl>
-          </Reveal>
-        </section>
+        <Rows id="how" title="How it works">
+          <ol className="rows">
+            {STEPS.map(([t, d], i) => (
+              <li key={t} className="grid grid-cols-[40px_minmax(0,1fr)] py-6">
+                <span className="num heading-6 text-accent" aria-hidden>{i + 1}</span>
+                <div><h3 className="heading-6">{t}</h3><p className="mt-2 max-w-[60ch] text-base text-muted">{d}</p></div>
+              </li>
+            ))}
+          </ol>
+        </Rows>
 
-        <section id="faq" className="mx-auto max-w-[680px] scroll-mt-24 px-4 py-16 sm:px-6">
-          <Reveal>
-            <h2 className="heading-4 sm:heading-3">Questions</h2>
-            <div className="mt-8 flex flex-col gap-2">{FAQ.map(([q, a]) => <FaqItem key={q} q={q} a={a} />)}</div>
-          </Reveal>
-        </section>
+        <Section title="Everything is checked, not just written" text="Python solutions run against LeetCode's own examples. SQL answers run in SQLite and are compared with their result tables. Java and C++ programs are compiled and run.">
+          <dl className="grid grid-cols-2 gap-x-8 gap-y-8 border-t border-line pt-8 lg:grid-cols-4">
+            {([[F.problems, "problems in the daily plan"], [F.visualised, "LeetCode questions with a visualiser"], [F.questions, "interview questions with answers"], [F.genaiModules, "Gen AI modules"]] as const).map(([n, l]) => (
+              <div key={l} className="flex flex-col-reverse justify-end"><dt className="mt-1 text-sm text-muted">{l}</dt><dd className="heading-3"><Count value={n} /></dd></div>
+            ))}
+          </dl>
+        </Section>
 
-        <section className="mx-auto max-w-[1152px] px-4 py-16 sm:px-6">
-          <div className="relative overflow-hidden rounded-2xl border border-line px-4 py-24">
+        <Rows id="faq" title="Questions">
+          <div className="divide-y divide-line border-y border-line">{FAQ.map(([q, a]) => <FaqItem key={q} q={q} a={a} />)}</div>
+        </Rows>
+
+        <section className={`${WRAP} pb-16 sm:pb-24`}>
+          <div className="relative overflow-hidden rounded-card border border-line p-4 sm:p-12">
             <GradientField />
-            <Reveal className="card relative mx-auto flex max-w-[480px] flex-col items-center p-8 text-center">
-              <LogoMark className="size-16" />
-              <h2 className="mt-6 heading-4">Start with today&apos;s list</h2>
-              <p className="mt-4 body-3 text-muted">Free, with no card to enter. Sign in and your plan is ready.</p>
-              <div className="mt-8"><CTA /></div>
-            </Reveal>
+            <div className="card relative flex max-w-[440px] flex-col items-start p-6 sm:p-8">
+              <LogoMark className="size-14" />
+              <h2 className="heading-4 mt-6">Start with today&apos;s list</h2>
+              <p className="mt-2 text-base text-muted">Free, with no card to enter. Sign in and your plan is ready.</p>
+              <div className="mt-6"><CTA /></div>
+            </div>
           </div>
         </section>
       </main>
 
-      <footer className="mx-auto flex max-w-[1152px] flex-wrap items-center justify-between gap-4 px-4 pb-8 pt-4 sm:px-6">
-        <Logo />
-        <nav className="flex flex-wrap gap-4 body-6 text-muted" aria-label="Legal">
-          <Link href="/privacy" className="transition-colors duration-300 hover:text-ink">Privacy</Link>
-          <Link href="/terms" className="transition-colors duration-300 hover:text-ink">Terms</Link>
-          <a href="https://github.com/Harsh24856/DSA" target="_blank" rel="noreferrer" className="transition-colors duration-300 hover:text-ink">GitHub</a>
-        </nav>
+      <footer className="border-t border-line">
+        <div className={`${WRAP} flex flex-wrap items-center justify-between gap-4 py-8`}>
+          <Logo />
+          <nav className="flex flex-wrap gap-6 text-sm text-muted" aria-label="Legal">
+            <Link href="/privacy" className="transition-colors hover:text-ink">Privacy</Link>
+            <Link href="/terms" className="transition-colors hover:text-ink">Terms</Link>
+            <a href="https://github.com/Harsh24856/DSA" target="_blank" rel="noreferrer" className="transition-colors hover:text-ink">GitHub</a>
+          </nav>
+        </div>
       </footer>
     </div>
   );

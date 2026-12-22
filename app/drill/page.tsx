@@ -27,22 +27,22 @@ export default function Drill() {
     if (o !== q.answer.name) toggle(`drill:${q.slug}`, true); else if (missed.has(q.slug)) toggle(`drill:${q.slug}`, false);
   };
 
-  if (!ready) return <><PracticeTabs /><Skeleton className="h-72" /></>;
+  if (!ready) return <div className="max-w-[760px]"><PracticeTabs /><Skeleton className="h-72" /></div>;
 
   if (!round) return (
-    <><PracticeTabs />
+    <div className="max-w-[760px]"><PracticeTabs />
       <Card title="Name the pattern" sub={`${ROUND} questions mixed across topics, the way a real test mixes them.`}>
         <p className="text-sm leading-relaxed">Spotting the pattern is the step you have to do alone in an OA. Each question gives you a problem name or a signal, and you choose the pattern. Wrong answers show how to spot it.</p>
         <p className="mt-2 text-sm text-muted">{missed.size ? `${missed.size} ${missed.size === 1 ? "question" : "questions"} you missed will come back first.` : `${pool.length} questions to draw from.`}</p>
         <button type="button" className="btn btn-primary mt-4" onClick={start}>Start round</button>
       </Card>
-    </>
+    </div>
   );
 
   if (at >= round.length) {
     const score = round.filter((q, k) => picks[k] === q.answer.name).length, wrong = round.filter((q, k) => picks[k] !== q.answer.name);
     return (
-      <><PracticeTabs />
+      <div className="max-w-[760px]"><PracticeTabs />
         <Card title="Round finished" sub={`${score} of ${round.length} right`}>
           <Bar value={score} max={round.length} />
           {wrong.length > 0 && (
@@ -54,16 +54,16 @@ export default function Drill() {
           )}
           <button type="button" className="btn btn-primary mt-4" onClick={start}>Start another round</button>
         </Card>
-      </>
+      </div>
     );
   }
 
   const q = round[at], picked = picks[at], [topic, n] = q.answer.key.split(":");
   return (
-    <><PracticeTabs />
+    <div className="max-w-[760px]"><PracticeTabs />
       <Card title={`Question ${at + 1} of ${round.length}`} sub={q.kind === "title" ? "Which pattern solves this question?" : "Which pattern does this signal point to?"}>
         <Bar value={at + (picked ? 1 : 0)} max={round.length} />
-        <p className="t-h3 mt-4">{q.prompt}</p>
+        <p className="t-h2 mt-6">{q.prompt}</p>
         <div className="mt-4 grid gap-2 sm:grid-cols-2">
           {q.options.map((o) => {
             const isRight = !!picked && o === q.answer.name, isWrong = picked === o && !isRight;
@@ -89,6 +89,6 @@ export default function Drill() {
           </div>
         )}
       </Card>
-    </>
+    </div>
   );
 }

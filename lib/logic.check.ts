@@ -184,6 +184,7 @@ console.log("logic checks pass");
   eq(firstSentence("Ends here!"), "Ends here!");
   const { keyPoint } = await import("./keypoints.ts");
   eq(keyPoint("Variants. Count only the ones that end here. Then more."), "Variants. Count only the ones that end here.");
+  eq(keyPoint("Two traversals do nearly everything. **BFS** uses a queue."), "Two traversals do nearly everything.");
   const long = keyPoint("Words: " + "alpha beta gamma ".repeat(20) + "end.");
   if (long.length > 190 || !long.endsWith(" ...")) throw new Error(`keyPoint long: ${long}`);
   if (keyPoint("Use `a b c d e f g h` " + "x ".repeat(100) + ".", 12).includes("`a b")) throw new Error("keyPoint cut inside code");

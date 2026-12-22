@@ -29,6 +29,7 @@ test("every pattern page shows its visualiser, deeper theory and C++ template", 
         await expect(page.locator("#pat")).toHaveText(/.+/, { timeout: 2_000 });
         expect(await page.evaluate(() => location.hash)).toBe(`#p-${n}`);
       }, `${topic}:${n} opens`).toPass({ timeout: 30_000 });
+      await expect(page.getByRole("region", { name: "Start here" }), `${topic}:${n} opens in plain words`).toBeVisible();
       await expect(page.getByRole("heading", { name: "Deeper theory" }), `${topic}:${n} theory`).toBeVisible();
       await expect(page.getByRole("heading", { name: "Template in C++" }), `${topic}:${n} C++`).toBeVisible();
       await expect(page.locator("[aria-label*='. Step 1 of']").first(), `${topic}:${n} visualiser`).toBeVisible();

@@ -9,7 +9,7 @@ import { buildProgram, MAX_CODE, RUN_SECONDS, userLineOffset } from "@/lib/genai
 import type { Fw, Lab } from "@/lib/genai2/labs/types";
 import { usePatterns } from "@/lib/patternStore";
 import { Rich } from "@/components/other/Rich";
-import { Seg } from "@/components/ui";
+import { PageHead, Seg } from "@/components/ui";
 import { useLabRunner } from "./useLabRunner";
 
 const Editor = dynamic(() => import("@/components/other/playground/Editor").then((m) => m.Editor), { ssr: false, loading: () => <div className="h-[280px]" aria-hidden /> });
@@ -87,24 +87,18 @@ export function LabView({ lab }: { lab: Lab }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <Link href={`/genai/${lab.module}`} className="inline-flex w-fit items-center gap-2 text-sm font-medium text-muted transition-colors hover:text-accent"><ArrowLeft size={14} aria-hidden />Back to the module</Link>
-      <section className="card flex flex-col gap-3 p-6" aria-labelledby="lab-title">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="t-eyebrow">Code lab</span>
-          <span className="pill pill-muted num text-xs">{passedCount} of {n} steps passed</span>
-        </div>
-        <h2 id="lab-title" className="t-title">{lab.title}</h2>
-        <p className="max-w-[72ch] text-sm leading-relaxed text-muted">{lab.blurb}</p>
-      </section>
+      <PageHead back={[`/genai/${lab.module}`, "Back to the module"]} title={lab.title} aside={<span className="num text-sm text-muted">{passedCount} of {n} steps passed</span>}>
+        <p className="lede">{lab.blurb}</p>
+      </PageHead>
 
-      <div className="grid gap-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:items-start">
+      <div className="mt-4 grid gap-x-10 gap-y-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start">
         <label className="flex flex-col gap-2 lg:hidden">
           <span className="t-eyebrow">Step</span>
           <select className="field" value={i} onChange={(e) => go(+e.target.value)}>
             {lab.steps.map((s, k) => <option key={s.id} value={k}>{k + 1}. {s.title}{done[pkey(s.id)] ? " (passed)" : ""}</option>)}
           </select>
         </label>
-        <nav className="card hidden p-2 lg:sticky lg:top-24 lg:block" aria-label="Steps">
+        <nav className="hidden lg:sticky lg:top-8 lg:block" aria-label="Steps">
           <ol className="grid gap-1">
             {lab.steps.map((s, k) => {
               const on = !!done[pkey(s.id)];

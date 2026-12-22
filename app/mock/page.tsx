@@ -44,13 +44,13 @@ export default function MockOA() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mock]);
 
-  if (!ready || !loaded) return <><PracticeTabs /><Skeleton className="h-72" /></>;
+  if (!ready || !loaded) return <div className="max-w-[760px]"><PracticeTabs /><Skeleton className="h-72" /></div>;
 
   if (!mock) {
     const ids = mockPick(state, todayPlan(state, now).main);
     const past = Object.entries(done).filter(([k]) => k.startsWith("mock:")).sort((a, b) => +b[0].slice(5) - +a[0].slice(5)).slice(0, 5);
     return (
-      <><PracticeTabs />
+      <div className="max-w-[760px]"><PracticeTabs />
         <div className="flex flex-col gap-6">
           <Card title="Sit a mock OA" sub={`3 problems, ${MOCK_MINUTES} minutes, no solutions until the end.`}>
             <p className="text-sm leading-relaxed">Problems come from the next part of your plan, from different topics, with their topics hidden. Solve them on LeetCode and mark each one here. Problems you finish count as solved in your plan.</p>
@@ -65,14 +65,14 @@ export default function MockOA() {
             </Card>
           )}
         </div>
-      </>
+      </div>
     );
   }
 
   if (mock.ended) {
     const used = Math.min(mock.ended - mock.start, MOCK_MINUTES * 60000);
     return (
-      <><PracticeTabs />
+      <div className="max-w-[760px]"><PracticeTabs />
         <Card title="Test finished" sub={`${mock.solved.length} of ${mock.ids.length} solved in ${clock(used)}`}>
           <ul>
             {mock.ids.map((i) => { const ok = mock.solved.includes(i); return (
@@ -87,13 +87,13 @@ export default function MockOA() {
           {mock.solved.length < mock.ids.length && <p className="callout mt-3 text-sm">The ones you did not finish stay in your plan. Try them once more before you read the solution.</p>}
           <button type="button" className="btn btn-primary mt-4" onClick={() => update(null)}>Set up another test</button>
         </Card>
-      </>
+      </div>
     );
   }
 
   const left = mockLeft(mock.start, time);
   return (
-    <><PracticeTabs />
+    <div className="max-w-[760px]"><PracticeTabs />
       <Card title="Mock OA running" sub="Solutions stay hidden until you end the test."
         aside={<p className="num text-3xl font-semibold" role="timer" aria-label={`${Math.ceil(left / 60000)} minutes left`}>{clock(left)}</p>}>
         <ul>
@@ -118,6 +118,6 @@ export default function MockOA() {
           </> : <button type="button" className="btn btn-sm" onClick={() => setSure(true)}>End test</button>}
         </div>
       </Card>
-    </>
+    </div>
   );
 }

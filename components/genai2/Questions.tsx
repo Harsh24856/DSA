@@ -97,11 +97,11 @@ export function Questions({ moduleId, questions, title = "Questions" }: { module
   const shown = questions.filter((q) => level === "all" || q.level === level);
   const explainOnly = questions.every((q) => q.kind === "explain");
   return (
-    <section className="card flex flex-col gap-4 p-6" aria-labelledby={titleId}>
+    <section className="rule flex flex-col gap-4" aria-labelledby={titleId}>
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h2 id={titleId} className="t-h2">{title}</h2>
-          {!explainOnly && <span className="num text-sm text-muted">{score.right} right · {score.tried} of {questions.length} tried</span>}
+          {!explainOnly && <span className="num text-sm text-muted">{score.right} right, {score.tried} of {questions.length} tried</span>}
         </div>
         {!explainOnly && <Bar value={score.tried} max={questions.length} />}
       </div>
@@ -110,13 +110,13 @@ export function Questions({ moduleId, questions, title = "Questions" }: { module
           {LEVELS.map((l) => <button key={l} type="button" className="chip" aria-pressed={level === l} onClick={() => setLevel(l)}>{l === "all" ? "All" : l[0].toUpperCase() + l.slice(1)}</button>)}
         </div>
       )}
-      <ol className="grid gap-4">
+      <ol className="rows">
         {shown.map((q) => (
-          <li key={q.id} className="tile grid min-w-0 gap-3 p-4">
+          <li key={q.id} className="grid min-w-0 gap-3 py-6">
             {!explainOnly && (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                <span className="num font-semibold text-muted">Q{questions.indexOf(q) + 1}</span>
-                <span className="font-semibold text-muted">{KIND[q.kind]}</span>
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="marker">{questions.indexOf(q) + 1}</span>
+                <span className="text-muted">{KIND[q.kind]}</span>
                 <span className={`pill lv-${q.level} ml-auto`}>{q.level}</span>
               </div>
             )}

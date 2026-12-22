@@ -10,26 +10,25 @@ const done = {};
 done[0] = { d: day(0), h: "s", r: 0, t: 0 };
 
 const b = await chromium.launch();
-const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: "dark", reducedMotion: "reduce" });
-await ctx.addInitScript((d) => { localStorage.setItem("dsa-daily-v1", JSON.stringify({ done: d })); localStorage.setItem("dsa-daily-theme", "dark"); }, done);
-const page = await ctx.newPage();
-const hideDev = () => page.addStyleTag({ content: "nextjs-portal{display:none!important}" });
-const shot = async (name, opts = {}) => { await hideDev(); await page.waitForTimeout(900); await page.screenshot({ path: `${OUT}/${name}.jpg`, type: "jpeg", quality: 82, ...opts }); console.log(name); };
+// one set per theme, both at once: <name>-dark.jpg and <name>-light.jpg
+await Promise.all(["dark", "light"].map(async (theme) => {
+  const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 2, colorScheme: theme, reducedMotion: "reduce" });
+  await ctx.addInitScript(([d, t]) => { localStorage.setItem("dsa-daily-v1", JSON.stringify({ done: d })); localStorage.setItem("dsa-daily-theme", t); }, [done, theme]);
+  const page = await ctx.newPage();
+  const shot = async (name, on = page) => {
+    await page.addStyleTag({ content: "nextjs-portal{display:none!important}" }); await page.waitForTimeout(900);
+    await on.screenshot({ path: `${OUT}/${name}-${theme}.jpg`, type: "jpeg", quality: 82 }); console.log(name, theme);
+  };
 
-await page.goto(`${BASE}/`); await page.waitForTimeout(2500);
-await shot("today");
+  await page.goto(`${BASE}/`); await page.waitForTimeout(2500);
+  await shot("today");
 
-await page.getByRole("button", { name: "Solution" }).first().click(); await page.waitForTimeout(1500);
-await page.getByRole("button", { name: /Next|Step/ }).first().click().catch(() => {});
-await hideDev(); await page.waitForTimeout(900);
-await page.locator("dialog, [role=dialog]").filter({ visible: true }).first().screenshot({ path: `${OUT}/visualizer.jpg`, type: "jpeg", quality: 82 }); console.log("visualizer");
+  await page.goto(`${BASE}/other/react`); await page.getByRole("button", { name: "Start coding" }).click(); await page.waitForTimeout(3000);
+  const pg = page.locator(".pg").first();
+  await pg.frameLocator("iframe.pg-frame").getByRole("button", { name: "Add one" }).click();
+  await shot("playground", pg);
 
-await page.goto(`${BASE}/other/react`); await page.getByRole("button", { name: "Start coding" }).click(); await page.waitForTimeout(3000);
-await page.locator(".pg").first().scrollIntoViewIfNeeded(); await page.evaluate(() => { const r = document.querySelector(".pg").getBoundingClientRect(); scrollBy(0, r.top - 88); });
-await page.locator(".pg").first().frameLocator("iframe.pg-frame").getByRole("button", { name: "Add one" }).click(); await hideDev(); await page.waitForTimeout(900);
-await page.locator(".pg").first().screenshot({ path: `${OUT}/playground.jpg`, type: "jpeg", quality: 82 }); console.log("playground");
-
-await page.goto(`${BASE}/other/design`); await page.waitForTimeout(2500);
-await hideDev();
-await page.locator("#consistency h4", { hasText: "In the real world" }).locator("..").screenshot({ path: `${OUT}/story.jpg`, type: "jpeg", quality: 82 }); console.log("story");
+  await page.goto(`${BASE}/other/design#consistency`); await page.waitForTimeout(2500);
+  await shot("story", page.locator("h4", { hasText: "In the real world" }).locator(".."));
+}));
 await b.close();

@@ -2,10 +2,10 @@
 import { useMemo, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
-import { parse, PHASES, title } from "@/lib/logic";
+import { parse, title } from "@/lib/logic";
 import { P } from "@/lib/problems";
 import { ProblemRow } from "@/components/ProblemRow";
-import { Card, Skeleton } from "@/components/ui";
+import { Skeleton } from "@/components/ui";
 
 const PAGE = 60;
 
@@ -32,9 +32,9 @@ export default function Problems() {
   const filter = (f: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => { f(e.target.value); setShown(PAGE); };
 
   return (
-    <Card title="All problems" sub={`${ids.length} of ${P.length}`}>
-      <div className="mb-2 grid gap-2 md:grid-cols-[minmax(0,1fr)_repeat(3,auto)]">
-        <label className="relative">
+    <section aria-label="All problems">
+      <div className="mb-4 grid grid-cols-3 gap-2 md:grid-cols-[minmax(0,1fr)_repeat(3,auto)]">
+        <label className="relative max-md:col-span-3">
           <span className="sr-only">Search problems by name</span>
           <MagnifyingGlass size={16} className="pointer-events-none absolute left-3 z-10 top-1/2 -translate-y-1/2 text-muted" aria-hidden />
           <input className="field w-full pl-10" type="search" placeholder="Search by name" value={q} onChange={filter(setQ)} />
@@ -45,6 +45,7 @@ export default function Problems() {
       </div>
       {!ready ? <div className="flex flex-col gap-3 pt-2" aria-busy="true" aria-label="Loading">{[0, 1, 2, 3, 4].map((i) => <Skeleton key={i} className="h-12 rounded-tile" />)}</div> : (
         <>
+          <p className="num border-b border-line pb-2 text-sm text-muted" role="status">{ids.length === P.length ? `${P.length} problems` : `${ids.length} of ${P.length} problems`}</p>
           <div>
             {ids.slice(0, shown).map((i) => (
               <ProblemRow key={i} i={i} side={state.done[i] ? "solved " + parse(state.done[i].d).toLocaleDateString(undefined, { day: "numeric", month: "short" }) : "Phase " + P[i][4]} />
@@ -54,7 +55,6 @@ export default function Problems() {
           {ids.length > shown && <div className="mt-4 flex justify-center"><button className="btn" type="button" onClick={() => setShown((n) => n + PAGE)}>Show more</button></div>}
         </>
       )}
-      <span className="sr-only">{PHASES.length} phases</span>
-    </Card>
+    </section>
   );
 }

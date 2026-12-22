@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { motion, useReducedMotion } from "motion/react";
 import { Area, Bar, BarChart, CartesianGrid, Cell, ComposedChart, Line, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipContentProps } from "recharts";
-import { addDays, parse, ymd } from "@/lib/logic";
+import { addDays, diffDays, parse, ymd } from "@/lib/logic";
 
-const tipBox = "rounded-control border border-line bg-surface px-3 py-2 text-xs shadow-card";
+const tipBox = "float rounded-control border border-line bg-surface px-3 py-2 text-xs";
 
 function Tip({ active, payload, label }: Partial<TooltipContentProps<number, string>>) {
   if (!active || !payload?.length) return null;
@@ -28,11 +28,11 @@ export function WeekBars({ data }: { data: { day: string; solved: number; today:
     <div className="h-40" role="img" aria-label={"Solved per day this week: " + data.map((d) => `${d.day} ${d.solved}`).join(", ")}>
       <ResponsiveContainer>
         <BarChart data={data} margin={{ top: 8, right: 0, left: 0, bottom: 0 }}>
-          <CartesianGrid vertical={false} strokeDasharray="3 4" />
+          <CartesianGrid vertical={false} />
           <XAxis dataKey="day" tickLine={false} axisLine={false} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
           <Tooltip content={<Tip />} cursor={{ fill: "var(--surface-2)" }} />
-          <Bar dataKey="solved" name="Solved" radius={[6, 6, 2, 2]} animationDuration={700} animationEasing="ease-out">
+          <Bar dataKey="solved" name="Solved" radius={[3, 3, 0, 0]} animationDuration={700} animationEasing="ease-out">
             {data.map((d) => <Cell key={d.day} fill={d.today ? "var(--accent)" : "var(--heat-2)"} />)}
           </Bar>
         </BarChart>
@@ -40,6 +40,41 @@ export function WeekBars({ data }: { data: { day: string; solved: number; today:
     </div>
   );
 }
+
+/* ---------- the season: one mark per day from the start of the plan to placements ---------- */
+export function SeasonRuler({ days, now, start, end }: { days: Map<string, number>; now: Date; start: Date; end: Date }) {
+  const [at, setAt] = useState<number | null>(null);
+  const n = Math.max(1, diffDays(end, start) + 1), today = diffDays(now, start);
+  const marks = useMemo(() => Array.from({ length: n }, (_, i) => { const d = addDays(start, i); return { d, solved: days.get(ymd(d)) || 0 }; }), [days, n, start.getTime()]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const max = Math.max(4, Math.min(8, ...marks.map((m) => m.solved)));   // one huge day must not flatten the rest
+  const months = marks.filter((m, i) => m.d.getDate() === 1 && i > n * 0.03 && i < n * 0.97), active = marks.filter((m) => m.solved).length;
+  const pct = (i: number) => `${((i + 0.5) / n) * 100}%`;
+  const say = (d: Date) => d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const m = at == null ? null : marks[at];
+  return (
+    <div>
+      <p className="num mb-3 flex justify-between gap-4 text-sm text-muted">
+        <span className="text-ink">{m ? `${say(m.d)}: ${m.solved ? `${m.solved} solved` : at! > today ? "still to come" : "nothing solved"}` : `${active} active days so far`}</span>
+        <span>{Math.max(0, n - 1 - today)} days left</span>
+      </p>
+      <div className="relative h-14" role="img" aria-label={`Every day from ${say(start)} to ${say(end)}: ${active} days with problems solved, ${Math.max(0, n - 1 - today)} days left.`}
+        onPointerMove={(e) => { const r = e.currentTarget.getBoundingClientRect(); setAt(Math.max(0, Math.min(n - 1, Math.floor(((e.clientX - r.left) / r.width) * n)))); }} onPointerLeave={() => setAt(null)}>
+        <svg viewBox={`0 0 ${n} 56`} preserveAspectRatio="none" className="size-full" aria-hidden>
+          {marks.map((k, i) => {
+            const h = k.solved ? 12 + (Math.min(k.solved, max) / max) * 44 : 4;
+            return <rect key={i} x={i + 0.18} width={0.64} y={56 - h} height={h} fill={k.solved ? "var(--accent)" : i === at ? "var(--muted)" : "var(--line-strong)"} opacity={i === at || !k.solved || at == null ? 1 : 0.55} />;
+          })}
+        </svg>
+        {today >= 0 && today < n && <span className="absolute -bottom-1 h-1 w-1.5 -translate-x-1/2 rounded-full bg-ink" style={{ left: pct(today) }} aria-hidden />}
+      </div>
+      <div className="relative mt-2 h-5 text-xs text-muted" aria-hidden>
+        <span className="absolute left-0 max-sm:hidden">{fmtMonth(start)}</span>
+        {months.map((k) => <span key={k.d.getTime()} className="absolute -translate-x-1/2" style={{ left: pct(diffDays(k.d, start)) }}>{fmtMonth(k.d)}</span>)}
+      </div>
+    </div>
+  );
+}
+const fmtMonth = (d: Date) => d.toLocaleDateString(undefined, { month: "short" });
 
 /* ---------- activity heatmap (last 26 weeks) ---------- */
 export function Heatmap({ days, now }: { days: Map<string, number>; now: Date }) {
@@ -90,18 +125,12 @@ export function PaceChart({ rows, label = "Cumulative problems solved compared w
     <div className="h-64" role="img" aria-label={label}>
       <ResponsiveContainer>
         <ComposedChart data={rows} margin={{ top: 8, right: 24, left: 0, bottom: 0 }}>
-          <defs>
-            <linearGradient id="paceFill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} />
-              <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid vertical={false} strokeDasharray="3 4" />
+          <CartesianGrid vertical={false} />
           <XAxis dataKey="label" tickLine={false} axisLine={false} minTickGap={36} />
           <YAxis allowDecimals={false} tickLine={false} axisLine={false} width="auto" />
           <Tooltip content={<Tip />} cursor={{ stroke: "var(--line-strong)" }} />
           <Line dataKey="target" name={names[0]} stroke="var(--muted)" strokeDasharray="5 5" dot={false} strokeWidth={1.5} animationDuration={900} />
-          <Area dataKey="solved" name={names[1]} stroke="var(--accent)" strokeWidth={2.5} fill="url(#paceFill)" dot={false} connectNulls={false} animationDuration={1100} />
+          <Area dataKey="solved" name={names[1]} stroke="var(--accent)" strokeWidth={2.5} fill="var(--accent)" fillOpacity={0.12} dot={false} connectNulls={false} animationDuration={1100} />
         </ComposedChart>
       </ResponsiveContainer>
     </div>

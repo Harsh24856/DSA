@@ -49,36 +49,41 @@ export function SyntaxView({ code, out, outBy }: { code: Record<string, Partial<
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="card flex flex-col gap-4 p-6" aria-labelledby="syn-title">
-        <div>
-          <h2 id="syn-title" className="t-h2">One program, six languages</h2>
-          <p className="mt-1 max-w-[72ch] text-sm leading-relaxed text-muted">The same {CORE} small programs in six languages, so you can learn a new one by comparing it with one you know, including every map, set and heap you need for DSA and what each language lacks. Python adds a Gen AI track, and JavaScript and TypeScript add React and Node.js. Edit and run any of them here.</p>
-        </div>
-        <Seg<SynLang> label="Language" value={lang} onChange={setLang} className="flex w-fit flex-wrap" options={SYN_LANGS} />
-        <div className="flex items-center gap-3 text-xs text-muted"><span className="shrink-0">{label(lang)}</span><Bar value={count} max={list.length} className="flex-1" /><span className="num">{count} / {list.length} learned</span></div>
-        <nav aria-label="Topics" className="grid gap-3 border-t border-line pt-4">
-          {groupsFor(lang).map((g) => (
-            <div key={g.title} className="flex flex-wrap items-center gap-2">
-              <p className="t-eyebrow w-full sm:w-44 sm:shrink-0">{g.title}</p>
-              {g.topics.map((x) => (
-                <button key={x.id} type="button" className="chip h-auto min-h-7 max-w-full whitespace-normal py-1 text-left" aria-current={x.id === topic ? "step" : undefined} onClick={() => setTopic(x.id)}>
-                  {x.title}{learned(x.id, lang) && <Check size={12} weight="bold" aria-label="learned" />}
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-      </section>
+      <p className="lede">The same {CORE} small programs in six languages, so you can learn a new one by comparing it with one you know. Python adds a Gen AI track; JavaScript and TypeScript add React and Node.js.</p>
+      <div className="flex flex-wrap items-center gap-x-8 gap-y-4">
+        <Seg<SynLang> label="Language" value={lang} onChange={setLang} className="max-sm:grid max-sm:w-full max-sm:grid-cols-3" options={SYN_LANGS} />
+        <div className="flex min-w-60 flex-1 items-center gap-3 text-sm text-muted"><Bar value={count} max={list.length} className="flex-1" /><span className="num">{count} / {list.length} learned</span></div>
+      </div>
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 xl:grid-cols-[232px_minmax(0,1fr)] xl:items-start">
+      <label className="flex items-center gap-3 text-sm xl:hidden"><span className="text-muted">Topic</span>
+        <select className="field min-w-0 flex-1" value={t.id} onChange={(e) => setTopic(e.target.value)}>
+          {groupsFor(lang).map((g) => <optgroup key={g.title} label={g.title}>{g.topics.map((x) => <option key={x.id} value={x.id}>{x.title}{learned(x.id, lang) ? " (learned)" : ""}</option>)}</optgroup>)}
+        </select>
+      </label>
+      <nav aria-label="Topics" className="hidden gap-5 overflow-y-auto xl:sticky xl:top-8 xl:grid xl:max-h-[calc(100dvh-4rem)]">
+        {groupsFor(lang).map((g) => (
+          <div key={g.title}>
+            <p className="mb-1 px-2 text-sm font-semibold">{g.title}</p>
+            {g.topics.map((x) => (
+              <button key={x.id} type="button" aria-current={x.id === t.id ? "step" : undefined} onClick={() => setTopic(x.id)}
+                className={`flex w-full cursor-pointer items-center gap-2 rounded-control px-2 py-1.5 text-left text-sm leading-snug transition-colors ${x.id === t.id ? "bg-accent-soft font-medium" : "text-muted hover:bg-surface-2 hover:text-ink"}`}>
+                <span className="min-w-0 flex-1">{x.title}</span>{learned(x.id, lang) && <Check size={14} weight="bold" className="shrink-0 text-accent" aria-label="learned" />}
+              </button>
+            ))}
+          </div>
+        ))}
+      </nav>
 
-      <section className="card flex min-w-0 flex-col gap-4 p-6" aria-labelledby="topic-title">
+      <div className="flex min-w-0 flex-col gap-8">
+      <section className="flex min-w-0 flex-col gap-4" aria-labelledby="topic-title">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <span className="t-eyebrow">Topic {i + 1} of {list.length}</span>
           <button type="button" onClick={() => toggle(key, !on)} aria-pressed={on} className="btn btn-sm">
             <span className="tick pointer-events-none size-5" data-on={on || undefined} aria-hidden>{on && <Check size={12} weight="bold" />}</span>Learned in {label(lang)}
           </button>
         </div>
-        <h3 id="topic-title" className="t-h2">{t.title}</h3>
-        <p className="max-w-[72ch] text-sm leading-relaxed">{inline(t.idea)}</p>
+        <h2 id="topic-title" className="heading-5">{t.title}</h2>
+        <p className="max-w-[72ch] text-base leading-relaxed">{inline(t.idea)}</p>
         {t.notes[lang] && <p className="callout text-sm leading-relaxed"><b>{label(lang)}:</b> {inline(t.notes[lang]!)}</p>}
         {t.ref?.[lang] && <BuiltinCard r={t.ref[lang]!} name={label(lang)} />}
         {containers && (
@@ -116,6 +121,8 @@ export function SyntaxView({ code, out, outBy }: { code: Record<string, Partial<
         {prev ? <button type="button" onClick={() => setTopic(prev.id)} className="btn btn-nav justify-start gap-3 text-left"><ArrowLeft size={16} aria-hidden /><span><span className="block text-xs font-normal text-muted">Previous</span>{prev.title}</span></button> : <span />}
         {next && <button type="button" onClick={() => { if (!on) toggle(key, true); setTopic(next.id); }} className="btn btn-nav justify-end gap-3 text-right"><span><span className="block text-xs font-normal text-muted">{on ? "Next" : "Learned, next"}</span>{next.title}</span><ArrowRight size={16} aria-hidden /></button>}
       </nav>
+      </div>
+      </div>
     </div>
   );
 }

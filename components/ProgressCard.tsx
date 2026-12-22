@@ -31,7 +31,7 @@ function draw(cv: HTMLCanvasElement, rows: Row[], date: string) {
   cx.strokeStyle = line; cx.lineWidth = 2; cx.stroke();
   cx.fillStyle = accent; cx.beginPath(); cx.roundRect(40, 40, 14, H - 80, [32, 0, 0, 32]); cx.fill();
   cx.fillStyle = ink; cx.font = `700 52px ${font}`; cx.fillText("My placement prep", 100, 130);
-  cx.fillStyle = muted; cx.font = `400 26px ${font}`; cx.fillText(`DSA Daily · ${date}`, 100, 172);
+  cx.fillStyle = muted; cx.font = `400 26px ${font}`; cx.fillText(`DSA Daily, ${date}`, 100, 172);
   rows.forEach((r, i) => {
     const x = 100 + (i % 2) * 520, y = 250 + Math.floor(i / 2) * 170;
     cx.fillStyle = ink; cx.font = `700 64px ${font}`;

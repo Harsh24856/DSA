@@ -171,7 +171,7 @@ export function SpeculativeLab() {
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-sm btn-primary" onClick={draft}>Draft and verify</button>
-        <span className="text-xs text-muted">green accepted · red rejected (everything after it is thrown away) · blue the big model&apos;s own token</span>
+        <span className="text-xs text-muted">Green: accepted. Red: rejected, and everything after it is thrown away. Blue: the big model&apos;s own token</span>
       </div>
       <ol className="grid gap-2" aria-label="Recent verification steps">
         <AnimatePresence initial={false}>

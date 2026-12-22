@@ -1,21 +1,23 @@
 "use client";
 import { useState } from "react";
-import { motion, useReducedMotion } from "motion/react";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight, Check, CheckCircle, Plus } from "@phosphor-icons/react";
 import { useStore } from "@/lib/store";
-import { addDays, isWeekend, level, perDay, queue, revisitsDue, streak, title, todayPlan, TRACK, TRACKS, trackTotals, upcoming, url, weekStart, windowInfo, ymd } from "@/lib/logic";
+import { addDays, isWeekend, level, parse, perDay, queue, revisitsDue, streak, title, todayPlan, TRACK, TRACKS, trackTotals, upcoming, url, weekStart, windowInfo, ymd } from "@/lib/logic";
 import type { Track } from "@/lib/problems";
 import { P } from "@/lib/problems";
 
 import { ProblemRow } from "@/components/ProblemRow";
 import { peeked, SolveButton, solveTarget } from "@/components/SolvePanel";
-import { WeekBars } from "@/components/charts";
+import { SeasonRuler, WeekBars } from "@/components/charts";
 import { Bar, Card, Count, Skeleton, Stat } from "@/components/ui";
+
+const REV_SHOWN = 8;
 
 export default function Today() {
   const { ready, state, now } = useStore();
   const [extra, setExtra] = useState<Record<Track, number>>({ L: 0, S: 0, C: 0 });
+  const [allRev, setAllRev] = useState(false);
   if (!ready) return <TodaySkeleton />;
 
   const t = ymd(now);
@@ -44,106 +46,101 @@ export default function Today() {
   const weekTotal = week.reduce((a, b) => a + b.solved, 0);
 
   return (
-    <div className="flex flex-col gap-6">
-      {next !== undefined && <NextUp i={next} />}
+    <div className="flex flex-col gap-8">
+      <div className="stats">
+        <section className="grid grid-cols-2 gap-px xl:grid-cols-4" aria-label="Key numbers">
+          <Stat label="Today" note={left ? `${left} left in today's plan` : "Today's plan is done"}><Count value={plan.main.length - left} /><Unit>of {plan.main.length}</Unit></Stat>
+          <Stat label="Streak" note={st ? "Keep it going today" : "Solve one to start"}><Count value={st} /><Unit>{st === 1 ? "day" : "days"}</Unit></Stat>
+          <Stat label="Solved" note={`${solvedToday} today, ${weekTotal} this week`}><Count value={total} /><Unit>of {P.length}</Unit></Stat>
+          <Stat label="Revisits due" note={rev.length ? "Re-solve without looking" : "Nothing due"}><Count value={rev.length} /></Stat>
+        </section>
+        <section className="stat" aria-label="Your season"><SeasonRuler days={days} now={now} start={parse(state.quota.start)} end={parse(state.quota.placement)} /></section>
+      </div>
 
-      <section className="grid grid-cols-2 gap-3 max-sm:order-last xl:grid-cols-4" aria-label="Key numbers">
-        <Stat label="Today" note={left ? `${left} left in today's plan` : "Today's plan is done"}><Count value={plan.main.length - left} /><Unit>/ {plan.main.length}</Unit></Stat>
-        <Stat label="Streak" note={st ? "Keep it going today" : "Solve one to start"}><Count value={st} /><Unit>{st === 1 ? "day" : "days"}</Unit></Stat>
-        <Stat label="Solved" note={`${solvedToday} today, ${weekTotal} this week`}><Count value={total} /><Unit>/ {P.length}</Unit></Stat>
-        <Stat label="Revisits due" note={rev.length ? "Re-solve without looking" : "Nothing due"}><Count value={rev.length} /></Stat>
-      </section>
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card title="Do these today" aside={<Ring done={plan.main.length - left} total={plan.main.length} />}
-            sub={(isWeekend(now) ? "Weekend plan: " : "Weekday plan: ") + summary}>
+      <div className="grid gap-x-12 gap-y-12 xl:grid-cols-[minmax(0,1fr)_280px]">
+        <div className="flex min-w-0 flex-col gap-10">
+          {next !== undefined && <NextUp i={next} />}
+          <Card plain title="Do these today" sub={(isWeekend(now) ? "Weekend plan: " : "Weekday plan: ") + summary}>
             <div className="flex flex-col gap-8">
               {TRACKS.map((tr) => {
                 const ids = plan.byTrack[tr], extras = extraIds.filter((i) => P[i][0] === tr);
                 const dn = ids.filter((i) => state.done[i]).length;
                 const w = windowInfo(state, now, tr, ids);
                 return (
-                  <section key={tr} aria-labelledby={"tr-" + tr} className="grid gap-2">
-                    <div className="flex items-center gap-3">
-                      <div className="min-w-0 flex-1">
-                        <h3 id={"tr-" + tr} className="t-h3">{TRACK[tr]}</h3>
-                        {ids.length > 0 && (
-                          <p className="num text-xs text-muted">
-                            {w.from === w.to ? `#${w.from}` : `#${w.from} to ${w.to}`} of {w.total}
-                            {w.carried > 0 && <span className="pill lv-Medium ml-2 font-sans">{w.carried} carried over</span>}
-                          </p>
-                        )}
-                      </div>
-                      {ids.length > 0 && <span className="num text-sm text-muted"><span className="font-semibold text-ink">{dn}</span> / {ids.length}</span>}
+                  <section key={tr} aria-labelledby={"tr-" + tr}>
+                    <div className="flex flex-wrap items-baseline gap-x-3 rounded-control bg-surface-2 px-3 py-2">
+                      <h3 id={"tr-" + tr} className="text-sm font-semibold">{TRACK[tr]}</h3>
+                      {ids.length > 0 && <span className="num text-sm text-muted">{w.from === w.to ? `#${w.from}` : `#${w.from} to ${w.to}`} of {w.total}</span>}
+                      {w.carried > 0 && <span className="num text-sm text-medium">{w.carried} carried over</span>}
+                      {ids.length > 0 && <span className="num ml-auto text-sm text-muted">{dn} of {ids.length} done</span>}
                     </div>
-                    {ids.length > 0 && <Bar value={dn} max={ids.length} />}
                     {ids.length === 0 && extras.length === 0 ? (
-                      <p className="empty py-4">{q[tr] === 0 ? (tr === "C" ? "Codeforces is on Saturday and Sunday, 2 a day." : "Nothing planned today.") : "Every problem in this list is solved."}</p>
+                      <p className="px-3 py-3 text-sm text-muted">{q[tr] === 0 ? (tr === "C" ? "Codeforces is on Saturday and Sunday, 2 a day." : "Nothing planned today.") : "Every problem in this list is solved."}</p>
                     ) : (
-                      <div className="mt-1">
+                      <div className="px-3">
                         {ids.map((i) => <ProblemRow key={i} i={i} />)}
                         {extras.map((i) => <ProblemRow key={i} i={i} side={state.done[i] ? "extra" : "from tomorrow"} />)}
                       </div>
                     )}
                     {queue(state, tr).some((i) => !plan.main.includes(i)) && (
-                      <div className="flex border-t border-line pt-3">
-                        <button className="btn btn-sm btn-ghost" type="button" onClick={() => setExtra((e) => ({ ...e, [tr]: e[tr] + 1 }))}>
-                          <Plus size={14} aria-hidden />{extra[tr] ? `Add another ${TRACK[tr]}` : `Add a ${TRACK[tr]} problem`}
-                        </button>
-                      </div>
+                      <button className="btn btn-sm btn-ghost ml-0.5" type="button" onClick={() => setExtra((e) => ({ ...e, [tr]: e[tr] + 1 }))}>
+                        <Plus size={14} aria-hidden />{extra[tr] ? `Add another ${TRACK[tr]}` : `Add a ${TRACK[tr]} problem`}
+                      </button>
                     )}
                   </section>
                 );
               })}
             </div>
             {plan.main.length > 0 && left === 0 && (
-              <motion.p initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} className="callout mt-3 flex items-center gap-2 text-sm font-medium text-accent">
+              <p className="callout mt-6 flex items-center gap-2 text-sm font-medium text-accent">
                 <CheckCircle size={18} weight="fill" aria-hidden />Today&apos;s plan is done. Anything extra moves tomorrow&apos;s problems up.
-              </motion.p>
+              </p>
             )}
           </Card>
 
           {rev.length > 0 && (
-            <Card title="Revisit" sub="Re-solve these without looking, then say how it went. Needing help brings it back sooner.">
-              {rev.map(({ i, r, solo }) => <ProblemRow key={i} i={i} revisit side={solo ? "check-in" : `revisit ${r + 1} of 3`} />)}
+            <Card plain title="Revisit" sub="Re-solve these without looking, then say how it went. Needing help brings it back sooner.">
+              <div className="border-t border-line px-3">
+                {rev.slice(0, allRev ? undefined : REV_SHOWN).map(({ i, r, solo }) => <ProblemRow key={i} i={i} revisit side={solo ? "check-in" : `revisit ${r + 1} of 3`} />)}
+              </div>
+              {rev.length > REV_SHOWN && <button type="button" className="btn btn-sm mt-2" aria-expanded={allRev} onClick={() => setAllRev((v) => !v)}>{allRev ? "Show fewer" : `Show all ${rev.length}`}</button>}
             </Card>
           )}
         </div>
 
-        <div className="flex min-w-0 flex-col gap-6">
-          <Card title="Practice" sub="Test yourself, away from the plan.">
-            <div className="flex flex-col gap-2">
-              <Link href="/drill" className="btn btn-nav justify-between"><span><span className="block text-xs font-normal text-muted">10 mixed questions</span>Pattern drill</span><ArrowRight size={16} aria-hidden /></Link>
-              <Link href="/mock" className="btn btn-nav justify-between"><span><span className="block text-xs font-normal text-muted">3 problems, 90 minutes</span>Mock OA</span><ArrowRight size={16} aria-hidden /></Link>
-            </div>
-          </Card>
-          <Card title="This week" sub={st ? `${st}-day streak` : "Start your streak today"} delay={0.05}>
+        <aside className="grid min-w-0 content-start gap-10 sm:grid-cols-2 xl:grid-cols-1" aria-label="More for today">
+          <Card plain title="This week" sub={`${weekTotal} solved`}>
             <WeekBars data={week} />
           </Card>
-          <Card title="Tracks" sub="Solved out of each list" delay={0.1}>
+          <Card plain title="Tracks" sub="Solved out of each list">
             <ul className="flex flex-col gap-4">
               {trackTotals(state).map((tr) => (
                 <li key={tr.tr}>
                   <div className="mb-2 flex items-baseline justify-between text-sm">
-                    <span className="font-medium">{tr.name}</span>
-                    <span className="num text-muted"><span className="font-semibold text-ink">{tr.done}</span> / {tr.total}</span>
+                    <span>{tr.name}</span>
+                    <span className="num text-muted">{tr.done} of {tr.total}</span>
                   </div>
                   <Bar value={tr.done} max={tr.total} />
                 </li>
               ))}
             </ul>
           </Card>
-          <Card title="Coming up" sub="Next 7 days. Solving extra pulls these earlier." delay={0.15}>
-            <div className="flex max-h-[360px] flex-col gap-4 overflow-y-auto pr-1">
+          <Card plain title="Test yourself">
+            <ul className="rows">
+              <li><Link href="/drill" className="row py-3"><span className="flex-1"><span className="block font-medium">Pattern drill</span><span className="block text-sm text-muted">10 mixed questions</span></span><ArrowRight size={16} className="text-muted" aria-hidden /></Link></li>
+              <li><Link href="/mock" className="row py-3"><span className="flex-1"><span className="block font-medium">Mock OA</span><span className="block text-sm text-muted">3 problems, 90 minutes</span></span><ArrowRight size={16} className="text-muted" aria-hidden /></Link></li>
+            </ul>
+          </Card>
+          <Card plain title="Coming up" sub="Solving extra pulls these earlier.">
+            <div className="flex max-h-[360px] flex-col gap-4 overflow-y-auto pr-1" tabIndex={0} role="region" aria-label="Next 7 days">
               {upcoming(state, now, plan.main).map(({ date, items }) => (
                 <div key={ymd(date)}>
-                  <div className="t-eyebrow mb-2 text-xs">{date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</div>
-                  <ul className="flex flex-col gap-2">
+                  <p className="mb-1 text-sm font-medium">{date.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "short" })}</p>
+                  <ul>
                     {items.map((i) => (
-                      <li key={i} className="flex min-w-0 items-center gap-2 text-sm">
+                      <li key={i} className="flex min-w-0 items-center justify-between gap-3 py-0.5 text-sm">
+                        <a href={url(i)} target="_blank" rel="noopener" className="truncate text-muted hover:text-accent">{title(i)}</a>
                         <span className={`pill lv-${level(i)} shrink-0`}>{level(i)}</span>
-                        <a href={url(i)} target="_blank" rel="noopener" className="truncate hover:text-accent">{title(i)}</a>
                       </li>
                     ))}
                   </ul>
@@ -151,7 +148,7 @@ export default function Today() {
               ))}
             </div>
           </Card>
-        </div>
+        </aside>
       </div>
     </div>
   );
@@ -162,16 +159,15 @@ function NextUp({ i }: { i: number }) {
   const { toggle } = useStore();
   const name = title(i), lc = P[i][0] !== "C";
   return (
-    <section aria-labelledby="next-up" className="card flex flex-wrap items-center gap-x-6 gap-y-4 p-4 sm:p-6">
-      <div className="min-w-0 flex-1 basis-64">
-        <p className="caption-4 text-muted">Next up</p>
-        <h2 id="next-up" className="t-h3 mt-1">{name}</h2>
-        <p className="mt-2 flex items-center gap-2 text-xs text-muted"><span className={`pill lv-${level(i)}`}>{P[i][3]}</span>{TRACK[P[i][0]]}</p>
+    <section aria-labelledby="next-up" className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 rounded-card bg-accent-soft p-5 sm:p-6">
+      <div className="min-w-0">
+        <p className="text-sm">Next up, <span className={`font-medium lv-${level(i)}`}>{P[i][3]}</span> {TRACK[P[i][0]]}</p>
+        <h2 id="next-up" className="heading-5 mt-1">{name}</h2>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <a href={url(i)} target="_blank" rel="noopener" className="btn btn-primary">{lc ? "Open on LeetCode" : "Open on Codeforces"}<ArrowUpRight size={16} aria-hidden /></a>
-        <SolveButton t={solveTarget(i)} />
         <button type="button" className="btn" onClick={() => toggle(i, true, peeked.get(i))}><Check size={16} weight="bold" aria-hidden />Mark solved</button>
+        <SolveButton t={solveTarget(i)} />
       </div>
     </section>
   );
@@ -179,25 +175,11 @@ function NextUp({ i }: { i: number }) {
 
 const Unit = ({ children }: { children: React.ReactNode }) => <span className="text-sm font-normal text-muted">{children}</span>;
 
-function Ring({ done, total }: { done: number; total: number }) {
-  const reduce = useReducedMotion();
-  const f = total ? done / total : 0;
-  return (
-    <div className="relative size-12" role="img" aria-label={`${done} of ${total} done today`}>
-      <svg viewBox="0 0 48 48" className="size-12 -rotate-90" aria-hidden>
-        <circle cx="24" cy="24" r="20" fill="none" stroke="var(--surface-2)" strokeWidth="5" />
-        {f > 0 && <motion.circle cx="24" cy="24" r="20" fill="none" stroke="var(--accent)" strokeWidth="5" strokeLinecap="round" initial={{ pathLength: 0 }} animate={{ pathLength: f }} transition={{ duration: reduce ? 0 : 0.8, ease: [0.22, 1, 0.36, 1] }} />}
-      </svg>
-      <span className="num absolute inset-0 grid place-items-center text-xs font-semibold">{Math.round(f * 100)}%</span>
-    </div>
-  );
-}
-
 function TodaySkeleton() {
   return (
-    <div className="flex flex-col gap-6" aria-busy="true" aria-label="Loading">
-      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">{[0, 1, 2, 3].map((i) => <Skeleton key={i} className="h-[112px]" />)}</div>
-      <div className="grid gap-6 xl:grid-cols-[1.7fr_1fr]"><Skeleton className="h-[360px]" /><Skeleton className="h-[360px]" /></div>
+    <div className="flex flex-col gap-8" aria-busy="true" aria-label="Loading">
+      <Skeleton className="h-[260px] rounded-card" />
+      <div className="grid gap-12 xl:grid-cols-[minmax(0,1fr)_280px]"><Skeleton className="h-[360px] rounded-card" /><Skeleton className="h-[360px] rounded-card" /></div>
     </div>
   );
 }

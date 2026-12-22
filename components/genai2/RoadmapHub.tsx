@@ -1,13 +1,13 @@
 "use client";
-// Home of the Gen AI course: progress and Continue, a stage strip to jump anywhere, then the learning path in two parts,
+// Home of the Gen AI course: progress and Continue, a stage strip to jump anywhere, then the course in two parts,
 // one section at a time. Part 1 follows NeetCode's ML groups: each module is followed by the NeetCode problems it prepares
 // you for. Part 2 builds with LLMs; the big topics end in a graded project. The section you are on is open.
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowRight, CaretDown, Check, Code } from "@phosphor-icons/react";
+import { ArrowRight, CaretDown, Check, Code, ListChecks } from "@phosphor-icons/react";
 import { STAGES, entry, moduleKey, nextUp } from "@/lib/genai2/core";
 import { usePatterns } from "@/lib/patternStore";
-import { Bar, Count } from "@/components/ui";
+import { Bar, Count, Group, RowLink } from "@/components/ui";
 import { NEETCODE, ncKey } from "@/lib/genai2/practice";
 import { NcRow } from "./PracticeList";
 import { ProgressCard } from "@/components/ProgressCard";
@@ -32,24 +32,18 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
   const show = (n: number, only = false) => setOpen((o) => { const x = new Set(only ? [] : o); if (!only && x.has(n)) x.delete(n); else x.add(n); return x; });
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="card grid gap-6 p-6 md:grid-cols-[minmax(0,1fr)_260px] md:items-end" aria-labelledby="gh-title">
-        <div>
-          <h2 id="gh-title" className="t-title">From arrays to agents</h2>
-          <p className="mt-2 max-w-[58ch] text-base leading-relaxed text-muted">{ALL.length} modules and {NEETCODE.length} NeetCode problems. First build GPT from scratch, problem by problem; then build real things with LLMs.</p>
-        </div>
-        <div className="grid min-w-0 grid-cols-1 gap-3">
-          <div className="flex items-baseline justify-between"><span className="num text-2xl font-semibold"><Count value={doneN} /><span className="text-sm font-normal text-muted"> / {ALL.length}</span></span><span className="text-xs text-muted">modules done</span></div>
-          <Bar value={doneN} max={ALL.length} />
-          {nextE
-            ? <Link href={`/genai/${nextE.id}`} className="btn btn-primary w-full justify-between"><span className="truncate">Continue: {nextE.title}</span><ArrowRight size={16} className="shrink-0" aria-hidden /></Link>
-            : <Link href={`/genai/${ALL[0].id}`} className="btn btn-primary w-full justify-between">Start again<ArrowRight size={16} aria-hidden /></Link>}
+    <div className="flex flex-col gap-12">
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <p className="lede">{ALL.length} modules and {NEETCODE.length} NeetCode problems. Build GPT from scratch first, problem by problem, then build real things with LLMs.</p>
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="num text-sm text-muted"><Count value={doneN} className="text-xl font-semibold text-ink" /> of {ALL.length} modules</span>
           <ProgressCard />
+          <Link href={`/genai/${(nextE ?? ALL[0]).id}`} className="btn btn-primary max-w-full"><span className="truncate">{nextE ? `Continue: ${nextE.title}` : "Start again"}</span><ArrowRight size={16} className="shrink-0" aria-hidden /></Link>
         </div>
-      </section>
+      </div>
 
       {/* every stage at a glance; a click opens it below */}
-      <nav aria-label="Stages" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <nav aria-label="Stages" className="-mx-[16px] overflow-x-auto px-[16px] sm:mx-0 sm:px-0">
         <ol className="m-0 flex w-max list-none gap-2 p-0 sm:w-auto sm:flex-wrap">
           {STAGES.map((s) => {
             const n = s.modules.filter((m) => isDone(m.id)).length, full = n === s.modules.length;
@@ -66,102 +60,66 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
         </ol>
       </nav>
 
-      {PARTS.map(([part, title, blurb]) => {
-        const stages = STAGES.filter((s) => s.part === part);
-        return (
-          <section key={part} aria-labelledby={`gp-${part}`} className="flex flex-col gap-3">
-            <div>
-              <h2 id={`gp-${part}`} className="t-h3">{title}</h2>
-              <p className="mt-1 max-w-[62ch] text-sm text-muted">{blurb}</p>
-            </div>
-            <ol className="m-0 grid list-none gap-0 p-0">
-              {stages.map((s, k) => {
-                const n = s.modules.filter((m) => isDone(m.id)).length, isOpen = open.has(s.n), full = n === s.modules.length;
-                const nc = NEETCODE.filter((p) => s.modules.some((m) => m.id === p.module)), projects = labs.filter((l) => s.modules.some((m) => m.id === l.module));
-                return (
-                  <li key={s.n} id={`stage-${s.n}`} className="grid scroll-mt-28 grid-cols-[28px_minmax(0,1fr)] gap-x-2 sm:grid-cols-[36px_minmax(0,1fr)] sm:gap-x-3">
-                    {/* the rail: one node per section, a line down to the next */}
-                    <div className="flex flex-col items-center">
-                      <span className="num grid size-7 shrink-0 place-items-center rounded-full border-2 text-xs font-semibold sm:size-9 sm:text-sm"
-                        style={{ borderColor: full || s.n === here ? "var(--accent)" : "var(--line-strong)", background: full ? "var(--accent)" : "var(--surface)", color: full ? "var(--accent-ink)" : "var(--ink)" }}>
-                        {full ? <Check size={16} weight="bold" aria-label="complete" /> : s.n + 1}
-                      </span>
-                      {k < stages.length - 1 && <span className="my-1 w-0.5 flex-1 rounded-full bg-line" aria-hidden />}
+      {PARTS.map(([part, title, blurb]) => (
+        <section key={part} aria-labelledby={`gp-${part}`} className="grid gap-x-10 gap-y-4 lg:grid-cols-[216px_minmax(0,1fr)]">
+          <div className="lg:pt-3">
+            <h2 id={`gp-${part}`} className="t-h3">{title}</h2>
+            <p className="mt-1 max-w-[62ch] text-sm text-muted">{blurb}</p>
+          </div>
+          <ol className="rows min-w-0">
+            {STAGES.filter((s) => s.part === part).map((s) => {
+              const n = s.modules.filter((m) => isDone(m.id)).length, isOpen = open.has(s.n), full = n === s.modules.length;
+              const nc = NEETCODE.filter((p) => s.modules.some((m) => m.id === p.module)), projects = labs.filter((l) => s.modules.some((m) => m.id === l.module));
+              return (
+                <li key={s.n} id={`stage-${s.n}`}>
+                  <button type="button" onClick={() => show(s.n)} aria-expanded={isOpen} aria-controls={`stage-mods-${s.n}`} className="row w-full cursor-pointer flex-wrap items-start gap-y-3 text-left">
+                    <span className={`marker ${full ? "bg-accent text-accent-ink" : s.n === here ? "bg-accent-soft" : ""}`}>{full ? <Check size={14} weight="bold" aria-label="complete" /> : s.n + 1}</span>
+                    <span className="min-w-0 flex-1 basis-52">
+                      <span className="block font-medium">{s.title}</span>
+                      <span className="mt-0.5 block max-w-[62ch] text-sm text-muted">{s.blurb}</span>
+                      {(nc.length > 0 || projects.length > 0) && <span className="num mt-2 block text-sm text-muted">{nc.length > 0 && `${nc.filter((p) => done[ncKey(p.id)]).length} / ${nc.length} NeetCode problems`}{nc.length > 0 && projects.length > 0 && ", "}{projects.length > 0 && "ends in a project"}</span>}
+                    </span>
+                    <span className="w-full max-sm:pl-10 sm:w-32"><span className="num mb-2 flex items-center justify-between text-sm text-muted">{n} / {s.modules.length} modules<CaretDown size={14} className={`transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden /></span><Bar value={n} max={s.modules.length} /></span>
+                  </button>
+                  {isOpen && (
+                    <div id={`stage-mods-${s.n}`} className="grid gap-4 pb-6 sm:pl-10">
+                      <ol className="m-0 grid list-none gap-1 p-0">
+                        {s.modules.map((m, i) => {
+                          const ok = isDone(m.id), probs = NEETCODE.filter((p) => p.module === m.id);
+                          return (
+                            <li key={m.id}>
+                              <Link href={`/genai/${m.id}`} className="flex items-center gap-3 rounded-control px-2 py-2 transition-colors hover:bg-surface-2">
+                                <span className="tick pointer-events-none" data-on={ok || undefined} aria-hidden>{ok ? <Check size={12} weight="bold" /> : <span className="num text-xs text-muted">{i + 1}</span>}</span>
+                                <span className="min-w-0 flex-1 leading-snug">{m.title}<span className="sr-only">{ok ? " (done)" : ""}</span></span>
+                                {m.id === next && <span className="pill pill-accent shrink-0">Next up</span>}
+                              </Link>
+                              {probs.length > 0 && <ul className="m-0 mb-2 ml-10 grid list-none p-0" aria-label={`NeetCode problems after ${m.title}`}>{probs.map((p) => <NcRow key={p.id} p={p} plain />)}</ul>}
+                            </li>
+                          );
+                        })}
+                      </ol>
+                      {projects.map((l) => (
+                        <Link key={l.id} href={`/genai/lab/${l.id}`} className="inset flex items-start gap-3 p-4 transition-colors hover:bg-surface-2">
+                          <Code size={20} className="mt-0.5 shrink-0 text-accent" aria-hidden />
+                          <span className="min-w-0 flex-1"><span className="block font-medium">Project: {l.title}</span><span className="mt-1 block text-sm text-muted">{l.blurb}</span></span>
+                          <span className="num shrink-0 text-sm text-muted">{l.steps} steps</span>
+                        </Link>
+                      ))}
+                      {s.n === 0 && <p className="m-0 px-2 text-sm text-muted">Plain Python (dataclasses, generators, JSON, pydantic, asyncio) is in the <Link href="/syntax#gx-dataclass" className="font-medium text-ink underline underline-offset-2 hover:text-accent">Python for Gen AI</Link> syntax track.</p>}
                     </div>
-                    <div className={`card mb-4 min-w-0 ${isOpen ? "" : "hover:border-line-strong"}`}>
-                      <button type="button" onClick={() => show(s.n)} aria-expanded={isOpen} aria-controls={`stage-mods-${s.n}`}
-                        className="grid w-full gap-2 p-4 text-left sm:p-6">
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="min-w-0">
-                            <span className="t-h3 block">{s.title}</span>
-                            <span className="mt-1 block max-w-[62ch] text-sm text-muted">{s.blurb}</span>
-                          </span>
-                          <CaretDown size={16} className={`mt-1 shrink-0 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden />
-                        </span>
-                        <span className="flex items-center gap-3"><Bar value={n} max={s.modules.length} className="flex-1" /><span className="num shrink-0 text-xs text-muted">{n} / {s.modules.length}</span></span>
-                        {(nc.length > 0 || projects.length > 0) && <span className="flex flex-wrap gap-2">
-                          {nc.length > 0 && <span className="pill pill-muted num text-xs">{nc.filter((p) => done[ncKey(p.id)]).length}/{nc.length} NeetCode</span>}
-                          {projects.length > 0 && <span className="pill pill-accent text-xs">Project</span>}
-                        </span>}
-                      </button>
-                      {isOpen && (
-                        <div id={`stage-mods-${s.n}`} className="grid gap-3 border-t border-line p-4 sm:px-6">
-                          <ol className="m-0 grid list-none gap-3 p-0">
-                            {s.modules.map((m, i) => {
-                              const ok = isDone(m.id), probs = NEETCODE.filter((p) => p.module === m.id);
-                              return (
-                                <li key={m.id} className="grid gap-2">
-                                  <Link href={`/genai/${m.id}`} className="tile flex items-center gap-3 p-3 transition hover:border-line-strong hover:bg-surface-2 active:scale-[0.99]">
-                                    <span className="tick pointer-events-none size-6 shrink-0" data-on={ok || undefined} aria-hidden>{ok ? <Check size={12} weight="bold" /> : <span className="num text-xs text-muted">{i + 1}</span>}</span>
-                                    <span className="min-w-0 flex-1 text-sm font-semibold leading-snug">{m.title}<span className="sr-only">{ok ? " (done)" : ""}</span></span>
-                                    {m.id === next && <span className="pill pill-accent shrink-0">Next up</span>}
-                                  </Link>
-                                  {probs.length > 0 && <ul className="m-0 grid list-none gap-2 p-0 pl-4 sm:pl-8" aria-label={`NeetCode problems after ${m.title}`}>{probs.map((p) => <NcRow key={p.id} p={p} plain />)}</ul>}
-                                </li>
-                              );
-                            })}
-                          </ol>
-                          {projects.map((l) => (
-                            <Link key={l.id} href={`/genai/lab/${l.id}`} className="card flex items-start gap-3 p-4 transition hover:border-line-strong hover:bg-surface-2 active:scale-[0.99]">
-                              <span className="badge-icon"><Code size={16} aria-hidden /></span>
-                              <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Project: {l.title}</span><span className="mt-1 block text-xs text-muted">{l.blurb}</span></span>
-                              <span className="pill pill-muted num shrink-0 text-xs">{l.steps} steps</span>
-                            </Link>
-                          ))}
-                          {s.n === 0 && <p className="m-0 text-xs text-muted">Plain Python (dataclasses, generators, JSON, pydantic, asyncio) is in the <Link href="/syntax#gx-dataclass" className="font-medium text-ink underline underline-offset-2 hover:text-accent">Python for Gen AI</Link> syntax track.</p>}
-                        </div>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-        );
-      })}
-
-      {labs.length > 0 && (
-        <section aria-labelledby="gl-labs" className="flex flex-col gap-3">
-          <h2 id="gl-labs" className="t-h3">Build it yourself</h2>
-          <ul className="m-0 grid list-none gap-2 p-0 sm:grid-cols-2 lg:grid-cols-3">
-            {labs.map((l) => (
-              <li key={l.id}>
-                <Link href={`/genai/lab/${l.id}`} className="tile flex h-full items-center gap-3 p-3 transition hover:border-line-strong hover:bg-surface-2 active:scale-[0.99]">
-                  <span className="badge-icon"><Code size={16} aria-hidden /></span>
-                  <span className="min-w-0 flex-1 text-sm font-semibold leading-snug">{l.title}</span>
-                  <span className="pill pill-muted num shrink-0 text-xs">{l.steps} steps</span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
         </section>
-      )}
+      ))}
 
-      <Link href="/genai/practice" className="card flex items-start gap-3 p-4 transition hover:border-line-strong hover:bg-surface-2 active:scale-[0.99]">
-        <span className="badge-icon"><Code size={16} aria-hidden /></span>
-        <span className="min-w-0 flex-1"><span className="block text-sm font-semibold">Practice on NeetCode</span><span className="mt-1 block text-xs text-muted">{NEETCODE.length} machine learning problems, grouped by topic and linked to modules.</span></span>
-        <span className="pill pill-muted num shrink-0 text-xs">{NEETCODE.filter((p) => done[ncKey(p.id)]).length}/{NEETCODE.length}</span>
-      </Link>
+      <Group title="Build it yourself" note="Code labs checked by hidden tests, and NeetCode's machine learning set.">
+        {labs.map((l) => <RowLink key={l.id} href={`/genai/lab/${l.id}`} mark={<Code size={20} />} title={l.title} note={l.blurb} tags={<span className="num">{l.steps} steps</span>} />)}
+        <RowLink href="/genai/practice" mark={<ListChecks size={20} />} title="Practice on NeetCode" note="Machine learning problems, grouped by topic and linked to modules."
+          progress={[NEETCODE.filter((p) => done[ncKey(p.id)]).length, NEETCODE.length, "solved"]} />
+      </Group>
 
       {children}
     </div>
