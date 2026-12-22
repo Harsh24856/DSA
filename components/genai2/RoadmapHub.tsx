@@ -43,7 +43,7 @@ export function RoadmapHub({ labs = [], children }: { labs?: LabCard[]; children
       </div>
 
       {/* every stage at a glance; a click opens it below */}
-      <nav aria-label="Stages" className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+      <nav aria-label="Stages" className="-mx-[16px] overflow-x-auto px-[16px] sm:mx-0 sm:px-0">
         <ol className="m-0 flex w-max list-none gap-2 p-0 sm:w-auto sm:flex-wrap">
           {STAGES.map((s) => {
             const n = s.modules.filter((m) => isDone(m.id)).length, full = n === s.modules.length;
