@@ -40,9 +40,7 @@ export const TEXT_AS_NUMBERS: GModule = {
       why: `df = N = ${DOCS.length}, so idf = ln(${DOCS.length} / ${DOCS.length}) = ln(1) = 0, and ${theCount} × 0 = 0. A word that is in every document cannot tell documents apart, so TF-IDF ignores it.`,
     },
     { kind: "flow", id: "s1-tfidf" },
-    { kind: "play", id: "s1-idf" },
     { kind: "text", md: "**Word2vec** learns short, dense vectors from raw text, with no labels. The idea: words used in the same company mean similar things. Train a tiny model to tell real neighbour pairs from random ones, and words that share neighbours are pushed toward the same vectors.\n\nAn LLM's embedding table, in stage 4, holds learned vectors of the same kind. A whole text's simplest vector is the mean of its word vectors; [[rag-ingest]] (later, stage 7) uses trained sentence encoders instead." },
-    { kind: "flow", id: "s1-w2v" },
     { kind: "points", title: "How it works", items: [
       `**Sparse storage.** A document vector over ${VOC.toLocaleString("en-US")} words is almost all zeros: "${DOCS[0]}" has ${nz} non-zero entries. Store only (index, value) pairs, ${nz} instead of ${VOC.toLocaleString("en-US")} numbers, and a matrix product can skip the zeros. Word2vec vectors are the opposite: short and fully used.`,
       `**Normalise once.** Dividing each vector by its length makes cosine similarity a plain dot product. A search is then one matrix times the query vector, and a long document gets no head start from its length.`,

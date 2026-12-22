@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { TOPICS } from "@/lib/patterns";
+import { loadLesson, type Lesson } from "@/lib/lesson";
 import { TopicView } from "@/components/TopicView";
 
 export const dynamicParams = false;
@@ -9,6 +10,9 @@ export async function generateMetadata({ params }: { params: Promise<{ topic: st
 
 export default async function TopicPage({ params }: { params: Promise<{ topic: string }> }) {
   const { topic } = await params;
-  if (!TOPICS.some((t) => t.id === topic)) notFound();
-  return <TopicView id={topic} />;
+  const t = TOPICS.find((x) => x.id === topic);
+  if (!t) notFound();
+  const lessons: Record<number, Lesson> = {};
+  for (const p of t.patterns) { const l = loadLesson("patterns", `${topic}-${p.n}`); if (l) lessons[p.n] = l; }
+  return <TopicView id={topic} lessons={lessons} />;
 }

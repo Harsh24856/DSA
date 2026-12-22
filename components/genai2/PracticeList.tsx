@@ -6,7 +6,7 @@ import { entry } from "@/lib/genai2/core";
 import { NC_GROUPS, NEETCODE, ncKey } from "@/lib/genai2/practice";
 import type { NcProblem } from "@/lib/genai2/practice";
 import { usePatterns } from "@/lib/patternStore";
-import { Bar, Group, PageHead } from "@/components/ui";
+import { Along, Group, PageHead } from "@/components/ui";
 
 export const ncDoneCount = (done: Record<string, unknown>) => NEETCODE.filter((p) => done[ncKey(p.id)]).length;
 
@@ -53,7 +53,7 @@ export function PracticePage() {
       </PageHead>
       {NC_GROUPS.map((g) => {
         const ps = NEETCODE.filter((p) => p.group === g), n = ps.filter((p) => done[ncKey(p.id)]).length;
-        return <Group key={g} title={g} aside={<><p className="num mb-2 text-sm text-muted">{n} / {ps.length} solved</p><Bar value={n} max={ps.length} /></>}>{ps.map((p) => <NcRow key={p.id} p={p} showModule />)}</Group>;
+        return <Group key={g} title={g} aside={n > 0 && <Along done={n} of={ps.length} unit="solved" />}>{ps.map((p) => <NcRow key={p.id} p={p} showModule />)}</Group>;
       })}
     </div>
   );

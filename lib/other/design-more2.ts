@@ -89,7 +89,6 @@ export const MORE_B: Chapter[] = [
   P -.->|"replicates"| R`,
     caption: "Searches never touch the primary; edits never block searches.",
     table: { head: ["Geohash length", "Cell width", "Cell height", "Use for radius"], rows: [4, 5, 6].map((len) => { const c = geohashCell(len); return [String(len), km(c.w), km(c.h), [0.5, 1, 2, 5].filter((r) => geohashFor(r) === len).map((r) => km(r)).join(", ") || "larger areas"]; }) },
-    anim: "sd-proximity",
     cards: [
       { id: "boundary", q: "Two cafes are 10 m apart but their geohashes share no prefix. Why, and what do you do?", a: "They sit on either side of a cell boundary, such as the equator or a major split line, where the codes diverge right at the start. Never search only your own cell: search it and its 8 neighbours. If that returns too few results, drop the last character to widen the cell and repeat." },
       { id: "geo-vs-quad", q: "Geohash or quadtree?", a: "- **Geohash:** a string column with a normal index, easy to shard and to update when a business moves. Fixed cell sizes do not adapt to density.\n- **Quadtree:** adapts to density and finds the k nearest directly, but it is an in-memory structure that must be rebuilt on startup and is awkward to update.\n\nWith rare edits either works; geohash is simpler to run." },

@@ -10,7 +10,7 @@ test("try first: the answer stays covered until asked for, and ticking counts th
   await expect(sheet.getByRole("heading", { name: "Try it first" })).toBeVisible();
   await expect(sheet.getByText("Key move:")).toBeHidden();
   await expect(sheet.locator("pre.code")).toBeHidden();
-  await expect(sheet.locator('[aria-label*="Step "]')).toBeHidden();
+  await expect(sheet.locator("figure.viz")).toBeHidden();
 
   await sheet.getByRole("button", { name: "Show key move" }).click();
   await expect(sheet.getByText("Key move:")).toBeVisible();
@@ -30,17 +30,17 @@ test("predict mode holds the next step until it is answered", async ({ page }) =
   await page.getByRole("region", { name: /Path Sum II/ }).getByRole("button", { name: /Solution for/ }).click();
   const sheet = page.getByRole("dialog");
   await sheet.getByRole("button", { name: "Skip to full solution" }).click();
-  const player = sheet.locator('[aria-label*="Step "]');
+  const step = sheet.getByRole("slider", { name: "Step" });
   await sheet.getByRole("button", { name: "Predict next step" }).click();
   await expect(sheet.getByText("What happens next?")).toBeVisible();
   await page.keyboard.press("ArrowRight");
-  await expect(player).toHaveAttribute("aria-label", /Step 1 of/);
+  await expect(step).toHaveAttribute("aria-valuetext", /^Step 1 of/);
   const options = sheet.locator(".btn.h-auto");
   await expect(options).toHaveCount(3);
   await options.first().click();
   await expect(sheet.getByText(/of 1 so far/)).toBeVisible();
   await sheet.getByRole("button", { name: "Next step", exact: true }).first().click();
-  await expect(player).toHaveAttribute("aria-label", /Step 2 of/);
+  await expect(step).toHaveAttribute("aria-valuetext", /^Step 2 of/);
 });
 
 test("line order puzzle checks the order and can be solved", async ({ page }) => {
@@ -219,16 +219,16 @@ test("CS core ticks: chapters in their sections, questions one by one, with prog
   await expect(nav.getByRole("heading", { name: "Advanced designs" })).toBeVisible();
   await nav.getByRole("button", { name: "Done: Design a stock exchange" }).click();
   await expect(nav.getByRole("button", { name: "Done: Design a stock exchange" })).toHaveAttribute("aria-pressed", "true");
-  await expect(page.getByText(`1 / ${total} done`)).toBeVisible();
+  await expect(page.getByText(`1 of ${total} chapters done`)).toBeVisible();
   await page.goto("/other/design/exchange");
   await page.getByRole("button", { name: /^I can answer: / }).first().click();
   await expect(page.getByText("1 of 5", { exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByText("1 of 5", { exact: true })).toBeVisible();   // kept in the synced patterns store
   await page.goto("/other/design");
-  await expect(page.getByText(/^1 \/ \d+ ticked$/)).toBeVisible();
+  await expect(page.getByText(/, 1 of \d+ interview questions you can answer/)).toBeVisible();
   await page.goto("/other");
-  await expect(page.getByRole("link", { name: /System Design/ }).getByText(`1 / ${total}`)).toBeVisible();
+  await expect(page.getByRole("link", { name: /System Design/ }).getByText(`1 of ${total} chapters`)).toBeVisible();
 });
 
 test("Syntax: the same program in every language, run live, compared and ticked", async ({ page }) => {
@@ -244,7 +244,7 @@ test("Syntax: the same program in every language, run live, compared and ticked"
   await page.getByLabel("Compare with").selectOption("rust");
   await expect(page.getByLabel("Lambdas, closures, map and filter in Rust")).toContainText("move ||");
   await page.getByRole("button", { name: "Learned in C++" }).click();
-  await expect(page.getByText(/^1 \/ \d+ learned$/)).toBeVisible();
+  await expect(page.getByText(/^1 of \d+ learned$/)).toBeVisible();
   await page.goto("/syntax#hello");
   await expect(page.getByRole("heading", { name: "Printing and variables" })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem("dsa-syntax-lang"))).toBe("cpp");
@@ -316,7 +316,7 @@ test("Revision: the DSA cheat sheet, answers hidden on demand, and sheets ticked
   await expect(trap.getByText(/huge number/)).toBeHidden();
   await page.getByRole("button", { name: "Revised" }).click();
   await page.goto("/other/revise");
-  await expect(page.getByText(/^1 \/ \d+ sheets revised$/)).toBeVisible();
+  await expect(page.getByText(/^1 of \d+ revised$/)).toBeVisible();
   await page.locator('main a[href="/other/revise/genai"]').click();
   await expect(page.getByText("Explain self-attention to a non-ML engineer.")).toBeVisible();
   for (const sheet of ["os", "dbms", "cn", "sql", "oops", "aptitude", "design", "syntax", "react", "node"]) {   // every CS core sheet opens with its must-know facts

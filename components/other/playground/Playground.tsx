@@ -232,7 +232,7 @@ export default function Playground({ mode, code, setup, title, onClose }: { mode
               {reply && (
                 <div className="border-t border-line p-3 text-sm" role="status">
                   {reply.error ? <p className="text-hard">{reply.error}</p> : <>
-                    <div className="num mb-1 font-semibold">{reply.status} {reply.statusText}{reply.headers?.["content-type"] ? <span className="font-normal text-muted"> · {reply.headers["content-type"]}</span> : null}{reply.headers?.location ? <span className="font-normal text-muted"> · location: {reply.headers.location}</span> : null}</div>
+                    <div className="num mb-1 font-semibold">{reply.status} {reply.statusText}{reply.headers?.["content-type"] ? <span className="font-normal text-muted">, {reply.headers["content-type"]}</span> : null}{reply.headers?.location ? <span className="font-normal text-muted">, location: {reply.headers.location}</span> : null}</div>
                     {reply.body ? <pre className="pg-log whitespace-pre-wrap">{prettyBody(reply.body)}</pre> : <span className="text-muted">(empty body)</span>}
                   </>}
                 </div>

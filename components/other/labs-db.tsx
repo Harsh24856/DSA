@@ -40,7 +40,7 @@ export function BTreeLab() {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-sm" onClick={() => setI((v) => Math.max(0, v - 1))} disabled={i === 0}>Back</button>
         <button type="button" className="btn btn-sm btn-primary" onClick={() => setI((v) => Math.min(snaps.length - 1, v + 1))} disabled={i >= snaps.length - 1}>Insert next</button>
-        <span className="text-sm" role="status">{snap.note} · height {snap.levels.length}</span>
+        <span className="text-sm" role="status">{snap.note}, height {snap.levels.length}</span>
       </div>
     </Lab>
   );

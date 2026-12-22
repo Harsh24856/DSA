@@ -44,7 +44,6 @@ export const TOKENISATION_BPE: GModule = {
       wrong: ["1 token: an unknown-word marker", `${NEW.length + 1} tokens: one per character, plus the end marker`, `2 tokens: slow and est_`],
       why: `Encoding replays the learned merges in order: ${merges.map((m) => `${m.a} + ${m.b}`).join(", ")}. No merge joins ${newToks.slice(0, 2).map((t) => `"${t}"`).join(" and ")}, so they stay apart. An unseen word is cut into known pieces, never dropped.`,
     },
-    { kind: "play", id: "s4-bpe-merges" },
     { kind: "lab", id: "bpe" },
     {
       kind: "compare",
@@ -55,7 +54,6 @@ export const TOKENISATION_BPE: GModule = {
         [`BPE, ${BPE_STEPS} merges`, "Never: split into known pieces", `${nBpe}, with a vocabulary of ${baseVocab + BPE_STEPS}`],
       ],
     },
-    { kind: "flow", id: "g-text" },
     {
       kind: "code",
       run: true,

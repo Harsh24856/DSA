@@ -1,12 +1,11 @@
-// Animated walk-throughs: one request, one algorithm or one idea, a step at a time. Played by
-// components/other/FlowPlayer.tsx (Remotion Player). A CS chapter opts in with `anim: "<id>"`; a Gen AI slide is listed in
-// `flow` block in a Gen AI module (lib/genai2). Numbers in grids and bars are computed from real code wherever an algorithm is shown.
+// Walk-throughs by id: one request, one algorithm or one idea, a step at a time, drawn by components/viz/FlowStage.tsx in
+// the site player. A CS core or System Design chapter opts in with `anim: "<id>"`, a Gen AI module with a `flow` block.
+// Numbers in grids and bars are computed from real code wherever an algorithm is shown.
 import { CS_FLOWS } from "./flows-cs.ts";
 import { GENAI_FLOWS } from "./flows-genai.ts";
 import { DESIGN_FLOWS } from "./flows-design.ts";
 import { CORE_FLOWS } from "./flows-core.ts";
 import { GENAI2_FLOWS } from "../genai2/stages/flows.ts";
-import { DSA_FLOWS } from "./flows-dsa.ts";
 
 export type FlowTone = "ok" | "bad" | "warn" | "hot";
 export type ChainStep = { node: string; note: string; tone?: FlowTone };
@@ -35,16 +34,12 @@ export type SceneStep = { note: string; tone?: FlowTone; shapes: Shape[] };
 export type SceneFlow = { kind: "scene"; title: string; height: number; steps: SceneStep[] };
 export type Flow = ChainFlow | LaneFlow | GridFlow | BarFlow | SceneFlow;
 
-/** The plain-text caption of one step. */
-export const stepNote = (f: Flow, i: number) => f.steps[i].note;
-
 export const FLOWS: Record<string, Flow> = {
   ...CS_FLOWS,
   ...GENAI_FLOWS,
   ...GENAI2_FLOWS,
   ...DESIGN_FLOWS,
   ...CORE_FLOWS,
-  ...DSA_FLOWS,
   caching: {
     title: "A read with cache-aside",
     steps: [

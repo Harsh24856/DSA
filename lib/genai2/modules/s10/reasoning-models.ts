@@ -47,7 +47,6 @@ export const REASONING_MODELS: GModule = {
       why: `More than half of ${PN} samples must be right, and each is right only ${pct(PP)} of the time, so the vote is right ${pct(pMaj)} of the time. Voting amplifies whichever answer is most common. ${pct(anyRight(PP, PN))} is what a perfect checker would get.`,
     },
     { kind: "lab", id: "voting" },
-    { kind: "play", id: "s10-vote" },
     {
       kind: "compare",
       head: ["Way to spend compute", "Needs", "Best for"],

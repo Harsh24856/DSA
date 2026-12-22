@@ -48,7 +48,6 @@ export const HYBRID_RERANK: GModule = {
       wrong: ["Switch to an embedding model with more dimensions", "Raise the number of chunks retrieved from 5 to 50", "Lower the temperature of the answering model"],
       why: "The code is a rare exact string. BM25 gives rare terms the highest weight, so the one chunk that contains it ranks first. A bigger embedding or more chunks still compares meaning, and temperature does not touch retrieval.",
     },
-    { kind: "flow", id: "g-rrf" },
     { kind: "play", id: "s7-rrf" },
     { kind: "figure", id: "s7-bi-cross", caption: "A bi-encoder compares two vectors made apart, so chunk vectors are ready in advance. A cross-encoder reads both texts together: sharper, but it must run once for every candidate." },
     {

@@ -93,7 +93,6 @@ const BASE: Subject = {
     },
     {
       id: "sync",
-      anim: "os-race",
       title: "Synchronization",
       summary: "When threads share data, the result can depend on timing: a **race condition**. The code that touches shared data is the **critical section**, and only one thread may be inside it at a time.",
       real: [
@@ -166,7 +165,6 @@ int main() {
     },
     {
       id: "deadlock",
-      anim: "os-deadlock",
       title: "Deadlock",
       summary: "A set of processes is deadlocked when each holds a resource and waits for one held by another in the set, so none can proceed.",
       points: [

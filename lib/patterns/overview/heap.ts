@@ -5,7 +5,7 @@ import { nums, type TopicOverview } from "../types.ts";
 /** Tree slots 0..n-1 laid out as a binary heap: parent of i is (i - 1) >> 1. */
 const slots = (n: number) => Array.from({ length: n }, (_, i) => ({ id: i, label: "", parent: i ? (i - 1) >> 1 : null, side: (i % 2 ? "L" : "R") as "L" | "R" }));
 const frame = (a: number[], cap: number, note: string, hot: [number, Tone][] = []): TreeFrame => ({
-  note: `${note}. Array [${a.join(", ")}]`,
+  note,
   labels: Object.fromEntries(Array.from({ length: cap }, (_, i) => [i, i < a.length ? String(a[i]) : ""])),
   tones: { ...Object.fromEntries(Array.from({ length: cap - a.length }, (_, k): [number, Tone] => [a.length + k, "muted"])), ...Object.fromEntries(hot) },
 });
@@ -23,7 +23,7 @@ function pushUp(input?: string): Diagram {
     }
     if (a.length > 1) frames.push(frame(a, xs.length, i === 0 ? `${x} reached the root: it is the new minimum` : `${x} is not smaller than its parent ${a[(i - 1) >> 1]}: stop. At most log2(n) swaps`, [[i, "found"]]));
   }
-  return { kind: "tree", title: "Min-heap push: add at the end, sift up", nodes: slots(xs.length), frames };
+  return { kind: "tree", array: true, title: "Min-heap push: add at the end, sift up", nodes: slots(xs.length), frames };
 }
 
 /** pop: take the root, move the last leaf to the root, then swap with the smaller child while larger. */
@@ -49,7 +49,7 @@ function popDown(input?: string): Diagram {
     }
     frames.push(frame(a, cap, `${a[i]} is at most its children: stop. The new minimum is ${a[0]}, after at most log2(n) swaps`, [[0, "found"]]));
   }
-  return { kind: "tree", title: "Min-heap pop: last leaf to the root, sift down", nodes: slots(cap), frames };
+  return { kind: "tree", array: true, title: "Min-heap pop: last leaf to the root, sift down", nodes: slots(cap), frames };
 }
 
 /** heapify: sift down every parent from the last one back to the root, O(n) in total. */
@@ -71,7 +71,7 @@ function heapify(input?: string): Diagram {
     }
   }
   frames.push(frame(a, n, `Done with ${swaps} swaps. Most nodes are near the bottom and sift only a level or two, which is why heapify is O(n), not O(n log n)`, [[0, "found"]]));
-  return { kind: "tree", title: "Heapify bottom-up in O(n)", nodes: slots(n), frames };
+  return { kind: "tree", array: true, title: "Heapify bottom-up in O(n)", nodes: slots(n), frames };
 }
 
 export const OVERVIEW: TopicOverview = {

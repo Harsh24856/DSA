@@ -131,7 +131,9 @@ for (const [id, m] of Object.entries(MODULES)) {
     }
   }
   assert.ok(VISUAL.has(m.blocks[0].kind), `${id}: the first block is visual`);
-  for (const k of ["flow", "figure", "predict"]) assert.ok(m.blocks.some(b => b.kind === k), `${id}: has a ${k} block`);
+  for (const k of ["figure", "predict"]) assert.ok(m.blocks.some(b => b.kind === k), `${id}: has a ${k} block`);
+  const moving = m.blocks.filter(b => b.kind === "flow" || b.kind === "play" || b.kind === "lab");
+  assert.ok(moving.length >= 1 && moving.length <= 3, `${id}: 1 to 3 moving pictures, has ${moving.length}`);
   assert.ok(m.keyPoints.length >= 3 && m.keyPoints.length <= 6, `${id}: 3 to 6 key points`);
   for (const l of ["easy", "medium", "hard"]) assert.ok(m.questions.some(x => x.level === l), `${id}: has a ${l} question`);
   assert.equal(m.title, entry(id)?.title, `${id}: title matches the roadmap`);
@@ -141,8 +143,7 @@ for (const [id, m] of Object.entries(MODULES)) {
   assert.equal(truths.size, 2, `${id}: traps mix true and false claims`);
   const visual = m.blocks.filter(b => VISUAL.has(b.kind)).length;
   const text = m.blocks.filter(b => b.kind === "text").length;
-  assert.ok(visual >= 3, `${id}: at least 3 visual blocks`);
-  assert.ok(visual > text, `${id}: visual blocks outnumber text blocks`);
+  assert.ok(visual >= 2, `${id}: at least 2 visual blocks`);
   for (const b of m.blocks) if (b.kind === "text") assert.ok(b.md.split(/\s+/).length <= 80, `${id}: text block over 80 words`);
   const titles = m.blocks.flatMap(b => (b.kind === "points" ? [b.title] : []));
   assert.equal(new Set(titles).size, titles.length, `${id}: each points title used once`);

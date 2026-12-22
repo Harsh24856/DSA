@@ -39,7 +39,6 @@ export const MULTI_HEAD_MASKS: GModule = {
   blocks: [
     { kind: "figure", id: "s4-heads", caption: `One token's 8 numbers cut into 4 head slices. Each head runs its own causal attention with its own pattern, then the slices are joined and mixed by W_O. The patterns are illustrations of the kinds real heads learn; nobody assigns them.` },
     { kind: "text", md: "**Why several heads.** One softmax gives one weighting per token, so one head would have to average every relation into a single pattern. Cutting the width into h slices gives h independent patterns for the same cost: each head attends over the full sequence with its own d / h numbers, and W_O mixes what they found." },
-    { kind: "flow", id: "s4-mha-shapes" },
     {
       kind: "predict",
       q: `Model width ${PD}. How many weights are in W_Q with ${PH} heads of ${PD / PH}, compared with 1 head of ${PD}?`,
@@ -48,7 +47,6 @@ export const MULTI_HEAD_MASKS: GModule = {
       why: `Heads are slices of one ${PD} by ${PD} matrix: ${PH} slices of ${PD} by ${PD / PH} make ${n0(PD * PD)} weights, the same as one big head. More heads change how the width is split, not how many weights there are.`,
     },
     { kind: "flow", id: "g-mask" },
-    { kind: "flow", id: "s4-pad-mask" },
     {
       kind: "compare",
       head: ["Mask", "Blocks", "Used for"],

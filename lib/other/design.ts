@@ -16,7 +16,7 @@ const BASE: Subject = {
   id: "design",
   name: "System Design",
   short: "SD",
-  blurb: "How to run a design interview, estimate load, and scale a service, then the building blocks and every classic question: URL shortener, crawler, chat, feed, video, file sync, maps, message queue, metrics, ad clicks, hotel booking, email, object storage, leaderboard, payments, wallet and a stock exchange. Real outages and designs from GitHub, AWS, Cloudflare, Netflix, Hotstar, WhatsApp, Uber and Swiggy link to their sources. Interviewers grade the trade-offs you name, not the boxes you draw.",
+  blurb: "How to run a design interview and estimate load, the building blocks, then every classic question from URL shortener to stock exchange. Real outages and designs link to their sources.",
   chapters: [
     {
       id: "approach",

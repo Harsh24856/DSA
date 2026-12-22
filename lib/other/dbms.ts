@@ -10,7 +10,6 @@ const BASE: Subject = {
   chapters: [
     {
       id: "basics",
-      anim: "dbms-schema",
       title: "Why a DBMS, and the three-schema architecture",
       summary: "A file system stores bytes; a DBMS stores data with structure, rules and guarantees. It gives you a query language, concurrent access without corruption, crash recovery, security and integrity constraints.",
       points: [

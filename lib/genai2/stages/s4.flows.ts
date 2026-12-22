@@ -83,38 +83,6 @@ function embedFlow(): Flow {
 
 /* ---------- multi-head shapes and masks ---------- */
 export const MHA = { T: 10, d: 512, h: 8 };
-function mhaFlow(): Flow {
-  const { T, d, h } = MHA, dh = d / h;
-  return { title: "Multi-head attention, shape by shape", steps: [
-    { node: `x: (${T}, ${d})`, note: `${T} tokens, each a ${d} number vector from the layer below.` },
-    { node: `Q, K, V: (${T}, ${d}) each`, note: `Three learned ${d} by ${d} matrices make queries, keys and values for every token.` },
-    { node: `split: (${h}, ${T}, ${dh})`, note: `Cut each ${d} wide row into ${h} slices of ${dh}. Each slice belongs to one head.`, tone: "hot" },
-    { node: `scores: (${h}, ${T}, ${T})`, note: `Every head runs its own attention: its own ${T} by ${T} weights, its own idea of what matters.` },
-    { node: `outputs: (${h}, ${T}, ${dh})`, note: `Each head mixes its own value slices.` },
-    { node: `concat: (${T}, ${d})`, note: `Glue the ${h} slices back side by side: ${h} x ${dh} = ${d}.` },
-    { node: `x W_O: (${T}, ${d})`, note: `W_O, ${d} by ${d}, mixes what the heads found. The result is added back to x.`, tone: "ok" },
-  ] };
-}
-
-function padFlow(): Flow {
-  // left padding, as in batched generation: the pads come first, so the causal mask alone does not hide them
-  const a = ["I", "like", "tea"], b = ["pad", "pad", "Hi"], real = [false, false, true], n = 3, np = real.filter((x) => !x).length;
-  const right = ["Hi", "pad", "pad"], realR = [true, false, false];
-  const cell = (ok: boolean) => (ok ? "0" : "-inf");
-  const M = (f: (i: number, j: number) => boolean): (string | number)[][] => Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => cell(f(i, j))));
-  const tones = (f: (i: number, j: number) => boolean): GridTable["tones"] => { const t: GridTable["tones"] = {}; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!f(i, j)) t[`${i}:${j}`] = "bad"; return t; };
-  const pad = (_: number, j: number) => real[j], causal = (i: number, j: number) => j <= i, both = (i: number, j: number) => pad(i, j) && causal(i, j);
-  const G = (f: (i: number, j: number) => boolean, label: string, h = b): GridTable => ({ label, head: h, rowHead: h, rows: M(f), tones: tones(f) });
-  const hi = n - 1, seenByHi = (f: (i: number, j: number) => boolean) => Array.from({ length: n }, (_, j) => j).filter((j) => f(hi, j) && !real[j]).length;
-  const rightHiPads = Array.from({ length: n }, (_, j) => j).filter((j) => causal(0, j) && !realR[j]).length;
-  return { kind: "grid", title: "Padding and causal masks together", steps: [
-    { note: `A batch must be a rectangle. For generation, short prompts are padded on the left, so every row ends on a real token and the next token goes straight after it. "Hi" gets ${np} pads in front.`, tables: [{ head: ["", "1", "2", "3"], rows: [["row 1", ...a], ["row 2", ...b]], tones: Object.fromEntries(real.flatMap((r, j) => (r ? [] : [[`1:${j + 1}`, "warn"]]))) as GridTable["tones"] }] },
-    { note: `Causal mask alone: query i may read keys up to i. The pads come before "Hi", so it leaves them open: "Hi" would mix in ${seenByHi(causal)} pads.`, tone: "warn", tables: [G(causal, "causal mask, row 2")] },
-    { note: "Padding mask: no query may read a pad key, so pad columns get minus infinity before softmax.", tone: "hot", tables: [G(pad, "padding mask, row 2")] },
-    { note: `Add the two masks: a key is open only if it is real and not in the future. "Hi" now reads ${seenByHi(both)} pads. The pad rows are fully closed; in practice they read something harmless, and their outputs are ignored.`, tone: "ok", tables: [G(both, "combined, row 2")] },
-    { note: `With right padding the pads come after "Hi", so the causal mask alone already hides them: "Hi" reads ${rightHiPads} pads. Only pad queries see pads, and their outputs are ignored.`, tone: "ok", tables: [G(causal, "causal mask, right padded", right)] },
-  ] };
-}
 
 /* ---------- the block ---------- */
 export const rmsnorm = (x: number[]) => { const r = Math.sqrt(x.reduce((s, v) => s + v * v, 0) / x.length + 1e-6); return x.map((v) => v / r); };
@@ -154,18 +122,6 @@ const crossFlow: Flow = { kind: "lanes", title: "Translating with an encoder-dec
   { from: 2, to: 1, label: "append", note: "That token joins the target, and the decoder runs again. The encoder does not run again." },
 ] };
 
-function objectivesFlow(): Flow {
-  const head = ["family", "input", "target"];
-  const rows = [["encoder", "a [M] sat down", "cat"], ["decoder", "a cat sat", "cat sat down"], ["enc-dec", "a <X> down", "<X> cat sat"]];
-  const T = (show: number, tone?: GridTable["tones"]): GridTable => ({ head, rows: rows.map((r, i) => (i < show ? r : [r[0], "", ""])), tones: tone });
-  return { kind: "grid", title: "What each family learns to predict", steps: [
-    { note: "Encoder: hide some tokens and predict them from both sides. Good for understanding, not for writing left to right.", tables: [T(1, { "0": "hot" })] },
-    { note: "Decoder: predict every next token from the left only. The target is the input shifted by one, so every position is a training example.", tables: [T(2, { "1": "hot" })] },
-    { note: "Encoder-decoder: the encoder reads a corrupted input, and the decoder writes out the missing span.", tables: [T(3, { "2": "hot" })] },
-    { note: "Decoder-only training is just text plus a shift, so any text works. That simplicity is a big reason chat models use it.", tone: "ok", tables: [T(3, { "1": "ok" })] },
-  ] };
-}
-
 /* ---------- decoding ---------- */
 export const NEXT: [string, number][] = [["mat", 3.0], ["sofa", 2.2], ["floor", 1.6], ["roof", 0.6], ["moon", -0.5]];
 export const SAMPLE = { t: 0.7, k: 4, p: 0.9 };
@@ -199,10 +155,7 @@ export const TREE = { first: [["cat", 0.5], ["dog", 0.4], ["bird", 0.1]] as [str
 export const FLOWS_4: Record<string, Flow> = {
   "s4-bpe-train": bpeFlow(),
   "s4-embed-lookup": embedFlow(),
-  "s4-mha-shapes": mhaFlow(),
-  "s4-pad-mask": padFlow(),
   "s4-block-pass": blockFlow(),
   "s4-cross-attn": crossFlow,
-  "s4-objectives": objectivesFlow(),
   "s4-decode-pipeline": decodeFlow(),
 };

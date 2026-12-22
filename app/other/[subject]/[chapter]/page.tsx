@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { SUBJECT_IDS, loadSubject, subjectMeta, type SubjectId } from "@/lib/other";
+import { loadLesson } from "@/lib/lesson";
 import { ChapterPage } from "@/components/other/OtherView";
 
 export const dynamicParams = false;
@@ -15,5 +16,6 @@ export default async function Page({ params }: { params: Promise<{ subject: stri
   if (!(SUBJECT_IDS as readonly string[]).includes(subject)) notFound();
   const s = await loadSubject(subject as SubjectId), ch = s.chapters.find((c) => c.id === chapter);
   if (!ch) notFound();
-  return <ChapterPage subject={subjectMeta(s)} chapter={ch} />;
+  const lesson = loadLesson(subject, chapter, (id) => { const c = s.chapters.find((x) => x.id === id); return c && { href: `/other/${subject}/${id}`, title: c.title }; });
+  return <ChapterPage subject={subjectMeta(s)} chapter={ch} lesson={lesson} />;
 }

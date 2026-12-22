@@ -1,5 +1,5 @@
 // Simulators: run each algorithm on a tiny input and record frames for the diagram player.
-import type { CellsFrame, Diagram, GraphFrame, IntervalsFrame, ListFrame, StackFrame, TableFrame, Tone, TreeFrame } from "./diagram";
+import type { CellsFrame, Diagram, GraphFrame, Hold, IntervalsFrame, ListFrame, Mark, StackFrame, TableFrame, Tone, TreeFrame } from "./diagram";
 
 export const range = (a: number, b: number, row = 0, tone: Tone = "window") => Object.fromEntries(Array.from({ length: Math.max(0, b - a + 1) }, (_, k) => [`${row}:${a + k}`, tone])) as Record<string, Tone>;
 
@@ -219,7 +219,7 @@ export function histogram(h = [2, 1, 5, 6, 2, 3]): Diagram {
     st.push(i);
   }
   frames.push({ note: `Largest rectangle = ${best}`, tones: range(bestR[0], bestR[1], 0, "found") });
-  return { kind: "cells", title: "Largest rectangle in histogram (monotonic stack on heights)", rows: [h], frames };
+  return { kind: "cells", bars: true, title: "Largest rectangle in histogram (monotonic stack on heights)", rows: [h], frames };
 }
 
 export function minStack(): Diagram {
@@ -259,14 +259,34 @@ export function fastSlow(vals = [1, 2, 3, 4, 5, 6, 7]): Diagram {
 }
 
 export function mergeLists(a = [1, 3, 5], b = [2, 4, 6]): Diagram {
-  const merged: number[] = [], frames: CellsFrame[] = []; let i = 0, j = 0;
-  while (i < a.length || j < b.length) {
-    const takeA = j >= b.length || (i < a.length && a[i] <= b[j]);
-    merged.push(takeA ? a[i] : b[j]);
-    frames.push({ note: `Take the smaller head: ${takeA ? a[i] : b[j]} from ${takeA ? "A" : "B"}`, rows: [a, b, [...merged, ...Array(a.length + b.length - merged.length).fill("")]], tones: { ...(takeA ? { [`0:${i}`]: "active" } : { [`1:${j}`]: "active" }), ...range(0, i - 1, 0, "done"), ...range(0, j - 1, 1, "done"), [`2:${merged.length - 1}`]: "found" } });
-    if (takeA) i++; else j++;
+  // node 0 is the dummy; column = place in the merged order, row = which list the node came from
+  const nodes = [...a.map((v) => ({ v, r: 0 })), ...b.map((v) => ({ v, r: 1 }))], rank = nodes.map((_, i) => i).sort((x, y) => nodes[x].v - nodes[y].v || nodes[x].r - nodes[y].r);
+  const at = (l: number, i: number) => (l ? a.length + i : i) + 1, next = [-1, ...nodes.map((_, i) => (i === a.length - 1 || i === nodes.length - 1 ? -1 : i + 2))], frames: ListFrame[] = [], done: Record<number, Tone> = {};
+  let i = 0, j = 0, tail = 0;
+  const snap = (note: string) => frames.push({ note, next: [...next], ptrs: [{ i: tail, label: "tail" }, ...(i < a.length ? [{ i: at(0, i), label: "a" }] : []), ...(j < b.length ? [{ i: at(1, j), label: "b" }] : [])], tones: { ...done, [tail]: "active" } });
+  snap("Two sorted lists and a dummy node. tail is the end of the merged list, a and b are the heads still to place");
+  while (i < a.length && j < b.length) {
+    const l = a[i] <= b[j] ? 0 : 1, node = at(l, l ? j : i), v = nodes[node - 1].v, w = l ? a[i] : b[j];
+    done[tail] = "found"; next[tail] = node; tail = node; if (l) j++; else i++;
+    snap(`${v} ${v === w ? "ties with" : "is smaller than"} ${w}, so tail.next points at ${v} and tail moves there. No node is copied`);
   }
-  return { kind: "cells", title: "Merge two sorted lists with a dummy head", rowLabels: ["A", "B", "out"], rows: [a, b, Array(a.length + b.length).fill("")], frames };
+  const rest = i < a.length ? at(0, i) : j < b.length ? at(1, j) : -1;
+  if (rest > 0) { next[tail] = rest; for (let x = rest; x > 0; x = next[x]) done[x] = "found"; done[tail] = "found"; i = a.length; j = b.length; snap(`One list is empty: hang the rest of the other one on tail in one step. The answer starts at dummy.next. O(n + m) time, O(1) space`); }
+  return { kind: "list", title: "Merge two sorted lists by rewiring", values: ["D", ...nodes.map((x) => x.v)], pos: [[0, 0], ...nodes.map((x, k) => [rank.indexOf(k) + 1, x.r] as [number, number])], frames };
+}
+
+/** Floyd: slow and fast meet inside the loop, then one restarted pointer finds where the loop begins. */
+export function cycleList(vals = [1, 2, 3, 4, 5, 6, 7, 8], entry = 2): Diagram {
+  const n = vals.length, next = vals.map((_, i) => (i + 1 < n ? i + 1 : entry)), frames: ListFrame[] = [];
+  const loop = n - entry, half = Math.ceil(loop / 2), pos = vals.map((_, i): [number, number] => (i < entry + half ? [i, 0] : [2 * (entry + half) - 1 - i, 1]));
+  const snap = (note: string, ptrs: Mark[], tones: Record<number, Tone> = {}) => frames.push({ note, next, ptrs, tones });
+  let s = 0, f = 0;
+  snap("The last node points back into the list. slow moves one step, fast moves two", [{ i: 0, label: "slow" }, { i: 0, label: "fast" }], { 0: "active" });
+  do { s = next[s]; f = next[next[f]]; snap(s === f ? `They meet at ${vals[s]}. A list with an end would have run fast off it, so there is a cycle` : `slow is at ${vals[s]}, fast is at ${vals[f]}`, s === f ? [{ i: s, label: "slow, fast" }] : [{ i: s, label: "slow" }, { i: f, label: "fast" }], { [f]: "window", [s]: s === f ? "found" : "active" }); } while (s !== f);
+  let p = 0;
+  snap(`Where does it start? Send a new pointer from the head and move both one step at a time`, [{ i: p, label: "start" }, { i: s, label: "slow" }], { [p]: "active", [s]: "active" });
+  while (p !== s) { p = next[p]; s = next[s]; snap(p === s ? `They meet at ${vals[p]}: that is the first node of the cycle. O(n) time, O(1) space` : `One step each: ${vals[p]} and ${vals[s]}`, p === s ? [{ i: p, label: "cycle starts" }] : [{ i: p, label: "start" }, { i: s, label: "slow" }], { [p]: p === s ? "found" : "active", [s]: p === s ? "found" : "active" }); }
+  return { kind: "list", title: "Fast and slow pointers: find a cycle and where it starts", values: vals, pos, frames };
 }
 
 /* ================= intervals ================= */
@@ -341,7 +361,7 @@ export function heapOps(): Diagram {
     snaps.push([...h]); frames.push({ note: `push ${x}: add at the bottom, sift up while smaller than parent → O(log n). min = ${h[0]}`, tones: { [i]: "active", 0: "found" }, labels: Object.fromEntries(h.map((v, k) => [k, String(v)])) });
   }
   const full = nodesOf([...h]);
-  return { kind: "tree", title: "Min-heap: smallest always on top", nodes: full, frames: frames.map((f, k) => ({ ...f, tones: { ...f.tones, ...Object.fromEntries(full.filter((n) => n.id >= snaps[k].length).map((n) => [n.id, "muted"])) } })) };
+  return { kind: "tree", title: "Min-heap: smallest always on top", array: true, nodes: full, frames: frames.map((f, k) => ({ ...f, tones: { ...f.tones, ...Object.fromEntries(full.filter((n) => n.id >= snaps[k].length).map((n) => [n.id, "muted"])) } })) };
 }
 
 export function trieBuild(words = ["car", "cat", "cart", "dog"]): Diagram {
@@ -389,12 +409,14 @@ export function graphSearch(mode: "bfs" | "dfs"): Diagram {
   const frames: GraphFrame[] = [], seen = new Set([0]), tones: Record<number, Tone> = {}, edgeTones: Record<string, Tone> = {}, badges: Record<number, string> = { 0: mode === "bfs" ? "d0" : "1" };
   if (mode === "bfs") {
     const q = [0], dist: Record<number, number> = { 0: 0 };
-    frames.push({ note: "Push the source, mark it seen", tones: { 0: "active" }, badges: { ...badges } });
-    while (q.length) { const u = q.shift()!; tones[u] = "done"; for (const v of adj[u]) if (!seen.has(v)) { seen.add(v); dist[v] = dist[u] + 1; q.push(v); tones[v] = "window"; edgeTones[`${Math.min(u, v)}-${Math.max(u, v)}`] = "found"; badges[v] = `d${dist[v]}`; } frames.push({ note: `Pop ${G_NODES[u].label}, push unseen neighbours. Queue: [${q.map((x) => G_NODES[x].label).join(", ")}]`, tones: { ...tones, [u]: "active" }, edgeTones: { ...edgeTones }, badges: { ...badges } }); }
-    frames.push({ note: "Every node got the fewest-edges distance from A: BFS = shortest path on unweighted graphs", tones: Object.fromEntries(G_NODES.map((n) => [n.id, "done"])), edgeTones: { ...edgeTones }, badges: { ...badges } });
+    const hold = (): Hold[] => [{ name: "Queue", shape: "queue", items: q.map((x) => G_NODES[x].label) }];
+    frames.push({ note: "Push the source, mark it seen", tones: { 0: "active" }, badges: { ...badges }, hold: hold() });
+    while (q.length) { const u = q.shift()!; tones[u] = "done"; for (const v of adj[u]) if (!seen.has(v)) { seen.add(v); dist[v] = dist[u] + 1; q.push(v); tones[v] = "window"; edgeTones[`${Math.min(u, v)}-${Math.max(u, v)}`] = "found"; badges[v] = `d${dist[v]}`; } frames.push({ note: `Pop ${G_NODES[u].label}, push its unseen neighbours at the back`, hold: hold(), tones: { ...tones, [u]: "active" }, edgeTones: { ...edgeTones }, badges: { ...badges } }); }
+    frames.push({ note: "Every node got the fewest-edges distance from A: BFS = shortest path on unweighted graphs", tones: Object.fromEntries(G_NODES.map((n) => [n.id, "done"])), edgeTones: { ...edgeTones }, badges: { ...badges }, hold: hold() });
   } else {
     let k = 1;
-    const go = (u: number) => { tones[u] = "active"; frames.push({ note: `Enter ${G_NODES[u].label}, go deep into its first unseen neighbour`, tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } }); for (const v of adj[u]) if (!seen.has(v)) { seen.add(v); badges[v] = String(++k); edgeTones[`${Math.min(u, v)}-${Math.max(u, v)}`] = "found"; go(v); } tones[u] = "done"; frames.push({ note: `${G_NODES[u].label} has no unseen neighbours → backtrack`, tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } }); };
+    const path: number[] = [], hold = (): Hold[] => [{ name: "Call stack", shape: "stack", items: path.map((x) => G_NODES[x].label) }];
+    const go = (u: number) => { path.push(u); tones[u] = "window"; frames.push({ hold: hold(), note: `Enter ${G_NODES[u].label}, go deep into its first unseen neighbour`, tones: { ...tones, [u]: "active" }, edgeTones: { ...edgeTones }, badges: { ...badges } }); for (const v of adj[u]) if (!seen.has(v)) { seen.add(v); badges[v] = String(++k); edgeTones[`${Math.min(u, v)}-${Math.max(u, v)}`] = "found"; go(v); } tones[u] = "done"; path.pop(); frames.push({ hold: hold(), note: `${G_NODES[u].label} has no unseen neighbours → backtrack`, tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } }); };
     go(0);
   }
   return { kind: "graph", title: mode === "bfs" ? "BFS: explore in rings of distance" : "DFS: go deep, then backtrack", nodes: G_NODES, edges: G_EDGES.map(([a, b]) => ({ a, b })), frames };
@@ -406,8 +428,9 @@ export function topoSort(): Diagram {
   const indeg = nodes.map(() => 0); edges.forEach(([, b]) => indeg[b]++);
   const frames: GraphFrame[] = [], tones: Record<number, Tone> = {}, badges: Record<number, string> = Object.fromEntries(indeg.map((d, i) => [i, `in ${d}`])), order: string[] = [];
   const q = nodes.filter((n) => indeg[n.id] === 0).map((n) => n.id);
-  frames.push({ note: "Count in-degrees. Nodes with 0 prerequisites go in the queue.", tones: Object.fromEntries(q.map((x) => [x, "window"])), badges: { ...badges } });
-  while (q.length) { const u = q.shift()!; order.push(nodes[u].label); tones[u] = "done"; for (const [a, b] of edges) if (a === u && --indeg[b] === 0) { q.push(b); tones[b] = "window"; } Object.assign(badges, Object.fromEntries(indeg.map((d, i) => [i, tones[i] === "done" ? `#${order.indexOf(nodes[i].label) + 1}` : `in ${d}`]))); frames.push({ note: `Take ${nodes[u].label}, remove its edges, enqueue anything that hit in-degree 0. Order: ${order.join(" → ")}`, tones: { ...tones, [u]: "active" }, badges: { ...badges } }); }
+  const hold = (): Hold[] => [{ name: "Ready queue", shape: "queue", items: q.map((x) => nodes[x].label) }];
+  frames.push({ hold: hold(), note: "Count in-degrees. Nodes with 0 prerequisites go in the queue.", tones: Object.fromEntries(q.map((x) => [x, "window"])), badges: { ...badges } });
+  while (q.length) { const u = q.shift()!; order.push(nodes[u].label); tones[u] = "done"; for (const [a, b] of edges) if (a === u && --indeg[b] === 0) { q.push(b); tones[b] = "window"; } Object.assign(badges, Object.fromEntries(indeg.map((d, i) => [i, tones[i] === "done" ? `#${order.indexOf(nodes[i].label) + 1}` : `in ${d}`]))); frames.push({ hold: hold(), note: `Take ${nodes[u].label}, remove its edges, enqueue anything that hit in-degree 0. Order: ${order.join(" → ")}`, tones: { ...tones, [u]: "active" }, badges: { ...badges } }); }
   frames.push({ note: order.length === nodes.length ? "All nodes placed → valid order (no cycle). If some never reach 0, there is a cycle." : "Cycle detected", tones: { ...tones }, badges: { ...badges } });
   return { kind: "graph", title: "Topological sort (Kahn's algorithm)", nodes, edges: edges.map(([a, b]) => ({ a, b, directed: true })), frames };
 }
@@ -417,12 +440,13 @@ export function dijkstra(): Diagram {
   const adj = G_NODES.map(() => [] as [number, number][]); edges.forEach(([a, b, w]) => { adj[a].push([b, w]); adj[b].push([a, w]); });
   const dist = G_NODES.map(() => Infinity), done = new Set<number>(), frames: GraphFrame[] = [], edgeTones: Record<string, Tone> = {}; dist[0] = 0;
   const badge = () => Object.fromEntries(dist.map((d, i) => [i, d === Infinity ? "∞" : String(d)]));
-  frames.push({ note: "dist[A] = 0, everything else ∞. Min-heap holds (dist, node).", tones: { 0: "active" }, badges: badge() });
+  const hold = (): Hold[] => [{ name: "Min-heap", shape: "heap", items: dist.map((d, i) => [d, i]).filter(([d, i]) => d < Infinity && !done.has(i)).sort((a, b) => a[0] - b[0]).map(([d, i]) => `${G_NODES[i].label} ${d}`) }];
+  frames.push({ hold: hold(), note: "dist[A] = 0, everything else ∞. Min-heap holds (dist, node).", tones: { 0: "active" }, badges: badge() });
   while (done.size < G_NODES.length) {
     let u = -1; dist.forEach((d, i) => { if (!done.has(i) && (u === -1 || d < dist[u])) u = i; });
     done.add(u); const relaxed: string[] = [];
     for (const [v, w] of adj[u]) if (dist[u] + w < dist[v]) { dist[v] = dist[u] + w; relaxed.push(`${G_NODES[v].label}=${dist[v]}`); edgeTones[`${Math.min(u, v)}-${Math.max(u, v)}`] = "found"; }
-    frames.push({ note: `Pop closest unfinished: ${G_NODES[u].label} (${dist[u]}). It is final. ${relaxed.length ? "Relax: " + relaxed.join(", ") : "No improvements."}`, tones: { ...Object.fromEntries([...done].map((x) => [x, "done"])), [u]: "active" }, edgeTones: { ...edgeTones }, badges: badge() });
+    frames.push({ hold: hold(), note: `Pop closest unfinished: ${G_NODES[u].label} (${dist[u]}). It is final. ${relaxed.length ? "Relax: " + relaxed.join(", ") : "No improvements."}`, tones: { ...Object.fromEntries([...done].map((x) => [x, "done"])), [u]: "active" }, edgeTones: { ...edgeTones }, badges: badge() });
   }
   return { kind: "graph", title: "Dijkstra: greedily finalise the closest node", nodes: G_NODES, edges: edges.map(([a, b, w]) => ({ a, b, w })), frames };
 }
@@ -430,10 +454,11 @@ export function dijkstra(): Diagram {
 export function unionFind(): Diagram {
   const parent = G_NODES.map((_, i) => i), find = (x: number): number => (parent[x] === x ? x : (parent[x] = find(parent[x])));
   const ops = [[0, 1], [2, 4], [1, 3], [3, 5], [4, 5]] as const, frames: GraphFrame[] = [], edgeTones: Record<string, Tone> = {};
-  const tonesOf = (): Record<number, Tone> => { const roots = [...new Set(G_NODES.map((n) => find(n.id)))]; const pal: Tone[] = ["active", "found", "window", "bad", "done", "muted"]; return Object.fromEntries(G_NODES.map((n) => [n.id, pal[roots.indexOf(find(n.id))]])); };
-  frames.push({ note: "Every node starts as its own set (its own colour)", tones: tonesOf(), badges: Object.fromEntries(G_NODES.map((n) => [n.id, "root"])) });
-  for (const [a, b] of ops) { const ra = find(a), rb = find(b), cyc = ra === rb; if (!cyc) parent[rb] = ra; edgeTones[`${Math.min(a, b)}-${Math.max(a, b)}`] = cyc ? "bad" : "found"; frames.push({ note: cyc ? `${G_NODES[a].label} and ${G_NODES[b].label} already share a root → this edge makes a cycle` : `union(${G_NODES[a].label}, ${G_NODES[b].label}): point one root at the other. Sets: ${new Set(G_NODES.map((n) => find(n.id))).size}`, tones: tonesOf(), edgeTones: { ...edgeTones }, badges: Object.fromEntries(G_NODES.map((n) => [n.id, find(n.id) === n.id ? "root" : "→" + G_NODES[find(n.id)].label])) }); }
-  return { kind: "graph", title: "Union-Find: merge sets, detect cycles in near O(1)", nodes: G_NODES, edges: ops.map(([a, b]) => ({ a, b })), frames };
+  // the pair being joined, and whoever is in their group; the badge names each node's boss
+  const tonesOf = (a: number, b: number): Record<number, Tone> => Object.fromEntries(G_NODES.filter((n) => find(n.id) === find(a)).map((n) => [n.id, n.id === a || n.id === b ? "active" : "window"]));
+  frames.push({ note: "Every node starts alone: it is its own root", tones: {}, badges: Object.fromEntries(G_NODES.map((n) => [n.id, "root"])) });
+  for (const [a, b] of ops) { const ra = find(a), rb = find(b), cyc = ra === rb; if (!cyc) parent[rb] = ra; edgeTones[`${Math.min(a, b)}-${Math.max(a, b)}`] = cyc ? "bad" : "found"; frames.push({ note: cyc ? `${G_NODES[a].label} and ${G_NODES[b].label} already share a root → this edge makes a cycle` : `union(${G_NODES[a].label}, ${G_NODES[b].label}): point one root at the other. Sets: ${new Set(G_NODES.map((n) => find(n.id))).size}`, tones: tonesOf(a, b), edgeTones: { ...edgeTones }, badges: Object.fromEntries(G_NODES.map((n) => [n.id, find(n.id) === n.id ? "root" : "→" + G_NODES[find(n.id)].label])) }); }
+  return { kind: "graph", title: "Union-Find: merge sets, detect cycles in near O(1)", legend: { active: "The pair being joined", window: "Same set as the pair", found: "Joined", bad: "Closes a cycle" }, nodes: G_NODES, edges: ops.map(([a, b]) => ({ a, b })), frames };
 }
 
 export function kruskal(): Diagram {
@@ -450,7 +475,7 @@ export function bipartite(): Diagram {
   const tones = () => Object.fromEntries(Object.entries(col).map(([k, c]) => [+k, c ? "found" : "active"])) as Record<number, Tone>;
   frames.push({ note: "Colour the start node side 0", tones: tones() });
   while (q.length) { const u = q.shift()!; for (const v of adj[u]) if (!(v in col)) { col[v] = 1 - col[u]; q.push(v); } frames.push({ note: `Neighbours of ${G_NODES[u].label} get the opposite side. A neighbour with the SAME side would mean an odd cycle → not bipartite`, tones: tones() }); }
-  return { kind: "graph", title: "Bipartite check: 2-colour with BFS", nodes: G_NODES, edges: edges.map(([a, b]) => ({ a, b })), frames };
+  return { kind: "graph", title: "Bipartite check: 2-colour with BFS", legend: { active: "Side 0", found: "Side 1" }, nodes: G_NODES, edges: edges.map(([a, b]) => ({ a, b })), frames };
 }
 
 export function gridFlood(): Diagram {
@@ -522,7 +547,7 @@ export function stateMachine(prices = [1, 2, 3, 0, 2]): Diagram {
   let hold = -Infinity, sold = 0, rest = 0;
   const f = (x: number) => (Number.isFinite(x) ? String(x) : "none");
   prices.forEach((p, i) => { const h = Math.max(hold, rest - p), s = hold + p, r = Math.max(rest, sold); hold = h; sold = s; rest = r; rows[1][i] = f(hold); rows[2][i] = f(sold); rows[3][i] = f(rest); frames.push({ note: `Day ${i} (price ${p}): hold = max(keep, buy from rest) = ${f(hold)}; sold = hold + price = ${f(sold)}; rest = max(rest, cooldown) = ${f(rest)}`, rows: rows.map((r) => [...r]), tones: { [`0:${i}`]: "active", [`1:${i}`]: "window", [`2:${i}`]: "window", [`3:${i}`]: "window" } }); });
-  return { kind: "cells", title: "State-machine DP: stock with cooldown", rowLabels: ["price", "hold", "sold", "rest"], rows, frames };
+  return { kind: "cells", bars: true, title: "State-machine DP: stock with cooldown", rowLabels: ["price", "hold", "sold", "rest"], rows, frames };
 }
 
 /* ================= bits & math ================= */
@@ -584,16 +609,23 @@ export function bitmaskSubsets(items = ["a", "b", "c"]): Diagram {
   return { kind: "table", title: "Bitmask enumeration: 2ⁿ masks = all subsets", rowHead: rows.map((_, i) => String(i)), colHead: ["mask", "binary", "subset"], frames };
 }
 
-export function jumpGame(arr = [2, 3, 1, 1, 4]): Diagram {
-  const frames: CellsFrame[] = []; let reach = 0;
-  for (let i = 0; i < arr.length && i <= reach; i++) { reach = Math.max(reach, i + arr[i]); frames.push({ note: `At ${i} (jump ${arr[i]}): farthest reach = ${reach}${reach >= arr.length - 1 ? " → can reach the end" : ""}`, tones: { ...range(i, Math.min(reach, arr.length - 1)), [`0:${i}`]: "active" } }); if (reach >= arr.length - 1) break; }
+export function jumpGame(arr = [2, 1, 3, 0, 1, 2, 0, 1]): Diagram {
+  const n = arr.length, frames: CellsFrame[] = []; let reach = 0;
+  const snap = (note: string, i: number, t: Tone = "active") => frames.push({ note, tones: { ...range(0, i - 1, 0, "done"), ...range(i, Math.min(reach, n - 1)), [`0:${i}`]: t }, marks: [{ i, label: "i" }, { i: Math.min(reach, n - 1), label: "reach" }] });
+  frames.push({ note: "Each number is the longest jump from there. Keep one value: the farthest index reachable so far, 0 at the start", tones: { "0:0": "active" }, marks: [{ i: 0, label: "reach" }] });
+  for (let i = 0; i < n; i++) {
+    if (i > reach) { snap(`Index ${i} is past the farthest reach ${reach}: nothing can land here, so the end is out of reach`, i, "bad"); break; }
+    const was = reach; reach = Math.max(reach, i + arr[i]);
+    snap(`From ${i} you can jump up to ${arr[i]}, to index ${i + arr[i]}. ${reach > was ? `Farthest reach grows to ${reach}` : `Farthest reach stays ${reach}`}${reach >= n - 1 ? ", which covers the last index: yes, you can get there" : ""}`, i, reach >= n - 1 ? "found" : "active");
+    if (reach >= n - 1) break;
+  }
   return { kind: "cells", title: "Jump game: track the farthest reachable index", rows: [arr], frames };
 }
 
 export function trapWater(h = [0, 1, 0, 2, 1, 0, 1, 3, 2, 1, 2, 1]): Diagram {
   let l = 0, r = h.length - 1, lm = 0, rm = 0, total = 0; const w: (string | number)[] = h.map(() => ""), frames: CellsFrame[] = [];
   while (l < r) { if (h[l] < h[r]) { lm = Math.max(lm, h[l]); w[l] = lm - h[l]; total += lm - h[l]; frames.push({ note: `Left side is lower → water at ${l} = leftMax ${lm} - ${h[l]} = ${lm - h[l]} (total ${total})`, rows: [h, [...w]], tones: { [`0:${l}`]: "active", [`1:${l}`]: "found" }, marks: [{ i: l, label: "L" }, { i: r, label: "R" }] }); l++; } else { rm = Math.max(rm, h[r]); w[r] = rm - h[r]; total += rm - h[r]; frames.push({ note: `Right side is lower → water at ${r} = rightMax ${rm} - ${h[r]} = ${rm - h[r]} (total ${total})`, rows: [h, [...w]], tones: { [`0:${r}`]: "active", [`1:${r}`]: "found" }, marks: [{ i: l, label: "L" }, { i: r, label: "R" }] }); r--; } }
-  return { kind: "cells", title: "Trapping rain water with two pointers", rowLabels: ["height", "water"], rows: [h, h.map(() => "")], frames };
+  return { kind: "cells", bars: "water", title: "Trapping rain water with two pointers", rowLabels: ["height", "water"], rows: [h, h.map(() => "")], frames };
 }
 
 export function partitionLabels(s = "ababcbacadefegdehijhklij"): Diagram {
@@ -607,25 +639,43 @@ export function heapGreedy(): Diagram {
   const frames: StackFrame[] = []; let h = [8, 7, 4, 2, 1, 1];
   while (h.length > 1) { h.sort((a, b) => b - a); const [a, b] = h; h = h.slice(2); if (a !== b) h.push(a - b); frames.push({ note: `Smash the two heaviest (${a}, ${b}) → ${a === b ? "both gone" : `${a - b} goes back`}`, items: [...h].sort((x, y) => x - y), popped: [a, b] }); }
   frames.push({ note: `Last stone: ${h[0] ?? 0}. Max-heap gives the two heaviest in O(log n) each.`, items: h });
-  return { kind: "stack", title: "Heap-driven greedy: always act on the current best (Last Stone Weight)", frames };
+  return { kind: "stack", shape: "heap", top: "last", title: "Heap-driven greedy: always act on the current best (Last Stone Weight)", frames };
 }
 
+const nth = (k: number) => `${k}${["th", "st", "nd", "rd"][k % 100 > 10 && k % 100 < 14 ? 0 : k % 10] ?? "th"}`;
 export function topK(arr = [3, 2, 1, 5, 6, 4], k = 2): Diagram {
   const frames: StackFrame[] = [], h: number[] = [];
-  for (const x of arr) { h.push(x); h.sort((a, b) => a - b); let popped: number[] = []; if (h.length > k) popped = [h.shift()!]; frames.push({ note: `push ${x}${popped.length ? `, size > ${k} → pop the smallest (${popped[0]})` : ""}. Heap top = ${h[0]} = current ${h.length === k ? `${k}th largest` : "candidate"}`, items: [...h].reverse(), incoming: x, popped }); }
-  return { kind: "stack", title: `Top-K with a size-${k} min-heap: kth largest`, frames };
+  for (const x of arr) {
+    h.push(x); h.sort((a, b) => a - b); const popped = h.length > k ? [h.shift()!] : [];
+    frames.push({ note: `Push ${x}. ${popped.length ? `That makes ${k + 1}, so pop the smallest, ${popped[0]}. ` : ""}${h.length === k ? `The root, ${h[0]}, is the ${nth(k)} largest so far` : `Fewer than ${k} values so far, so keep it`}`, items: [...h].reverse(), incoming: x, popped });
+  }
+  return { kind: "stack", shape: "heap", top: "last", input: arr, title: `The ${nth(k)} largest with a min-heap of size ${k}`, frames };
 }
 
 export function twoHeaps(stream = [5, 15, 1, 3, 8]): Diagram {
-  const lo: number[] = [], hi: number[] = [], frames: TableFrame[] = [];
-  for (const x of stream) { lo.push(x); lo.sort((a, b) => b - a); hi.push(lo.shift()!); hi.sort((a, b) => a - b); if (hi.length > lo.length) { lo.push(hi.shift()!); lo.sort((a, b) => b - a); } const med = lo.length > hi.length ? lo[0] : (lo[0] + hi[0]) / 2; frames.push({ note: `add ${x}: rebalance so |low| = |high| or one more. median = ${med}`, cells: [[lo.join(", ") || "-"], [hi.join(", ") || "-"], [med]] }); }
-  return { kind: "table", title: "Two heaps: running median", rowHead: ["low (max-heap)", "high (min-heap)", "median"], colHead: ["contents"], frames };
+  const lo: number[] = [], hi: number[] = [], frames: CellsFrame[] = [];
+  const hold = (): Hold[] => [{ name: "Smaller half (max-heap)", shape: "heap", items: [...lo] }, { name: "Larger half (min-heap)", shape: "heap", items: [...hi] }];
+  frames.push({ note: "Numbers arrive one at a time. Keep the smaller half and the larger half in two heaps whose roots face each other", hold: hold() });
+  stream.forEach((x, i) => {
+    lo.push(x); lo.sort((a, b) => b - a); hi.push(lo.shift()!); hi.sort((a, b) => a - b); if (hi.length > lo.length) { lo.push(hi.shift()!); lo.sort((a, b) => b - a); }
+    const one = lo.length > hi.length, med = one ? lo[0] : (lo[0] + hi[0]) / 2;
+    frames.push({ note: `Add ${x} and rebalance, so the halves differ by at most one. ${one ? `The smaller half has one more, so the median is its root, ${med}` : `The halves are equal, so the median is (${lo[0]} + ${hi[0]}) / 2 = ${med}`}`, tones: { ...range(0, i - 1, 0, "done"), [`0:${i}`]: "active" }, hold: hold() });
+  });
+  return { kind: "cells", title: "Two heaps: running median", rows: [stream], frames };
 }
 
 export function kWayMerge(): Diagram {
   const lists = [[1, 4, 7], [2, 5, 8], [3, 6, 9]], idx = [0, 0, 0], out: number[] = [], frames: CellsFrame[] = [];
-  while (out.length < 9) { let b = -1; lists.forEach((l, i) => { if (idx[i] < l.length && (b === -1 || l[idx[i]] < lists[b][idx[b]])) b = i; }); out.push(lists[b][idx[b]]); frames.push({ note: `Heap of list heads gives min ${lists[b][idx[b]]} from list ${b + 1}; push that list's next element. O(N log k)`, rows: [...lists, [...out, ...Array(9 - out.length).fill("")]], tones: { [`${b}:${idx[b]}`]: "active", [`3:${out.length - 1}`]: "found", ...Object.assign({}, ...lists.map((_, i) => range(0, idx[i] - 1, i, "done"))) } }); idx[b]++; }
-  return { kind: "cells", title: "K-way merge with a min-heap of heads", rowLabels: ["L1", "L2", "L3", "out"], rows: [...lists, Array(9).fill("")], frames };
+  const rows = () => [...lists, [...out, ...Array(9 - out.length).fill("")]], used = () => Object.assign({}, ...lists.map((_, i) => range(0, idx[i] - 1, i, "done"))) as Record<string, Tone>;
+  const hold = (): Hold[] => [{ name: "Min-heap of heads", shape: "heap", items: lists.flatMap((l, i) => (idx[i] < l.length ? [l[idx[i]]] : [])).sort((a, b) => a - b) }];
+  frames.push({ note: "Three sorted lists. Put only the head of each in a min-heap: the next output is always its root", rows: rows(), tones: { "0:0": "window", "1:0": "window", "2:0": "window" }, hold: hold() });
+  while (out.length < 9) {
+    let b = -1; lists.forEach((l, i) => { if (idx[i] < l.length && (b === -1 || l[idx[i]] < lists[b][idx[b]])) b = i; });
+    const v = lists[b][idx[b]], more = idx[b] + 1 < lists[b].length, tones = { ...used(), [`${b}:${idx[b]}`]: "active" as Tone, [`3:${out.length}`]: "found" as Tone }; out.push(v); idx[b]++;
+    frames.push({ note: `Pop ${v}, the smallest head. ${more ? `Push the next one from list ${b + 1}, ${lists[b][idx[b]]}` : `List ${b + 1} is used up, so nothing replaces it`}`, rows: rows(), tones, hold: hold() });
+  }
+  frames.push({ note: "Every value went through a heap of at most 3 items: O(N log k)", rows: rows(), tones: { ...used(), ...range(0, 8, 3, "found") }, hold: hold() });
+  return { kind: "cells", title: "K-way merge with a min-heap of heads", rowLabels: ["list 1", "list 2", "list 3", "out"], rows: [...lists, Array(9).fill("")], frames };
 }
 
 /* ================= more simulators (one visualiser per pattern) ================= */
@@ -695,7 +745,7 @@ export function stockGreedy(p = [7, 1, 5, 3, 6, 4]): Diagram {
   const frames: CellsFrame[] = []; let profit = 0;
   for (let i = 1; i < p.length; i++) { const up = p[i] - p[i - 1]; if (up > 0) profit += up; frames.push({ note: up > 0 ? `${p[i - 1]} → ${p[i]} is an uptick: take +${up} (profit ${profit})` : `${p[i - 1]} → ${p[i]} goes down: skip`, tones: { [`0:${i - 1}`]: up > 0 ? "found" : "muted", [`0:${i}`]: up > 0 ? "found" : "bad" } }); }
   frames.push({ note: `Total ${profit}: any profitable buy-sell span equals the sum of its daily upticks`, tones: range(0, p.length - 1, 0, "done") });
-  return { kind: "cells", title: "Stock II: capture every uptick", rows: [p], frames };
+  return { kind: "cells", bars: true, title: "Stock II: capture every uptick", rows: [p], frames };
 }
 
 export function twoCity(costs = [[10, 20], [30, 200], [400, 50], [30, 20]]): Diagram {
@@ -711,7 +761,7 @@ export function topKFreq(nums = [1, 1, 1, 2, 2, 3, 3, 3, 3, 4], k = 2): Diagram 
   const frames: StackFrame[] = [], h: [number, number][] = [];
   frames.push({ note: `Count first: ${[...cnt].map(([v, c]) => `${v}×${c}`).join(", ")}`, items: [] });
   for (const [v, c] of cnt) { h.push([c, v]); h.sort((a, b) => a[0] - b[0]); const popped = h.length > k ? [h.shift()!] : []; frames.push({ note: `push (${c}, ${v})${popped.length ? `; size > ${k} → evict the least frequent (${popped[0][1]})` : ""}`, items: h.map(([c2, v2]) => `${v2} (×${c2})`).reverse(), incoming: `${v}×${c}`, popped: popped.map(([c2, v2]) => `${v2}×${c2}`) }); }
-  return { kind: "stack", title: `Top ${k} frequent: counter + size-${k} min-heap on count`, frames };
+  return { kind: "stack", shape: "heap", top: "last", title: `Top ${k} frequent: counter + size-${k} min-heap on count`, frames };
 }
 
 export function intervalIntersect(A: [number, number][] = [[0, 2], [5, 10], [13, 23]], B: [number, number][] = [[1, 5], [8, 12], [15, 24]]): Diagram {
@@ -727,14 +777,16 @@ export function calendar(req: [number, number][] = [[10, 20], [15, 25], [20, 30]
 }
 
 export function reorderList(vals = [1, 2, 3, 4, 5, 6]): Diagram {
-  const n = vals.length, half = Math.ceil(n / 2), frames: ListFrame[] = [];
-  const chain = (order: number[]) => { const nx = vals.map(() => -1); order.forEach((x, k) => (nx[x] = k + 1 < order.length ? order[k + 1] : -1)); return nx; };
-  frames.push({ note: "Step 1: fast/slow finds the middle", next: chain(vals.map((_, i) => i)), ptrs: [{ i: half - 1, label: "mid" }] });
-  const second = vals.map((_, i) => i).slice(half).reverse(); const nx = chain(vals.map((_, i) => i).slice(0, half)); second.forEach((x, k) => (nx[x] = k + 1 < second.length ? second[k + 1] : -1));
-  frames.push({ note: `Step 2: reverse the second half → ${second.map((i) => vals[i]).join(" → ")}`, next: nx, ptrs: [{ i: second[0], label: "head2" }], tones: Object.fromEntries(second.map((i) => [i, "window"])) });
-  const order: number[] = []; for (let k = 0; k < half; k++) { order.push(k); if (k < second.length) order.push(second[k]); }
-  frames.push({ note: `Step 3: weave the halves → ${order.map((i) => vals[i]).join(" → ")}. Three small patterns, O(n) time, O(1) space.`, next: chain(order), ptrs: [{ i: 0, label: "head" }], tones: Object.fromEntries(order.map((i) => [i, "done"])) });
-  return { kind: "list", title: "Reorder list = middle + reverse + merge", values: vals, frames };
+  const n = vals.length, half = Math.ceil(n / 2), next = vals.map((_, i) => (i + 1 < n ? i + 1 : -1)), frames: ListFrame[] = [];
+  const snap = (note: string, ptrs: Mark[], tones: Record<number, Tone> = {}) => frames.push({ note, next: [...next], ptrs, tones });
+  snap(`Fast and slow pointers find the middle, ${vals[half - 1]}`, [{ i: half - 1, label: "mid" }], { [half - 1]: "active" });
+  next[half - 1] = -1; snap("Cut there: two lists", [{ i: 0, label: "first" }, { i: half, label: "second" }], Object.fromEntries(vals.slice(half).map((_, k) => [half + k, "window"])));
+  let prev = -1; for (let c = half; c !== -1; ) { const nx = next[c]; next[c] = prev; prev = c; c = nx; snap(`Reverse the second half: ${vals[prev]} now points ${next[prev] < 0 ? "at nothing" : `back at ${vals[next[prev]]}`}`, [{ i: 0, label: "first" }, { i: prev, label: "second" }], { ...Object.fromEntries(vals.slice(half).map((_, k) => [half + k, "window"])), [prev]: "active" }); }
+  let p = 0, q = prev; const done: Record<number, Tone> = {};
+  while (q !== -1) { const p2 = next[p], q2 = next[q]; next[p] = q; next[q] = p2; done[p] = done[q] = "found"; snap(`Weave: ${vals[p]} points at ${vals[q]}, ${p2 < 0 ? `and ${vals[q]} ends the list` : `and ${vals[q]} points at ${vals[p2]}`}`, [{ i: 0, label: "head" }], { ...done }); if (p2 < 0) break; p = p2; q = q2; }
+  const order: number[] = []; for (let x = 0; x !== -1; x = next[x]) order.push(vals[x]);
+  snap(`Read it from the head: ${order.join(", ")}. Three small patterns, O(n) time, O(1) space`, [{ i: 0, label: "head" }], Object.fromEntries(vals.map((_, i) => [i, "found"])));
+  return { kind: "list", title: "Reorder a list: middle, reverse, weave", values: vals, frames };
 }
 
 export function removeDups(vals = [1, 1, 2, 3, 3, 3, 4]): Diagram {

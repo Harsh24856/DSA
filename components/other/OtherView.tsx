@@ -6,27 +6,27 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, ArrowSquareOut, BookOpen, Briefcase, Buildings, CaretDown, Check, Code as CodeIcon, Flask, ListBullets, Play, WarningCircle } from "@phosphor-icons/react";
+import { ArrowLeft, ArrowRight, ArrowSquareOut, BookOpen, Briefcase, Buildings, CaretDown, Check, Code as CodeIcon, Flask, ListBullets, WarningCircle } from "@phosphor-icons/react";
 import type { Card, Chapter, Code, Step, Table } from "@/lib/other/types";
 import { cardKey, chapterKey, partsOf, type ChapterMeta, type SubjectMeta } from "@/lib/other";
 import { usePatterns } from "@/lib/patternStore";
 import { useStore } from "@/lib/store";
 import { P } from "@/lib/problems";
-import { Bar, Group, PageHead, RowLink, Seg } from "../ui";
+import { Along, Group, PageHead, RowLink, Seg } from "../ui";
 import { ProblemRow } from "../ProblemRow";
 import { useMermaid } from "../useMermaid";
 import { EasyStart } from "../EasyStart";
 import { Rich, inline } from "./Rich";
 import { OtherLab } from "./OtherLab";
+import type { Lesson as LessonNodes } from "@/lib/lesson";
+import { Lesson } from "../Lesson";
 import { ChapterOutline } from "./ChapterOutline";
 import { joinFiles, type PlayMode } from "@/lib/other/playground/compile";
 import { STARTERS, type Starter } from "@/lib/other/playground/starters";
 
 const Playground = dynamic(() => import("./playground/Playground"), { ssr: false, loading: () => <div className="pg h-[300px]" aria-hidden /> });
-// walk-throughs are drawn still (FlowStill) unless they are scenes, whose moving shapes are the point
-const FlowById = dynamic(() => import("./FlowStill"), { ssr: false, loading: () => <div className="gx-diagram h-[420px]" aria-hidden /> });
-const FlowLab = dynamic(() => Promise.all([import("./FlowLab"), import("./FlowStill")]).then(([lab, fs]) =>
-  function StillFlowLab({ id }: { id: string }) { return <lab.default id={id} still={fs.stillFlow} />; }), { ssr: false, loading: () => <div className="gx-diagram h-[560px]" aria-hidden /> });
+const FlowById = dynamic(() => import("../viz/FlowView"), { ssr: false, loading: () => <div className="viz h-[480px]" aria-hidden /> });
+const FlowLab = dynamic(() => import("../viz/FlowLab"), { ssr: false, loading: () => <div className="viz h-[480px]" aria-hidden /> });
 
 type Lang = "cpp" | "java" | "python" | "js" | "ts";
 const SubjectCtx = createContext("");
@@ -111,7 +111,7 @@ function QA({ card, n, lang, setLang, tick }: { card: Card; n: number; lang: Lan
   const [open, setOpen] = useState(false);
   const { done, toggle } = usePatterns();
   return (
-    <li className="max-w-none overflow-hidden rounded-tile border border-line bg-bg">
+    <li className="max-w-none overflow-hidden rounded-tile bg-card">
       <div className="flex items-start">
         <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 cursor-pointer items-start gap-3 py-3 pl-4 text-left text-base font-medium transition-colors hover:bg-surface-2">
           <span className="num w-5 shrink-0 text-muted">{n}</span>
@@ -123,7 +123,7 @@ function QA({ card, n, lang, setLang, tick }: { card: Card; n: number; lang: Lan
       <AnimatePresence initial={false}>
         {open && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="grid gap-3 border-t border-line px-4 py-3">
+            <div className="grid gap-3 px-4 pb-4 pt-1 sm:pl-12">
               <Rich text={card.a} />
               {card.diagram && <Mermaid src={card.diagram} />}
               {card.table && <TableView t={card.table} />}
@@ -234,14 +234,11 @@ export function SubjectHub({ subject }: { subject: SubjectMeta }) {
       <PageHead back={subject.id === "design" ? undefined : ["/other", "CS core"]} title={subject.name}
         aside={next && <Link href={href(subject.id, next.id)} className="btn btn-primary max-w-full"><span className="truncate">{n ? "Continue" : "Start"}: {next.title}</span><ArrowRight size={16} className="shrink-0" aria-hidden /></Link>}>
         <p className="lede">{subject.blurb}</p>
-        <div className="mt-4 grid max-w-xl gap-x-10 gap-y-3 text-sm text-muted sm:grid-cols-2">
-          <div><p className="num mb-2 flex justify-between"><span>Chapters</span><span>{n} / {chs.length} done</span></p><Bar value={n} max={chs.length} /></div>
-          <div><p className="num mb-2 flex justify-between"><span>Questions</span><span>{answered} / {cards} ticked</span></p><Bar value={answered} max={cards || 1} /></div>
-        </div>
+        <p className="num text-muted">{n ? `${n} of ${chs.length} chapters done` : `${chs.length} chapters`}{cards > 0 && (answered ? `, ${answered} of ${cards} interview questions you can answer` : `, ${cards} interview questions`)}.</p>
       </PageHead>
       {STARTERS[subject.id] && <SubjectPlayground starters={STARTERS[subject.id]} />}
       <nav aria-label="Chapters" className="grid gap-12">
-        {partsOf(chs, subject.parts).map((part, stage) => {
+        {partsOf(chs, subject.parts).map((part) => {
           const rows = part.chapters.map((c) => {
             const on = isDone(c), todo = missing(c).length;
             return (
@@ -249,15 +246,14 @@ export function SubjectHub({ subject }: { subject: SubjectMeta }) {
                 before={<Tick on={on} label={`Done: ${c.title}`} onClick={() => toggle(chapterKey(subject.id, c.id), !on)} />}
                 title={<>{c.title}{road && c === next && <span className="pill pill-accent ml-2">Next up</span>}</>}
                 tags={<>
-                  {c.cards > 0 && <span className="num">{c.cardIds.filter((x) => done[cardKey(subject.id, c.id, x)]).length} / {c.cards} questions</span>}
+                  {c.cards > 0 && <span className="num">{c.cards} questions</span>}
                   {c.lab && <span className="inline-flex items-center gap-1"><Flask size={14} aria-hidden />Lab</span>}
-                  {c.anim && <span className="inline-flex items-center gap-1"><Play size={14} aria-hidden />Walk-through</span>}
                   {road && !on && todo > 0 && <span>After {missing(c).map((id) => byId.get(id)?.title).join(", ")}</span>}
                 </>} />
             );
           });
           return part.title
-            ? <Group key={part.title} as="h3" title={<>{road && `Stage ${stage + 1}: `}{part.title}</>} aside={<><p className="num mb-2 text-sm text-muted">{part.chapters.filter(isDone).length} / {part.chapters.length} chapters</p><Bar value={part.chapters.filter(isDone).length} max={part.chapters.length} /></>}>{rows}</Group>
+            ? <Group key={part.title} as="h3" title={<>{part.title}</>} aside={part.chapters.some(isDone) && <Along done={part.chapters.filter(isDone).length} of={part.chapters.length} unit="chapters" />}>{rows}</Group>
             : <ul key="all" className="rows">{rows}</ul>;
         })}
       </nav>
@@ -303,7 +299,7 @@ function RoadList({ list, subject, done }: { list: ChapterMeta[]; subject: strin
 
 /** One chapter on its own page: head with the Done tick, notes, diagram, code, walk-through, lab, stories,
  *  interview questions, then links to the previous and next chapter. */
-export function ChapterPage({ subject, chapter: ch }: { subject: SubjectMeta; chapter: Chapter }) {
+export function ChapterPage({ subject, chapter: ch, lesson }: { subject: SubjectMeta; chapter: Chapter; lesson?: LessonNodes }) {
   const { done, toggle } = usePatterns();
   const [lang, setLang] = useLang();
   const chs = subject.chapters, i = chs.findIndex((c) => c.id === ch.id), prev = chs[i - 1], next = chs[i + 1];
@@ -313,9 +309,17 @@ export function ChapterPage({ subject, chapter: ch }: { subject: SubjectMeta; ch
   // languages that appear together on this page: one switch at the top for all of them
   const pageLangs = LANGS.filter(([k]) => (langsIn(ch.code).length > 1 && ch.code?.[k]) || ch.cards.some((x) => langsIn(x.code).length > 1 && x.code?.[k]));
 
+  // the lesson places the chapter's own pictures; what it leaves out follows under "Go deeper"
+  const visual = (kind: string) => (
+    kind === "diagram" && ch.diagram ? <Mermaid src={ch.diagram} caption={ch.caption} />
+    : kind === "flow" && ch.anim ? <FlowById id={ch.anim} />
+    : kind === "play" && ch.play ? <FlowLab id={ch.play} />
+    : kind === "lab" && ch.lab ? <OtherLab kind={ch.lab} /> : null);
+  const left = (kind: string) => !lesson?.some((x) => x.t === "viz" && x.kind === kind);
+
   return (
     <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start">
-      <aside className="hidden lg:sticky lg:top-8 lg:grid lg:max-h-[calc(100dvh-4rem)] lg:gap-4 lg:overflow-y-auto">
+      <aside className="hidden lg:sticky lg:top-24 lg:grid lg:max-h-[calc(100dvh-7rem)] lg:gap-4 lg:overflow-y-auto">
         <span className="px-2"><Link href={`/other/${subject.id}`} className="back"><ArrowLeft size={14} aria-hidden />{subject.name}</Link></span>
         <ChapterOutline subject={subject} current={ch.id} />
       </aside>
@@ -331,7 +335,7 @@ export function ChapterPage({ subject, chapter: ch }: { subject: SubjectMeta; ch
       </div>
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <span className="num t-eyebrow">Chapter {i + 1} of {chs.length}, {n} done</span>
+          <span className="num t-eyebrow">Chapter {i + 1} of {chs.length}</span>
           <button type="button" onClick={() => toggle(key, !on)} aria-pressed={on} className="btn btn-sm">
             <span className="tick pointer-events-none size-5" data-on={on || undefined} aria-hidden>{on && <Check size={12} weight="bold" />}</span>Chapter done
           </button>
@@ -344,18 +348,19 @@ export function ChapterPage({ subject, chapter: ch }: { subject: SubjectMeta; ch
       <SubjectCtx.Provider value={subject.id}>
         <motion.article key={ch.id} className="gx-slide" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.15, ease: EASE }}>
           {ch.easy && <EasyStart {...ch.easy} />}
-          <h3>The idea</h3>
-          <Rich text={ch.summary} />
-          {ch.diagram && <Mermaid src={ch.diagram} caption={ch.caption} />}
-          {ch.anim && <><h3>See it happen</h3><FlowById id={ch.anim} /></>}
+          {lesson && <Lesson nodes={lesson} id={ch.id} visual={visual} />}
+          {!lesson && <><h3>The idea</h3><Rich text={ch.summary} /></>}
+          {lesson && <div className="rule grid gap-2"><h2 className="t-h2">Go deeper</h2><p className="lede">The same topic as you would say it in an interview. Come back once the lesson above feels easy.</p></div>}
+          {left("diagram") && visual("diagram")}
+          {ch.anim && left("flow") && <><h3>See it happen</h3>{visual("flow")}</>}
           {ch.steps && <StepList steps={ch.steps} />}
           {(ch.points || ch.table || ch.code) && <h3>The details</h3>}
           {ch.points && <ul>{ch.points.map((p) => <li key={p}>{inline(p)}</li>)}</ul>}
           {ch.table && <TableView t={ch.table} />}
           {ch.code && <CodeBlock code={ch.code} lang={lang} setLang={setLang} />}
-          {(ch.play || ch.lab) && <h3>Try it yourself</h3>}
-          {ch.play && <FlowLab id={ch.play} />}
-          {ch.lab && <OtherLab kind={ch.lab} />}
+          {((ch.play && left("play")) || (ch.lab && left("lab"))) && <h3>Try it yourself</h3>}
+          {left("play") && visual("play")}
+          {left("lab") && visual("lab")}
           <RealWorld ch={ch} />
         </motion.article>
         {ch.cards.length > 0 && (

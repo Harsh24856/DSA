@@ -1,5 +1,5 @@
 // Overview of the "graph" topic: the data structure or technique itself. Shown on /patterns/graph before the patterns.
-import type { Diagram, GraphFrame, TableFrame, Tone } from "../../diagram";
+import type { Diagram, GraphFrame, Hold, TableFrame, Tone } from "../../diagram";
 import type { TopicOverview } from "../types";
 
 const NODES = [{ id: 0, label: "A", x: 10, y: 50 }, { id: 1, label: "B", x: 35, y: 15 }, { id: 2, label: "C", x: 35, y: 85 }, { id: 3, label: "D", x: 65, y: 15 }, { id: 4, label: "E", x: 65, y: 85 }, { id: 5, label: "F", x: 90, y: 50 }];
@@ -25,28 +25,28 @@ function buildBoth(): Diagram {
 function traverse(mode: "bfs" | "dfs"): Diagram {
   const adj = adjOf(), frames: GraphFrame[] = [], tones: Record<number, Tone> = {}, edgeTones: Record<string, Tone> = {}, badges: Record<number, string> = {};
   if (mode === "bfs") {
-    const dist = NODES.map(() => -1), q = [0]; dist[0] = 0; badges[0] = "d0"; tones[0] = "window";
-    frames.push({ note: "Push A with distance 0 and mark it seen at once. Queue [A]", tones: { ...tones }, badges: { ...badges } });
+    const dist = NODES.map(() => -1), q = [0], hold = (): Hold[] => [{ name: "Queue", shape: "queue", items: q.map(L) }]; dist[0] = 0; badges[0] = "d0"; tones[0] = "window";
+    frames.push({ hold: hold(), note: "Push A with distance 0 and mark it seen at once", tones: { ...tones }, badges: { ...badges } });
     while (q.length) {
       const u = q.shift()!, added: number[] = [];
       for (const v of adj[u]) if (dist[v] === -1) { dist[v] = dist[u] + 1; q.push(v); added.push(v); tones[v] = "window"; badges[v] = `d${dist[v]}`; edgeTones[ek(u, v)] = "found"; }
       tones[u] = "done";
-      frames.push({ note: `Pop ${L(u)} (front of the queue). ${added.length ? `Unseen neighbours ${added.map(L).join(", ")} get distance ${dist[u] + 1} and join the back` : "No unseen neighbours"}. Queue [${q.map(L).join(", ")}]`, tones: { ...tones, [u]: "active" }, edgeTones: { ...edgeTones }, badges: { ...badges } });
+      frames.push({ note: `Pop ${L(u)} (front of the queue). ${added.length ? `Unseen neighbours ${added.map(L).join(", ")} get distance ${dist[u] + 1} and join the back` : "No unseen neighbours"}`, hold: hold(), tones: { ...tones, [u]: "active" }, edgeTones: { ...edgeTones }, badges: { ...badges } });
     }
-    frames.push({ note: "The queue is empty. Vertices left in rings of distance, and the green edges form a shortest-path tree from A", tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } });
+    frames.push({ hold: hold(), note: "The queue is empty. Vertices left in rings of distance, and the green edges form a shortest-path tree from A", tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } });
     return { kind: "graph", title: "BFS: a queue visits in rings of distance", nodes: NODES, edges: EDGES.map(([a, b]) => ({ a, b })), frames };
   }
-  const seen = NODES.map(() => false), st: [number, number][] = [[0, -1]]; let k = 0;
-  frames.push({ note: "Push A on the stack. A vertex is visited when it is popped", tones: { 0: "window" } });
+  const seen = NODES.map(() => false), st: [number, number][] = [[0, -1]], hold = (): Hold[] => [{ name: "Stack", shape: "stack", items: st.map(([x]) => L(x)) }]; let k = 0;
+  frames.push({ hold: hold(), note: "Push A on the stack. A vertex is visited when it is popped", tones: { 0: "window" } });
   while (st.length) {
     const [u, from] = st.pop()!;
-    if (seen[u]) { frames.push({ note: `Pop ${L(u)}: already visited through another path, skip it. Stack [${st.map(([x]) => L(x)).join(", ")}]`, tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } }); continue; }
+    if (seen[u]) { frames.push({ note: `Pop ${L(u)}: already visited through another path, skip it`, hold: hold(), tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } }); continue; }
     seen[u] = true; badges[u] = String(++k); tones[u] = "done"; if (from >= 0) edgeTones[ek(from, u)] = "found";
     const push = adj[u].filter((v) => !seen[v]).reverse();
     for (const v of push) st.push([v, u]);
-    frames.push({ note: `Pop ${L(u)}, visit it as number ${k}. ${push.length ? `Push unseen neighbours ${push.map(L).join(", ")} so the smallest is on top` : "Nothing new to push"}. Stack [${st.map(([x]) => L(x)).join(", ")}]`, tones: { ...tones, [u]: "active" }, edgeTones: { ...edgeTones }, badges: { ...badges } });
+    frames.push({ note: `Pop ${L(u)}, visit it as number ${k}. ${push.length ? `Push unseen neighbours ${push.map(L).join(", ")} so the smallest is on top` : "Nothing new to push"}`, hold: hold(), tones: { ...tones, [u]: "active" }, edgeTones: { ...edgeTones }, badges: { ...badges } });
   }
-  frames.push({ note: "Stack empty. DFS ran down one long path first, and its green edges form a DFS tree", tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } });
+  frames.push({ hold: hold(), note: "Stack empty. DFS ran down one long path first, and its green edges form a DFS tree", tones: { ...tones }, edgeTones: { ...edgeTones }, badges: { ...badges } });
   return { kind: "graph", title: "DFS: a stack goes deep before it goes wide", nodes: NODES, edges: EDGES.map(([a, b]) => ({ a, b })), frames };
 }
 

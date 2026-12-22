@@ -16,7 +16,6 @@ export function geohash(lat: number, lng: number, len: number) {
 }
 const HOME = { lat: 28.6129, lng: 77.2295 }, CAFE = { lat: 28.6139, lng: 77.2307 };
 const homeHash = geohash(HOME.lat, HOME.lng, 6), cafeHash = geohash(CAFE.lat, CAFE.lng, 6);
-const shared = [...homeHash].findIndex((c, i) => c !== cafeHash[i]);
 
 /* ---------- Snowflake ---------- */
 const EPOCH = Date.UTC(2024, 0, 1), AT = Date.UTC(2026, 10, 6, 9, 30), DC = 3n, MACHINE = 17n, SEQ = 5n;
@@ -103,13 +102,6 @@ export const DESIGN_FLOWS: Record<string, Flow> = {
     { node: "rule: p99 > 1 s for 5 min", note: "The condition must hold for 5 minutes, so a single blip does not wake anyone.", tone: "warn" },
     { node: "alert manager groups 40 alerts", note: "Forty instances failing together become one notification, not forty." },
     { node: "page the on-call engineer", note: "The page links to the dashboard showing the same metric.", tone: "ok" },
-  ] },
-  "sd-proximity": { title: "Finding cafes near you with a geohash", steps: [
-    { node: `you: ${HOME.lat}, ${HOME.lng}`, note: "The app sends your position and a radius of 1 km." },
-    { node: `geohash: ${homeHash}`, note: "Halve longitude, then latitude, over and over, and write each 5 bits as one base32 character.", tone: "hot" },
-    { node: `cafe ${cafeHash}: ${shared < 0 ? 6 : shared} shared chars`, note: "Nearby places usually share a long prefix, so a prefix lookup on an ordinary index finds them." },
-    { node: "search your cell + 8 neighbours", note: "A cafe just across a cell edge can have a different prefix, so the neighbours are always included.", tone: "warn" },
-    { node: "filter by exact distance, rank", note: "The cells return a superset; exact distance and rating decide the final list.", tone: "ok" },
   ] },
   "sd-nearby": { kind: "lanes", title: "Asha moves; Ben's screen updates", lanes: ["Asha", "WS server", "Pub/sub", "Ben"], steps: [
     { from: 0, to: 1, label: "location update", note: "Asha's phone sends her position over its WebSocket, as it does every 30 seconds." },

@@ -104,16 +104,16 @@ function tarjanViz(): Diagram {
   const adj: [number, number][][] = nodes.map(() => []); edges.forEach(([a, b], i) => { adj[a].push([b, i]); adj[b].push([a, i]); });
   const tin = nodes.map(() => -1), low = nodes.map(() => 0), frames: GraphFrame[] = [], tones: Record<number, Tone> = {}, edgeTones: Record<string, Tone> = {}; let timer = 0;
   const badges = () => Object.fromEntries(nodes.filter((nd) => tin[nd.id] >= 0).map((nd) => [nd.id, `${tin[nd.id]}/${low[nd.id]}`]));
-  const snap = (note: string, at?: number) => frames.push({ note, tones: { ...tones, ...(at === undefined ? {} : { [at]: "active" as Tone }) }, edgeTones: { ...edgeTones }, badges: badges() });
+  const path: number[] = [], snap = (note: string, at?: number) => frames.push({ note, hold: [{ name: "Call stack", shape: "stack", items: [...path] }], tones: { ...tones, ...(at === undefined ? {} : { [at]: "active" as Tone }) }, edgeTones: { ...edgeTones }, badges: badges() });
   const dfs = (u: number, via: number) => {
-    tin[u] = low[u] = timer++; tones[u] = "window";
+    tin[u] = low[u] = timer++; tones[u] = "window"; path.push(u);
     snap(`Enter ${u}: tin = low = ${tin[u]} (badge tin/low)`, u);
     let kids = 0;
     for (const [v, i] of adj[u]) {
       if (i === via) continue;
       if (tin[v] >= 0) { if (tin[v] < low[u]) { low[u] = tin[v]; snap(`Back edge ${u}-${v}: ${u} can reach time ${tin[v]}, so low[${u}] = ${low[u]}`, u); } continue; }
       edgeTones[ek(u, v)] = "window"; kids++;
-      dfs(v, i);
+      dfs(v, i); path.pop();
       low[u] = Math.min(low[u], low[v]);
       if (low[v] > tin[u]) { edgeTones[ek(u, v)] = "bad"; snap(`Back at ${u}: low[${v}] = ${low[v]} > tin[${u}] = ${tin[u]}. Nothing below ${v} climbs above it, so ${u}-${v} is a bridge`, u); }
       else snap(`Back at ${u}: low[${v}] = ${low[v]} ≤ tin[${u}] = ${tin[u]}, so the subtree of ${v} has another way up: ${u}-${v} is not a bridge`, u);
@@ -154,7 +154,7 @@ function zeroOneViz(): Diagram {
   const dist = nodes.map(() => Infinity), par = nodes.map(() => -1), popped = new Set<number>(), frames: GraphFrame[] = []; dist[0] = 0;
   const dq = [0];
   const snap = (note: string, at?: number) => frames.push({
-    note: `${note}. Deque: [${dq.join(", ")}]`,
+    note, hold: [{ name: "Deque", shape: "queue", items: [...dq] }],
     tones: { ...Object.fromEntries([...popped].map((x) => [x, "done" as Tone])), ...Object.fromEntries(dq.map((x) => [x, "window" as Tone])), ...(at === undefined ? {} : { [at]: "active" as Tone }) },
     edgeTones: Object.fromEntries(par.flatMap((p, v) => (p < 0 ? [] : [[ek(p, v), "found" as Tone]]))),
     badges: Object.fromEntries(dist.map((d, i) => [i, d === Infinity ? "∞" : String(d)])),
@@ -180,7 +180,7 @@ function hierholzerViz(): Diagram {
   const adj = nodes.map(() => [] as number[]), bal = nodes.map(() => 0); edges.forEach(([a, b]) => { adj[a].push(b); bal[a]++; bal[b]--; });
   const start = bal.findIndex((b) => b === 1), stack = [start], path: number[] = [], used: Record<string, Tone> = {}, frames: GraphFrame[] = [];
   const snap = (note: string) => frames.push({
-    note: `${note}. Stack [${stack.join(", ")}], written [${path.join(", ")}]`,
+    note, hold: [{ name: "Stack", shape: "stack", items: [...stack] }, { name: "Written so far", shape: "set", items: [...path] }],
     tones: { ...Object.fromEntries(path.map((x) => [x, "done" as Tone])), ...(stack.length ? { [stack[stack.length - 1]]: "active" as Tone } : {}) },
     edgeTones: { ...used }, badges: Object.fromEntries(adj.map((a, i) => [i, `${a.length} left`])),
   });

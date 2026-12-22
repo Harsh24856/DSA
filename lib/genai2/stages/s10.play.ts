@@ -1,20 +1,7 @@
 // Stage 10 (Frontier) slider walk-throughs, placed in modules by a `play` block. Every number is computed here or in s10.calc.ts.
 import type { Flow } from "../../other/flows.ts";
 import { PlayError, type PlayFlow } from "../../other/flows-play-types.ts";
-import { anyRight, B, majority, MOE, moeCount, n0, pct, patchTokens, r2, tiledTokens } from "./s10.calc.ts";
-
-// reasoning-models: majority vote against a perfect checker
-function vote(v: Record<string, number>): Flow {
-  const p = v.p / 100, { n } = v;
-  if (n % 2 === 0) throw new PlayError("Pick an odd number of samples, so a vote cannot tie.");
-  const one = p, maj = majority(p, n), best = anyRight(p, n);
-  const bars = (a: number, b: number, c: number) => [{ label: "1 sample", value: a, tone: "warn" as const }, { label: "majority vote", value: b, tone: "hot" as const }, { label: "with checker", value: c, tone: "ok" as const }];
-  return { kind: "bars", title: `${n} samples, each right ${v.p}% of the time`, format: (x) => pct(x), max: 1, steps: [
-    { note: `One sample is right with chance ${r2(p)}. Assume the wrong answers all agree, the worst case for voting.`, bars: bars(one, 0, 0) },
-    { note: `Majority of ${n}: right when more than ${Math.floor(n / 2)} samples are. That is ${pct(maj, 1)}. ${p > 0.5 ? "Above one half, voting amplifies the right answer." : p < 0.5 ? "Below one half, voting amplifies the wrong answer: worse than one sample." : "At exactly one half, voting changes nothing."}`, tone: p >= 0.5 ? "hot" : "bad", bars: bars(one, maj, 0) },
-    { note: `With a checker that always spots a right answer (unit tests, a proof checker), you need just one right sample in ${n}: ${pct(best, 1)}. The cost in both cases is ${n} times the tokens.`, tone: "ok", bars: bars(one, maj, best) },
-  ] };
-}
+import { B, MOE, moeCount, n0, pct, patchTokens, tiledTokens } from "./s10.calc.ts";
 
 // mixture-of-experts: experts and top-k against total and active parameters
 function moe(v: Record<string, number>): Flow {
@@ -41,9 +28,6 @@ function patches(v: Record<string, number>): Flow {
 }
 
 export const PLAY_10: Record<string, PlayFlow> = {
-  "s10-vote": { title: "Voting against a checker", knobs: [
-    { key: "p", label: "One sample right (%)", min: 10, max: 95, step: 5, value: 60 },
-    { key: "n", label: "Samples", min: 1, max: 31, step: 2, value: 5 }], make: vote },
   "s10-moe": { title: "Experts against parameters", knobs: [
     { key: "experts", label: "Experts per layer", min: 1, max: 64, step: 1, value: 8 },
     { key: "topK", label: "Experts per token (top-k)", min: 1, max: 8, step: 1, value: 2 }], make: moe },

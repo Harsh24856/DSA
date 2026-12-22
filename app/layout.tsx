@@ -1,12 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Geist_Mono, Instrument_Sans } from "next/font/google";
+import { Figtree, Geist_Mono, Literata } from "next/font/google";
 import { StoreProvider } from "@/lib/store";
 import { PatternProvider } from "@/lib/patternStore";
 import { Shell } from "@/components/Shell";
 import "./globals.css";
 import { LOOKS } from "@/lib/looks";
 
-const ui = Instrument_Sans({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
+const ui = Figtree({ subsets: ["latin"], variable: "--font-ui", display: "swap" });
+const read = Literata({ subsets: ["latin"], variable: "--font-read", display: "swap", axes: ["opsz"] });   // headings; drawn for reading books on screens
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
@@ -20,12 +21,12 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-// sets the saved palette, mode, look (dark unless chosen otherwise) and sidebar width before first paint, so nothing flashes or jumps
-const themeScript = `try{if(localStorage.getItem("dsa-daily-nav")==="mini")document.documentElement.dataset.nav="mini";var p=localStorage.getItem("dsa-daily-palette"),m=localStorage.getItem("dsa-daily-theme");if(p&&p!=="midnight")document.documentElement.dataset.palette=p;if(m==="light"||m==="dark")document.documentElement.dataset.theme=m;else if(!m)document.documentElement.dataset.theme="dark";var l=localStorage.getItem("dsa-daily-look");if(l&&l!=="classic"){document.documentElement.dataset.look=l;document.documentElement.dataset.kind=${JSON.stringify(LOOKS.filter((x) => x.photo).map((x) => x.id))}.indexOf(l)>=0?"photo":"drawn";if(${JSON.stringify(LOOKS.filter((x) => x.light).map((x) => x.id))}.indexOf(l)>=0)document.documentElement.dataset.light="";}}catch(e){}`;
+// sets the saved palette, mode, look (dark unless chosen otherwise) before first paint, so nothing flashes or jumps
+const themeScript = `try{var p=localStorage.getItem("dsa-daily-palette"),m=localStorage.getItem("dsa-daily-theme");if(p&&p!=="midnight")document.documentElement.dataset.palette=p;if(m==="light"||m==="dark")document.documentElement.dataset.theme=m;else if(!m)document.documentElement.dataset.theme="dark";var l=localStorage.getItem("dsa-daily-look");if(l&&l!=="classic"){document.documentElement.dataset.look=l;document.documentElement.dataset.kind=${JSON.stringify(LOOKS.filter((x) => x.photo).map((x) => x.id))}.indexOf(l)>=0?"photo":"drawn";if(${JSON.stringify(LOOKS.filter((x) => x.light).map((x) => x.id))}.indexOf(l)>=0)document.documentElement.dataset.light="";}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`${ui.variable} ${geistMono.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${ui.variable} ${read.variable} ${geistMono.variable}`} suppressHydrationWarning>
       <head><script dangerouslySetInnerHTML={{ __html: themeScript }} /></head>
       <body>
         <StoreProvider>

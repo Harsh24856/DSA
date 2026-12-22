@@ -53,7 +53,6 @@ export const EVALS_JUDGE: GModule = {
   hook: "You changed the prompt and the answers look better. Are they? An eval set tells you, if it is real, big enough and graded by something you have checked. An LLM judge scales the grading, but it must earn your trust first.",
   blocks: [
     { kind: "figure", id: "s6-ci-bars", caption: `The same two scores, ${Math.round(p1 * 100)}% and ${Math.round(p2 * 100)}%. On ${n1} items the intervals overlap and the gain could be zero. On ${n2.toLocaleString("en-US")} items it is clear.` },
-    { kind: "flow", id: "g-evalloop" },
     { kind: "text", md: "**Start small and real.** 30 to 100 real inputs, including the ones users complained about. For each, write what good means: a reference answer, facts that must appear, or a yes or no rubric. Tag items (easy, hard, adversarial, by feature) and freeze a version.\n\n**Grade cheapest first.** Code checks (valid JSON, test passes), then reference match, then an LLM judge, then people on a sample." },
     {
       kind: "predict",
@@ -64,7 +63,6 @@ export const EVALS_JUDGE: GModule = {
     },
     { kind: "lab", id: "significance" },
     { kind: "flow", id: "g-kappa" },
-    { kind: "play", id: "s6-position" },
     {
       kind: "compare",
       head: ["Grader", "Good for", "Watch out"],
@@ -206,7 +204,7 @@ assert p2 - p1 - half < 0 < kappa
     { id: "trap-swap", level: "medium", kind: "trap",
       claim: "Running each pairwise comparison in both orders and counting only agreeing verdicts removes most of the effect of position bias.",
       truth: true,
-      why: `In the walk-through, a judge that picks the first answer 30% of the time shows A winning ${Math.round(PB.aFirst * 100)}% when A is always first. With both orders, ${Math.round(PB.tie * 100)}% become ties and the rest split ${Math.round(PB.swapWin * 100)}% for A, the true rate.` },
+      why: `Take a judge that picks the first answer 30% of the time whatever it says. It shows A winning ${Math.round(PB.aFirst * 100)}% when A is always first. With both orders, ${Math.round(PB.tie * 100)}% become ties and the rest split ${Math.round(PB.swapWin * 100)}% for A, the true rate.` },
   ],
   real: [
     { who: "Lianmin Zheng and co-authors", when: "2023",

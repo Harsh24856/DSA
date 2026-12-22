@@ -1,5 +1,5 @@
 // Animated walk-throughs for the Gen AI playbook. Every number an algorithm produces is computed here, so it cannot drift.
-import type { Bar, BarStep, Flow, GridStep, GridTable } from "./flows.ts";
+import type { Flow, GridStep, GridTable } from "./flows.ts";
 
 const softmax = (x: number[]) => { const e = x.map(Math.exp), s = e.reduce((a, b) => a + b, 0); return e.map((v) => v / s); };
 const dot = (a: number[], b: number[]) => a.reduce((s, v, i) => s + v * b[i], 0);
@@ -51,75 +51,13 @@ function mask(): Flow {
   ] };
 }
 
-function kvCache(): Flow {
-  const P = 100, without = (n: number) => { let s = 0; for (let i = 0; i < n; i++) s += P + i; return s; }, withC = (n: number) => P + Math.max(0, n - 1);
-  const step = (n: number, note: string, tone?: BarStep["tone"]): BarStep => ({ note, tone, bars: [{ label: "no cache", value: without(n), tone: "bad" }, { label: "KV cache", value: withC(n), tone: "ok" }] });
-  return { kind: "bars", title: "Tokens processed: why the KV cache matters", format: (v) => Math.round(v).toLocaleString("en-US"), steps: [
-    step(1, `A ${P} token prompt, first new token. Both must process the whole prompt once: this is prefill.`),
-    step(10, `After 10 new tokens. Without a cache, every step re-reads everything: ${without(10).toLocaleString("en-US")} tokens against ${withC(10)}.`, "warn"),
-    step(50, `After 50. The uncached cost grows quadratically, because keys and values for old tokens never change, yet get recomputed.`, "warn"),
-    step(100, `After 100: ${without(100).toLocaleString("en-US")} against ${withC(100)}. The cache trades memory for speed, which is why it dominates GPU memory while serving.`, "ok"),
-  ] };
-}
-
-function stateless(): Flow {
-  const SYS = 500, Q = 100, EX = 300, turn = (t: number) => SYS + EX * (t - 1) + Q, turns = [1, 2, 3, 4, 5];
-  const bars = (upto: number): Bar[] => turns.map((t) => ({ label: `turn ${t}`, value: t <= upto ? turn(t) : 0, tone: t === upto ? "hot" : undefined }));
-  return { kind: "bars", title: "The API has no memory (example token counts)", format: (v) => (v ? String(Math.round(v)) : ""), steps: [
-    { note: `Turn 1 sends the system prompt (${SYS}) and the question (${Q}). The model answers and then forgets everything.`, bars: bars(1) },
-    { note: `Turn 2 must resend all of it plus the last answer: ${turn(2)} tokens. "Memory" is your app replaying the conversation.`, bars: bars(2) },
-    { note: `Turn 3: ${turn(3)} tokens. Every turn costs more than the last, even if the question is short.`, tone: "warn", bars: bars(3) },
-    { note: `Turn 5: ${turn(5)}. In long chats this gets expensive and slow, then hits the context limit.`, tone: "warn", bars: bars(5) },
-    { note: "That is why real apps summarise old turns, trim tool output, and cache the unchanging prefix.", tone: "ok", bars: bars(5) },
-  ] };
-}
-
-function promptCache(): Flow {
-  const IN = 3, CACHED = 0.3, fresh = 2000, stable = 4000, cost = (full: number, c: number) => (full * IN + c * CACHED) / 1e6;
-  const a = cost(fresh + stable, 0), b = cost(fresh, stable), fmt = (v: number) => `$${v.toFixed(4)}`;
-  return { kind: "bars", title: "Input cost of one request, with made-up prices", format: fmt, steps: [
-    { note: `A RAG call with ${stable} stable tokens (system prompt and tools) and ${fresh} that change. At $${IN} per million input tokens it costs ${fmt(a)}.`, bars: [{ label: "no cache", value: a, tone: "warn" }, { label: "with cache", value: a }] },
-    { note: "Providers can cache the longest unchanged prefix. So the order matters: stable content first, the question last. Change one early token and the cache misses.", tone: "warn", bars: [{ label: "no cache", value: a, tone: "warn" }, { label: "with cache", value: a }] },
-    { note: `Cached reads at $${CACHED} per million bring it to ${fmt(b)}, about ${Math.round((1 - b / a) * 100)}% less. The first call usually pays a little extra to write the cache.`, tone: "ok", bars: [{ label: "no cache", value: a, tone: "warn" }, { label: "with cache", value: b, tone: "ok" }] },
-  ] };
-}
-
-function rrf(): Flow {
-  const k = 60, bm25 = ["D3", "D1", "D7", "D2"], vec = ["D1", "D5", "D3", "D9"];
-  const score = new Map<string, number>();
-  [bm25, vec].forEach((list) => list.forEach((d, i) => score.set(d, (score.get(d) ?? 0) + 1 / (k + i + 1))));
-  const order = [...score].sort((a, b) => b[1] - a[1]);
-  const rank = (l: string[], d: string) => (l.includes(d) ? l.indexOf(d) + 1 : "");
-  const lists: GridTable = { head: ["rank", "BM25", "vector"], rows: bm25.map((d, i) => [i + 1, d, vec[i]]) };
-  return { kind: "grid", title: "Reciprocal rank fusion", steps: [
-    { note: "Keyword search and vector search each return a ranked list. Their scores are on different scales, so you cannot just add them.", tables: [lists] },
-    { note: `RRF ignores the scores and uses only rank. Each list gives a document 1 / (${k} + rank). The ${k} stops the top spot from dominating.`, tone: "hot", tables: [{ ...lists, tones: { "0:2": "hot", "1:1": "hot", "2:2": "hot", "0:1": "hot" } }] },
-    { note: `D1: 1/${k + 2} + 1/${k + 1} = ${score.get("D1")!.toFixed(4)}. D3: 1/${k + 1} + 1/${k + 3} = ${score.get("D3")!.toFixed(4)}. Being found by both lists beats being first in one.`, tone: "ok", tables: [{ label: "fused order", head: ["doc", "BM25", "vector", "score"], rows: order.map(([d, s]) => [d, rank(bm25, d), rank(vec, d), s.toFixed(4)]), tones: { "0": "ok", "1": "ok" } }] },
-    { note: "Send the top of this list to a reranker, which is slower but reads each passage against the question.", tables: [{ label: "fused order", head: ["doc", "BM25", "vector", "score"], rows: order.map(([d, s]) => [d, rank(bm25, d), rank(vec, d), s.toFixed(4)]), tones: { "0": "ok", "1": "ok", "2": "ok" } }] },
-  ] };
-}
-
-function retrievalMetrics(): Flow {
-  const got = ["D4", "D1", "D9", "D2", "D7"], rel = new Set(["D1", "D2", "D3"]), hits = got.filter((d) => rel.has(d)).length;
-  const first = got.findIndex((d) => rel.has(d)) + 1, recall = hits / rel.size, precision = hits / got.length, mrr = 1 / first;
-  const tones: GridTable["tones"] = {}; got.forEach((d, i) => { tones[String(i)] = rel.has(d) ? "ok" : "bad"; });
-  const T = (t?: GridTable["tones"]): GridTable => ({ label: "retrieved, best first", head: ["rank", "doc", "relevant?"], rows: got.map((d, i) => [i + 1, d, rel.has(d) ? "yes" : "no"]), tones: t });
-  const M = (rows: (string | number)[][], t?: GridTable["tones"]): GridTable => ({ head: ["metric", "value", "working"], rows, tones: t });
-  return { kind: "grid", title: "Scoring one query's retrieval", steps: [
-    { note: `For this question, your golden set says the right chunks are D1, D2 and D3. The retriever returned five.`, tables: [T()] },
-    { note: "Mark each one against the golden set.", tables: [T(tones)] },
-    { note: `Recall@5 = ${hits} found of ${rel.size} relevant = ${r2(recall)}. D3 was missed, and the model can never use a chunk it never sees.`, tone: "warn", tables: [T(tones), M([["recall@5", r2(recall), `${hits} / ${rel.size}`]], { "0": "warn" })] },
-    { note: `MRR = 1 / rank of the first hit = 1 / ${first} = ${r2(mrr)}. Precision@5 = ${hits} / ${got.length} = ${r2(precision)}. Measure these over many questions, before you ever judge the generated answer.`, tone: "ok", tables: [T(tones), M([["recall@5", r2(recall), `${hits} / ${rel.size}`], ["precision@5", r2(precision), `${hits} / ${got.length}`], ["MRR", r2(mrr), `1 / ${first}`]], { ":1": "ok" })] },
-  ] };
-}
-
 function lora(): Flow {
   const d = 4096, r = 8, full = d * d, low = 2 * d * r;
   const fmt = (v: number) => (v >= 1e6 ? `${(v / 1e6).toFixed(1)}M` : `${Math.round(v / 1e3)}K`);
   return { kind: "bars", title: "Trainable numbers in one layer", format: fmt, steps: [
-    { note: `One ${d} x ${d} weight matrix has ${full.toLocaleString("en-US")} numbers. Fine-tuning all of it, across every layer, needs a lot of GPU memory.`, bars: [{ label: "full matrix", value: full, tone: "warn" }, { label: "LoRA, r = 8", value: full }] },
-    { note: `LoRA freezes it and learns a small update instead: A (${d} x ${r}) times B (${r} x ${d}). That product is the same shape as the original.`, tone: "hot", bars: [{ label: "full matrix", value: full, tone: "warn" }, { label: "LoRA, r = 8", value: full, tone: "hot" }] },
-    { note: `A and B together hold only ${low.toLocaleString("en-US")} numbers: ${Math.round(full / low)} times fewer. It works because the change a task needs is usually low rank.`, tone: "ok", bars: [{ label: "full matrix", value: full, tone: "warn" }, { label: "LoRA, r = 8", value: low, tone: "ok" }] },
+    { note: `One ${d} x ${d} weight matrix has ${full.toLocaleString("en-US")} numbers. Fine-tuning all of it, across every layer, needs a lot of GPU memory.`, bars: [{ label: "full matrix", value: full, tone: "warn" }, { label: "LoRA, r = 8", value: 0 }] },
+    { note: `LoRA freezes it and learns two thin matrices instead. The first, B, is ${d} x ${r}: only ${(d * r).toLocaleString("en-US")} numbers.`, tone: "hot", bars: [{ label: "full matrix", value: full, tone: "warn" }, { label: "LoRA, r = 8", value: d * r, tone: "hot" }] },
+    { note: `The second, A, is ${r} x ${d}. Together they hold ${low.toLocaleString("en-US")} numbers: ${Math.round(full / low)} times fewer. It works because the change a task needs is usually low rank.`, tone: "ok", bars: [{ label: "full matrix", value: full, tone: "warn" }, { label: "LoRA, r = 8", value: low, tone: "ok" }] },
   ] };
 }
 
@@ -169,18 +107,6 @@ function kappa(): Flow {
   ] };
 }
 
-function grammar(): Flow {
-  const toks = ["Sure", "The", "{", `"`], logits = [3, 2, 1, 0.5], p = softmax(logits), allowed = [false, false, true, true];
-  const kept = softmax(logits.filter((_, i) => allowed[i])); let j = 0; const after = allowed.map((a) => (a ? kept[j++] : 0));
-  const bars = (v: number[], tone?: (i: number) => BarStep["tone"]): Bar[] => toks.map((t, i) => ({ label: t, value: v[i], tone: tone?.(i) }));
-  return { kind: "bars", title: "Constrained decoding: invalid output becomes impossible", max: 1, steps: [
-    { note: `You asked for JSON, but the model's next-token probabilities favour chatty text: "${toks[0]}" at ${r2(p[0])}.`, tone: "warn", bars: bars(p, (i) => (i === 0 ? "warn" : undefined)) },
-    { note: "A grammar compiled from your schema knows which tokens are legal here. JSON must start with an opening brace, so the rest are illegal.", tone: "bad", bars: bars(p, (i) => (allowed[i] ? "ok" : "bad")) },
-    { note: `Set illegal tokens to minus infinity and renormalise. "{" now has ${r2(after[2])}. Sampling can only produce valid output, at every token, with no retry loop.`, tone: "ok", bars: bars(after, (i) => (allowed[i] ? "ok" : undefined)) },
-    { note: "It guarantees the shape, not the truth: valid JSON can still contain a wrong value, so you still need evals.", bars: bars(after, (i) => (allowed[i] ? "ok" : undefined)) },
-  ] };
-}
-
 function quant(): Flow {
   const w = [0.02, -0.05, 0.03, 50], q127 = (x: number, s: number) => Math.round(x / s);
   const sAll = Math.max(...w.map(Math.abs)) / 127, row = (s: number) => w.map((x) => { const q = q127(x, s); return [x, q, r3(q * s), r3(Math.abs(x - q * s))]; });
@@ -197,20 +123,8 @@ function quant(): Flow {
 
 export const GENAI_FLOWS: Record<string, Flow> = {
   "g-backprop": backprop(),
-  "g-text": { title: "From text to the next token", steps: [
-    { node: "text: \"The cat\"", note: "Models never see letters. The text must become numbers first." },
-    { node: "tokenizer: [464, 3797]", note: "Pieces of words become IDs, which is why counting letters is hard for an LLM.", tone: "hot" },
-    { node: "embedding: a vector per token", note: "Each ID looks up a learned vector, for example 768 numbers." },
-    { node: "transformer blocks", note: "Attention mixes context between tokens, repeated across many layers." },
-    { node: "logits: a score per vocab word", note: "One number per token in the vocabulary, such as 50,000 scores for what comes next." },
-    { node: "softmax, then sample", note: "Scores become probabilities, and temperature and top-p choose one.", tone: "ok" },
-    { node: "append it and repeat", note: "The new token joins the input and the loop runs again. That is all generation is." },
-  ] },
   "g-attn": attention(),
   "g-mask": mask(),
-  "g-kv": kvCache(),
-  "g-stateless": stateless(),
-  "g-cache": promptCache(),
   "g-rag": { title: "RAG: offline, then online", steps: [
     { node: "offline: parse and chunk documents", note: "Bad parsing here causes most later failures, like tables turned to noise.", tone: "warn" },
     { node: "embed and index each chunk", note: "Chunks become vectors, stored with metadata such as who may read them." },
@@ -218,24 +132,6 @@ export const GENAI_FLOWS: Record<string, Flow> = {
     { node: "hybrid search: keyword + vector", note: "Keyword search catches exact names and codes. Vectors catch meaning. Use both." , tone: "hot" },
     { node: "rerank the top 50 down to 5", note: "A slower model reads each candidate against the question." },
     { node: "generate, citing the chunks", note: "The prompt has the question and chunks, with instructions to answer only from them.", tone: "ok" },
-  ] },
-  "g-rrf": rrf(),
-  "g-recall": retrievalMetrics(),
-  "g-hnsw": { title: "Finding neighbours fast with HNSW", steps: [
-    { node: "millions of vectors: too many to scan", note: "Comparing with every vector is exact but too slow. Trade a little recall for a lot of speed." },
-    { node: "top layer: few nodes, long links", note: "The index is layers of graphs. The top is sparse, like motorways.", tone: "hot" },
-    { node: "hop greedily toward the query", note: "From an entry point, keep moving to whichever neighbour is closest." },
-    { node: "stuck? drop down a layer", note: "Each lower layer has more nodes and shorter links, so the search gets more local." },
-    { node: "bottom layer: every vector", note: "Search here with a candidate list of size ef. Bigger ef means better recall but slower queries.", tone: "warn" },
-    { node: "top k, in milliseconds", note: "Search visits only a tiny fraction of the vectors. Tune ef with a recall measurement, not by guessing.", tone: "ok" },
-  ] },
-  "g-toolloop": { kind: "lanes", title: "The tool-use loop", lanes: ["Your code", "Model", "Tool"], steps: [
-    { from: 0, to: 1, label: "question + tool schemas", note: "You send the conversation and a description of each tool." },
-    { from: 1, to: 0, label: "tool_use: search(...)", note: "The model cannot run anything. It only asks, and stops with stop_reason tool_use.", tone: "hot" },
-    { from: 0, to: 2, label: "run search(...)", note: "Your code runs the tool. This is where you validate input and check permissions.", tone: "warn" },
-    { from: 2, to: 0, label: "result", note: "Trim it: return only what the model needs, not a 5,000 line JSON." },
-    { from: 0, to: 1, label: "tool_result", note: "Append it and call the model again with the whole history." },
-    { from: 1, to: 0, label: "end_turn: answer", note: "When it has enough, it answers. Always cap the number of loops and the budget.", tone: "ok" },
   ] },
   "g-interrupt": { title: "Human approval in an agent graph", steps: [
     { node: "agent plans a refund of 5,000", note: "A real, irreversible action. The agent must not do this alone." },
@@ -262,15 +158,6 @@ export const GENAI_FLOWS: Record<string, Flow> = {
     { node: "insert into the prompt", note: "They sit among the text tokens, so an image costs tokens, and bigger images cost more.", tone: "warn" },
     { node: "LLM reads both together", note: "From here it is ordinary attention. It can read charts, but small text can get lost to low resolution.", tone: "ok" },
   ] },
-  "g-evalloop": { title: "The eval loop", steps: [
-    { node: "versioned dataset", note: "Real inputs with expected outputs, including past failures. This is your product's spec." },
-    { node: "run the system", note: "The whole thing, retriever and prompt included, not just the model." },
-    { node: "graders score each output", note: "Code checks first, since they are cheap and exact, then an LLM judge, then people for samples.", tone: "hot" },
-    { node: "compare with the last version", note: "On the same items, with a confidence interval. A 2% gain on 50 items is usually noise.", tone: "warn" },
-    { node: "ship, or block in CI", note: "An eval that cannot block a release is only a dashboard.", tone: "ok" },
-    { node: "production failures join the dataset", note: "Every bad answer a user finds becomes a test, so the set gets harder over time." },
-  ] },
   "g-kappa": kappa(),
-  "g-grammar": grammar(),
   "g-quant": quant(),
 };

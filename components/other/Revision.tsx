@@ -8,7 +8,7 @@ import type { RevSection, Sheet, SheetSummary } from "@/lib/revise";
 import type { CppTemplate } from "@/lib/revise/cpp";
 import type { Table } from "@/lib/other/types";
 import { usePatterns } from "@/lib/patternStore";
-import { PageHead, RowLink } from "../ui";
+import { Along, PageHead, RowLink } from "../ui";
 import { Rich, inline } from "./Rich";
 
 const tick = (id: string) => `revise:${id}`;
@@ -18,14 +18,14 @@ export function RevisionHub({ sheets }: { sheets: SheetSummary[] }) {
   const revised = sheets.filter((s) => done[tick(s.id)]).length;
   return (
     <div className="flex flex-col gap-8">
-      <PageHead title="Revision" aside={<p className="num text-sm text-muted">{revised} / {sheets.length} sheets revised</p>}>
+      <PageHead title="Revision" aside={revised > 0 && <div className="w-40"><Along done={revised} of={sheets.length} unit="revised" /></div>}>
         <p className="lede">One sheet per subject for the night before an interview: the questions interviewers ask, the answer to give in the first ten seconds, and the trap they wait for. Hide the answers to quiz yourself.</p>
       </PageHead>
       <ul className="rows">
         {sheets.map((s) => (
           <RowLink key={s.id} href={`/other/revise/${s.id}`} title={s.title} note={s.blurb}
             mark={done[tick(s.id)] ? <Check size={16} weight="bold" className="text-accent" /> : <Cards size={20} />}
-            tags={<span className="num">{s.items} items{done[tick(s.id)] && ", revised"}</span>} />
+            tags={<span className="num">{s.items} things to know{done[tick(s.id)] && ", revised"}</span>} />
         ))}
       </ul>
     </div>

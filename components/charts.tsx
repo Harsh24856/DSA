@@ -24,6 +24,7 @@ function Tip({ active, payload, label }: Partial<TooltipContentProps<number, str
 
 /* ---------- this week ---------- */
 export function WeekBars({ data }: { data: { day: string; solved: number; today: boolean }[] }) {
+  if (!data.some((d) => d.solved)) return <p className="text-muted">Nothing solved yet this week. Your days fill in here as you tick questions.</p>;
   return (
     <div className="h-40" role="img" aria-label={"Solved per day this week: " + data.map((d) => `${d.day} ${d.solved}`).join(", ")}>
       <ResponsiveContainer>
@@ -54,7 +55,7 @@ export function SeasonRuler({ days, now, start, end }: { days: Map<string, numbe
   return (
     <div>
       <p className="num mb-3 flex justify-between gap-4 text-sm text-muted">
-        <span className="text-ink">{m ? `${say(m.d)}: ${m.solved ? `${m.solved} solved` : at! > today ? "still to come" : "nothing solved"}` : `${active} active days so far`}</span>
+        <span className="text-ink">{m ? `${say(m.d)}: ${m.solved ? `${m.solved} solved` : at! > today ? "still to come" : "nothing solved"}` : `${active} active day${active === 1 ? "" : "s"} so far`}</span>
         <span>{Math.max(0, n - 1 - today)} days left</span>
       </p>
       <div className="relative h-14" role="img" aria-label={`Every day from ${say(start)} to ${say(end)}: ${active} days with problems solved, ${Math.max(0, n - 1 - today)} days left.`}

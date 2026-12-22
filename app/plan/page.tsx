@@ -105,7 +105,7 @@ function LastMove({ ops }: { ops: Op[] }) {
   const [since, setSince] = useState(() => Date.now());   // only moves made on this visit
   const o = ops.filter((x) => x.ms >= since).at(-1);
   return (
-    <div role="status" aria-label="Last move" className="pointer-events-none fixed inset-x-0 bottom-6 z-30 flex justify-center px-4">
+    <div role="status" aria-label="Last move" className="pointer-events-none fixed inset-x-0 bottom-24 z-30 lg:bottom-6 flex justify-center px-4">
       {o && (
         <div className="card float pointer-events-auto flex max-w-[560px] items-center gap-2 p-2 pl-4 text-sm">
           <span className="min-w-0">{moveText(o)}</span>
@@ -128,7 +128,7 @@ function DayCard({ r, i, go, ops, moved }: { r: Day; i: number; go(i: number): v
       </div>}>
       <div className="flex flex-col">
         {slots(r).map((o) => (
-          <div key={o.s} className="grid gap-2 border-t border-line py-4 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6">
+          <div key={o.s} className="grid gap-2 py-4 first:pt-0 sm:grid-cols-[8rem_minmax(0,1fr)] sm:gap-6">
             <div className="num whitespace-nowrap text-sm text-muted">{o.times.map(([a, b]) => <div key={a}>{a} to {b}</div>)}</div>
             <div className="min-w-0">
               {o.s === "R" && r.rev ? <><p className="font-semibold">{r.rev[0]}</p><Link href={r.rev[1]} className="text-sm text-accent underline-offset-2 hover:underline">Open it</Link></>
@@ -145,8 +145,8 @@ function DayCard({ r, i, go, ops, moved }: { r: Day; i: number; go(i: number): v
             </div>
           </div>
         ))}
-        {moved && <p className="border-t border-line pt-4 text-sm text-muted">Nothing was ticked this day, so its work moved on a day.</p>}
-        <Moves ops={ops} d={r.d} className="border-t border-line pt-4" />
+        {moved && <p className="pt-4 text-sm text-muted">Nothing was ticked this day, so its work moved on a day.</p>}
+        <Moves ops={ops} d={r.d} className="pt-4" />
       </div>
     </Card>
   );
@@ -208,14 +208,14 @@ export default function Plan() {
           </ul>
         </details>
       </header>
+      <DayCard r={days[i]} i={i} go={go} ops={ops} moved={moved.includes(days[i].d)} />
+      {i !== first && <button type="button" className="btn self-start" onClick={() => setI(first)}>Back to today</button>}
       <Stats label="Progress" className="grid-cols-2 lg:grid-cols-4">
         {(["P", "G", "D"] as S[]).map((s) => (
           <Stat key={s} label={NAME[s]} note={<><Bar value={stats.n[s][0]} max={stats.n[s][1]} className="mb-2 mt-1" />{stats.n[s][2]} planned by today</>}>{stats.n[s][0]}<span className="text-sm font-normal tracking-normal text-muted">of {stats.n[s][1]}</span></Stat>
         ))}
         <Stat label="Behind" note={stats.behind ? "items past their day" : "on track"}>{stats.behind}</Stat>
       </Stats>
-      <DayCard r={days[i]} i={i} go={go} ops={ops} moved={moved.includes(days[i].d)} />
-      {i !== first && <button type="button" className="btn self-start" onClick={() => setI(first)}>Back to today</button>}
       <Card title="How well you are following it" sub="Items ticked against items the plan has finished by each day. Topic overviews and labs have no tick, so they are not counted.">
         <div className="grid gap-6 lg:grid-cols-[200px_minmax(0,1fr)]">
           <dl className="grid grid-cols-3 content-start gap-4 lg:grid-cols-1">
@@ -232,8 +232,8 @@ export default function Plan() {
             const ks = w.flatMap((r) => Object.values(r.items).flatMap((v) => v!.list.filter((it) => it.k && it.fin).map((it) => it.k)));
             const got = ks.filter((k) => done[k]).length;
             return (
-              <details key={w[0].d} open={w.some((r) => r.d === DAYS[first].d)} className="border-t border-line">
-                <summary className="cursor-pointer py-4 font-semibold">Week {wi + 1}: {short(w[0].d)} to {short(w.at(-1)!.d)} <span className="text-xs font-normal text-muted">{ks.length ? `${got} of ${ks.length} done` : w.some((r) => r.rev) ? "revision" : "buffer"}, {HABIT.map((h) => `${TEXT[h][0]} ${w.filter((r) => done[`habit:${h}:${r.d}`]).length} of ${w.length}`).join(", ")}</span></summary>
+              <details key={w[0].d} open={w.some((r) => r.d === DAYS[first].d)} >
+                <summary className="cursor-pointer rounded-control px-2 py-3 font-semibold hover:bg-surface-2">Week {wi + 1}: {short(w[0].d)} to {short(w.at(-1)!.d)} <span className="text-xs font-normal text-muted">{ks.length ? `${got} of ${ks.length} done` : w.some((r) => r.rev) ? "revision" : "buffer"}, {HABIT.map((h) => `${TEXT[h][0]} ${w.filter((r) => done[`habit:${h}:${r.d}`]).length} of ${w.length}`).join(", ")}</span></summary>
                 <div className="flex flex-col gap-4 pb-4">
                   {w.map((r) => (
                     <div key={r.d} className={`tile p-4 ${r.d === today ? "border-accent" : ""}`}>

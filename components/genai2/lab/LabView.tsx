@@ -98,7 +98,7 @@ export function LabView({ lab }: { lab: Lab }) {
             {lab.steps.map((s, k) => <option key={s.id} value={k}>{k + 1}. {s.title}{done[pkey(s.id)] ? " (passed)" : ""}</option>)}
           </select>
         </label>
-        <nav className="hidden lg:sticky lg:top-8 lg:block" aria-label="Steps">
+        <nav className="hidden lg:sticky lg:top-24 lg:block" aria-label="Steps">
           <ol className="grid gap-1">
             {lab.steps.map((s, k) => {
               const on = !!done[pkey(s.id)];

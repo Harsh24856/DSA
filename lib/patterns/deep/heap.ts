@@ -1,5 +1,5 @@
 // Deeper theory for the "heap" patterns, and patterns added after the first 85. Merged into TOPICS by lib/patterns/index.ts.
-import type { CellsFrame, Diagram } from "../../diagram";
+import type { CellsFrame, Diagram, Hold } from "../../diagram";
 import * as S from "../../sim";
 import { nums, type Pattern } from "../types";
 
@@ -56,12 +56,15 @@ function medianViz(a: number[], k: number): Diagram {
   const top = (h: number[], max: boolean) => (max ? Math.max(...h) : Math.min(...h));
   const take = (h: number[], v: number) => h.splice(h.indexOf(v), 1);
   const prune = (h: number[], max: boolean) => { const out: number[] = []; while (h.length && (dead.get(top(h, max)) ?? 0) > 0) { const v = top(h, max); dead.set(v, dead.get(v)! - 1); take(h, v); out.push(v); } return out; };
-  const rows = () => [a, [...lo].sort((x, y) => y - x), [...hi].sort((x, y) => x - y)];
+  const hold = (): Hold[] => {
+    const left = new Map(dead), one = (name: string, items: number[]): Hold => ({ name, shape: "heap", items, tones: Object.fromEntries(items.flatMap((v, i) => { const c = left.get(v) ?? 0; if (c < 1) return []; left.set(v, c - 1); return [[i, "bad" as const]]; })) });
+    return [one("Smaller half (max-heap)", [...lo].sort((x, y) => y - x)), one("Larger half (min-heap)", [...hi].sort((x, y) => x - y))];
+  };
   const median = () => (k % 2 ? top(lo, true) : (top(lo, true) + top(hi, false)) / 2);
   const deadText = () => { const d = [...dead].filter(([, c]) => c > 0).map(([v, c]) => (c > 1 ? `${v} x${c}` : `${v}`)); return d.length ? ` Dead, still inside: ${d.join(", ")}.` : ""; };
   for (const x of a.slice(0, k)) lo.push(x);
   for (let j = 0; j < k >> 1; j++) { const v = top(lo, true); take(lo, v); hi.push(v); }
-  frames.push({ note: `First window: the smaller half goes in lo (max on top), the larger half in hi (min on top). Median = ${median()}.`, rows: rows(), tones: { ...range(0, k - 1, 0), "1:0": "found", ...(k > 1 ? { "2:0": "found" } : {}) } });
+  frames.push({ note: `First window: the smaller half goes in lo (max on top), the larger half in hi (min on top). Median = ${median()}.`, hold: hold(), tones: range(0, k - 1, 0) });
   for (let i = k; i < a.length; i++) {
     const x = a[i], y = a[i - k];
     let bal = 0;
@@ -74,10 +77,10 @@ function medianViz(a: number[], k: number): Diagram {
     if (bal > 0) { const v = top(lo, true); take(lo, v); hi.push(v); moved = ` Rebalance: move ${v} from lo to hi.`; }
     if (bal < 0) { const v = top(hi, false); take(hi, v); lo.push(v); moved = ` Rebalance: move ${v} from hi to lo.`; }
     const gone = [...prune(lo, true), ...prune(hi, false)];
-    frames.push({ note: `${x} enters (into ${into}); ${y} leaves: mark it dead instead of searching for it (it counted in ${from}).${moved}${gone.length ? ` Pop dead ${gone.join(", ")} now that ${gone.length > 1 ? "they sit" : "it sits"} on top.` : ""}${deadText()} Median = ${median()}.`, rows: rows(), tones: { ...range(i - k + 1, i, 0), [`0:${i}`]: "active", [`0:${i - k}`]: "bad", "1:0": "found", ...(k > 1 ? { "2:0": "found" } : {}) } });
+    frames.push({ note: `${x} enters (into ${into}); ${y} leaves: mark it dead instead of searching for it (it counted in ${from}).${moved}${gone.length ? ` Pop dead ${gone.join(", ")} now that ${gone.length > 1 ? "they sit" : "it sits"} on top.` : ""}${deadText()} Median = ${median()}.`, hold: hold(), tones: { ...range(i - k + 1, i, 0), [`0:${i}`]: "active", [`0:${i - k}`]: "bad" } });
   }
-  frames.push({ note: "Each value is pushed once and popped at most once, so the whole run is O(n log n), even though dead values linger until they surface.", rows: rows() });
-  return { kind: "cells", title: `Sliding window median (k=${k}) with lazy deletion`, rowLabels: ["nums", "lo (max)", "hi (min)"], rows: [a, [], []], frames };
+  frames.push({ note: "Each value is pushed once and popped at most once, so the whole run is O(n log n), even though dead values linger until they surface.", hold: hold() });
+  return { kind: "cells", title: `Sliding window median (k=${k}) with lazy deletion`, rows: [a], frames };
 }
 
 /** New patterns for this topic, numbered after the existing ones. */

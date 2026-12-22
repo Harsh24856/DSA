@@ -5,7 +5,7 @@ import { applyStep, START_STATE, SUPER_STEPS } from "../../stages/s8.flows.ts";
 
 // predict: two parallel writes to an append key
 const afterTwo = applyStep({ status: "new", notes: ["a"] }, [{ notes: ["b"] }, { notes: ["c"] }]);
-// numeric: final note count in the reducer flow
+// numeric: final note count of a four-node graph
 let st = START_STATE;
 for (const ups of SUPER_STEPS) st = applyStep(st, ups.map(([, u]) => u));
 const finalNotes = (st.notes as string[]).length, superSteps = SUPER_STEPS.length, nodesRun = SUPER_STEPS.flat().length;
@@ -28,7 +28,6 @@ export const STATE_GRAPHS: GModule = {
   blocks: [
     { kind: "figure", id: "s8-state-graph", caption: "Nodes are plain functions. Dashed edges are decided at run time by a function that reads the state. A diamond marks a checkpoint: the whole state is saved after that node runs." },
     { kind: "text", md: "**Three parts.** The **state** is one typed object every node can read, such as the messages, a plan and a status. A **node** is a function that takes the state and returns only the keys it changes. An **edge** says what runs next; a conditional edge calls your function on the state to choose. The agent loop is just a conditional edge from the model node back to the tools node." },
-    { kind: "flow", id: "s8-reducer" },
     {
       kind: "predict",
       q: "The key notes has an append reducer and holds [\"a\"]. Two nodes run in the same step and return {\"notes\": [\"b\"]} and {\"notes\": [\"c\"]}. How many notes are there after the step?",
@@ -156,11 +155,11 @@ assert saved["t1"]["state"]["done"] is True and log.count("approve started") == 
       wrong: ["One after the other, in alphabetical order", "Only the first one runs", "They take turns, one token at a time"],
       why: "A super-step is one round of execution. Nodes that are ready together run together, and their updates are applied through each key's reducer at the end of the step." },
     { id: "count-steps", level: "medium", kind: "numeric",
-      q: `In the reducer walk-through, ${nodesRun} nodes run. In how many super-steps?`,
+      q: `A graph runs plan first, then web and docs in parallel, then write: ${nodesRun} nodes. In how many super-steps?`,
       answer: String(superSteps), wrong: [String(nodesRun), String(superSteps - 1), String(nodesRun + 1)],
-      why: `Two of the nodes run side by side in one super-step, so ${nodesRun} nodes take ${superSteps}. A checkpoint is saved at the end of each one.` },
+      why: `web and docs run side by side in one super-step, so ${nodesRun} nodes take ${superSteps}. A checkpoint is saved at the end of each one.` },
     { id: "notes-count", level: "easy", kind: "numeric",
-      q: "In the same walk-through, how many items are in notes at the end?",
+      q: "Each node of that graph returns one new note, and notes has an append reducer. How many notes are there at the end?",
       answer: String(finalNotes), wrong: [String(finalNotes - 1), String(finalNotes + 1), "1"],
       why: `Every node appends one note and the append reducer keeps them all: ${finalNotes}. Had notes used replace, only the last one would remain.` },
     { id: "crash-rerun", level: "medium", kind: "numeric",

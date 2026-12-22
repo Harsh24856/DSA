@@ -42,8 +42,6 @@ export const VECTOR_SEARCH: GModule = {
     { kind: "lab", id: "vector" },
     { kind: "text", md: `**Exact search reads everything.** Comparing the query with every vector is simple and perfect, and fine up to perhaps a few hundred thousand vectors. Beyond that, indexes look at a small part of the data and accept missing a few true neighbours. Their quality is measured as recall@k: the share of the true top k they return.` },
     { kind: "figure", id: "s7-hnsw-layers", caption: "HNSW keeps a few nodes on the upper layers with long links, and every node on the bottom one. The search hops greedily toward the query, then drops a layer when no neighbour is closer." },
-    { kind: "flow", id: "g-hnsw" },
-    { kind: "play", id: "s7-vec-memory" },
     {
       kind: "compare",
       head: ["Index", "How a query is answered", "Trade"],

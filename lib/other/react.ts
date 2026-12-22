@@ -9,7 +9,6 @@ export const REACT: Subject = {
   chapters: [
     {
       id: "jsx",
-      anim: "react-jsx",
       title: "Components and JSX",
       summary: "A React component is a function that takes **props** and returns **JSX**, a description of the UI. React calls your function, compares the result with the last one, and updates only the parts of the page that changed.",
       points: [

@@ -44,7 +44,6 @@ export const SPECULATIVE_DECODING: GModule = {
     },
     { kind: "text", md: `**Why checking is cheap.** Decode is memory bound: one step reads every weight to make one token. Scoring ${K + 1} positions in one pass reads the same weights once, so it costs about the same as one normal step.\n\n**Why the output is unchanged.** A guess is kept with a rule based on both models' probabilities. When it is rejected, the large model samples a replacement from a corrected distribution. The result follows the large model's distribution exactly.` },
     { kind: "lab", id: "speculative" },
-    { kind: "play", id: "s9-spec" },
     {
       kind: "compare",
       head: ["Where guesses come from", "How", "Trade-off"],

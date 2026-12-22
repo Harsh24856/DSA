@@ -50,29 +50,29 @@ export const THEORY: Record<number, string[]> = {
 
 function lruViz(cap: number): Diagram {
   const ops: [string, number, number?][] = [["put", 1, 1], ["put", 2, 2], ["get", 1], ["put", 3, 3], ["get", 2], ["put", 4, 4], ["get", 1], ["get", 3], ["get", 4]];
-  const order: [number, number][] = [], frames: CellsFrame[] = [];
-  const rows = () => [order.map(([k, v]) => `${k}:${v}`), order.map(([k]) => k).sort((a, b) => a - b)];
-  frames.push({ note: `Capacity ${cap}. The list holds key:value from most recent (left) to least recent (right); the map points to each key's node.`, rows: rows() });
-  for (const [op, k, v] of ops) {
+  const order: [number, number][] = [], frames: CellsFrame[] = [], show = ops.map(([op, k, v]) => (op === "put" ? `put ${k}:${v}` : `get ${k}`));
+  const snap = (note: string, k: number, hit?: Tone) => frames.push({
+    note, tones: { ...Object.fromEntries(show.slice(0, Math.max(0, k)).map((_, i) => [`0:${i}`, "done" as Tone])), ...(k >= 0 && k < ops.length ? { [`0:${k}`]: "active" as Tone } : {}) },
+    hold: [
+      { name: "Doubly linked list, key:value", shape: "queue", ends: ["newest", "oldest"], items: order.map(([a, b]) => `${a}:${b}`), tones: hit ? { 0: hit } : {} },
+      { name: "Hash map, key to its node", shape: "set", items: order.map(([a]) => a).sort((a, b) => a - b) },
+    ],
+  });
+  snap(`Room for ${cap}. The list keeps the order of use, the map finds any node in O(1)`, -1);
+  ops.forEach(([op, k, v], n) => {
     const at = order.findIndex(([x]) => x === k);
     if (op === "get") {
-      if (at < 0) { frames.push({ note: `get(${k}): not in the map, return -1. Nothing moves.`, rows: rows() }); continue; }
-      const [node] = order.splice(at, 1);
-      order.unshift(node);
-      frames.push({ note: `get(${k}) = ${node[1]}: the map finds the node in O(1); unlink it and move it to the front.`, rows: rows(), tones: { "0:0": "found" } });
-      continue;
+      if (at < 0) return snap(`get(${k}): not in the map, so return -1. Nothing moves`, n);
+      const [node] = order.splice(at, 1); order.unshift(node);
+      return snap(`get(${k}) = ${node[1]}: the map finds the node, then it moves to the newest end`, n, "found");
     }
     if (at >= 0) order.splice(at, 1);
     order.unshift([k, v!]);
-    let note = `put(${k}, ${v}): ${at >= 0 ? "update the node and move it" : "new node"} to the front.`;
-    if (order.length > cap) {
-      const [old] = order.pop()!;
-      note += ` Size ${cap + 1} > ${cap}: evict the back (key ${old}) from the list and the map.`;
-    }
-    frames.push({ note, rows: rows(), tones: { "0:0": "active" } });
-  }
-  frames.push({ note: "Every get and put touched a constant number of pointers and one map entry: O(1) each.", rows: rows(), tones: Object.fromEntries(order.map((_, i) => [`0:${i}`, "done" as Tone])) });
-  return { kind: "cells", title: `LRU cache with capacity ${cap}: hash map + doubly linked list`, rowLabels: ["list", "map"], rows: [[], []], frames };
+    const old = order.length > cap ? order.pop()! : null;
+    snap(`put(${k}, ${v}): ${at >= 0 ? "update the node and move it to" : "a new node at"} the newest end.${old ? ` That makes ${cap + 1}, so the oldest key, ${old[0]}, leaves the list and the map` : ""}`, n, "active");
+  });
+  snap("Every get and put touched a constant number of pointers and one map entry: O(1) each", ops.length);
+  return { kind: "cells", title: `LRU cache with room for ${cap}: a hash map and a doubly linked list`, rows: [show], frames };
 }
 
 /** New patterns for this topic, numbered after the existing ones. */

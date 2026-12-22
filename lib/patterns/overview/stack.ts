@@ -36,23 +36,21 @@ function ringQueue(): Diagram {
   };
   const pop = () => { const v = a[head]; const was = head; a[head] = ""; head = (head + 1) % cap; n--; snap(`dequeue returns ${v} from slot ${was}; head moves to ${head}. Nothing shifts, unlike list.pop(0)`, was, "bad"); };
   push(1); push(2); push(3); pop(); pop(); push(4); push(5); push(6); push(7);
-  return { kind: "cells", title: "Queue on a circular buffer", rows: [Array(4).fill("")], frames };
+  return { kind: "cells", ring: true, title: "Queue on a circular buffer", rows: [Array(4).fill("")], frames };
 }
 
 /** A queue built from two stacks: push onto in, pop from out, and refill out only when it is empty. */
 function twoStacks(): Diagram {
-  const inS: number[] = [], out: number[] = [], frames: CellsFrame[] = [];
-  const snap = (note: string, hot?: [number, number], t: Tone = "found") => frames.push({ note, rows: [orBlank([...inS]), orBlank([...out])], tones: hot ? { [`${hot[0]}:${hot[1]}`]: t } : {}, marks: [...(inS.length ? [{ i: inS.length - 1, label: "top", row: 0 }] : []), ...(out.length ? [{ i: out.length - 1, label: "top", row: 1 }] : [])] });
-  snap("Two stacks, tops on the right. New values go onto in; the oldest value is served from the top of out");
-  const push = (x: number) => { inS.push(x); snap(`push ${x} onto in: O(1)`, [0, inS.length - 1]); };
-  const pop = () => {
-    if (!out.length) { const moved = [...inS].reverse(); while (inS.length) out.push(inS.pop()!); snap(`out is empty, so pop everything from in onto out (${moved.join(", ")}). The order flips: the oldest value is now on top`, [1, out.length - 1], "active"); }
-    const v = out.pop()!; snap(`pop returns ${v} from the top of out, first in, first out${out.length ? "; out is not empty, so the next pop needs no move" : ""}`);
-    return v;
-  };
-  push(1); push(2); push(3); pop(); push(4); pop(); pop(); pop();
-  frames.push({ note: "Each value is pushed onto in once, moved once and popped once, so n operations cost O(n): amortised O(1) per pop", rows: [[""], [""]] });
-  return { kind: "cells", title: "Queue from two stacks", rowLabels: ["in", "out"], rows: [[""], [""]], frames };
+  const ops = ["push 1", "push 2", "push 3", "pop", "push 4", "pop", "pop", "pop"], inS: number[] = [], out: number[] = [], frames: CellsFrame[] = [];
+  const snap = (note: string, k: number) => frames.push({ note, tones: { ...Object.fromEntries(ops.slice(0, Math.max(0, k)).map((_, i) => [`0:${i}`, "done" as Tone])), ...(k >= 0 && k < ops.length ? { [`0:${k}`]: "active" as Tone } : {}) }, hold: [{ name: "in", shape: "stack", items: [...inS] }, { name: "out", shape: "stack", items: [...out] }] });
+  snap("Two stacks. New values go onto in; the oldest value is served from the top of out", -1);
+  ops.forEach((op, k) => {
+    if (op.startsWith("push")) { const x = +op.slice(5); inS.push(x); snap(`${op} goes onto in: O(1)`, k); return; }
+    if (!out.length) { const moved = [...inS].reverse(); while (inS.length) out.push(inS.pop()!); snap(`out is empty, so pop everything from in onto out (${moved.join(", ")}). The order flips: the oldest value is now on top`, k); }
+    snap(`pop returns ${out.pop()} from the top of out, first in, first out${out.length ? ". out is not empty, so the next pop needs no move" : ""}`, k);
+  });
+  snap("Each value is pushed onto in once, moved once and popped once, so n operations cost O(n): amortised O(1) per pop", ops.length);
+  return { kind: "cells", title: "Queue from two stacks", rows: [ops], frames };
 }
 
 export const OVERVIEW: TopicOverview = {

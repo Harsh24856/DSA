@@ -4,15 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, BookOpen, Check, Copy, Lightbulb, Lightning, PlayCircle, Warning } from "@phosphor-icons/react";
 import { usePatterns } from "@/lib/patternStore";
-import { lcUrl, NEEDS, patternByKey, patternKey, problemsOf, STUDY_PATH, topicById, topicProblems, TOPICS, type Pattern, type PProblem, type Topic } from "@/lib/patterns";
+import { lcUrl, NEEDS, patternByKey, patternKey, problemsOf, topicById, topicProblems, TOPICS, type Pattern, type PProblem, type Topic } from "@/lib/patterns";
 import { stageOf, WHY } from "@/lib/patterns/order";
 import { firstSentence, keyPoint } from "@/lib/keypoints";
-import { TOPIC_FLOWS } from "@/lib/other/flows-dsa";
-import { PATTERN_PLAY } from "@/lib/other/flows-play";
-import dynamic from "next/dynamic";
 
-const FlowPlayer = dynamic(() => import("./other/FlowPlayer"), { ssr: false, loading: () => <div className="gx-diagram h-[420px]" aria-hidden /> });
-const FlowLab = dynamic(() => import("./other/FlowLab"), { ssr: false, loading: () => <div className="gx-diagram h-[560px]" aria-hidden /> });
 import { PLAIN } from "@/lib/patterns/plain";
 import { EXTRAS } from "@/lib/patterns/extras";
 import type { Viz } from "@/lib/patterns/types";
@@ -20,6 +15,8 @@ import { Visualizer } from "./Visualizer";
 import { ComplexityChart } from "./ComplexityChart";
 import { Bar, Seg } from "./ui";
 import { EasyStart } from "./EasyStart";
+import { Lesson as LessonView } from "./Lesson";
+import type { Lesson } from "@/lib/lesson";
 import { inline } from "./other/Rich";
 import { CODE_LANGS, useCodeLang } from "./useCodeLang";
 import { SolveButton } from "./SolvePanel";
@@ -28,7 +25,7 @@ import { TickBurst } from "./TickBurst";
 const ease = [0.22, 1, 0.36, 1] as const;
 const EXTRA = -1; // the must-do questions no pattern lists, after the last pattern
 
-export function TopicView({ id }: { id: string }) {
+export function TopicView({ id, lessons }: { id: string; lessons: Record<number, Lesson> }) {
   const t = topicById(id)!;
   const { done, toggle } = usePatterns();
   const [sel, setSel] = useState(0); // 0 = overview, EXTRA = extra questions, otherwise pattern number
@@ -66,7 +63,7 @@ export function TopicView({ id }: { id: string }) {
     <div ref={top} className="study scroll-mt-20">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <Link href="/patterns" className="back"><ArrowLeft size={14} aria-hidden />Patterns</Link>
-        <p className="num text-sm text-muted">{learned} of {t.patterns.length} patterns, {dn} of {probs.length} problems solved</p>
+        <p className="num text-sm text-muted">{learned || dn ? `${learned} of ${t.patterns.length} patterns, ${dn} of ${probs.length} problems solved` : `${t.patterns.length} patterns, ${probs.length} problems`}</p>
       </div>
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 xl:grid-cols-[232px_minmax(0,1fr)]">
@@ -81,20 +78,20 @@ export function TopicView({ id }: { id: string }) {
               const key = patternKey(t.id, q.n), on = !!done[key];
               return (
                 <li key={q.n} className="flex items-center gap-1">
-                  <div className="min-w-0 flex-1"><RailItem on={sel === q.n} onClick={() => pick(q.n)} n={k + 1} label={q.name} done={on} meta={pp.length ? `${d}/${pp.length}` : undefined} /></div>
+                  <div className="min-w-0 flex-1"><RailItem on={sel === q.n} onClick={() => pick(q.n)} n={k + 1} label={q.name} done={on} meta={d ? `${d} of ${pp.length}` : undefined} /></div>
                   <button type="button" role="checkbox" aria-checked={on} aria-label={`${q.name} done`} onClick={() => toggle(key, !on)} className="grid size-8 shrink-0 cursor-pointer place-items-center">
                     <span className="tick pointer-events-none size-5" data-on={on || undefined} aria-hidden>{on && <Check size={12} weight="bold" />}</span>
                   </button>
                 </li>
               );
             })}
-            {extra.length > 0 && <li><RailItem on={sel === EXTRA} onClick={() => pick(EXTRA)} n={t.patterns.length + 1} label="Extra questions" done={extraDone === extra.length} meta={`${extraDone}/${extra.length}`} /></li>}
+            {extra.length > 0 && <li><RailItem on={sel === EXTRA} onClick={() => pick(EXTRA)} n={t.patterns.length + 1} label="Extra questions" done={extraDone === extra.length} meta={extraDone ? `${extraDone} of ${extra.length}` : undefined} /></li>}
           </ol>
         </nav>
 
         <AnimatePresence mode="wait">
           <motion.div key={sel} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15, ease }} className="min-w-0">
-            {p ? <PatternView t={t} p={p} step={idx + 1} prev={t.patterns[idx - 1]} next={t.patterns[idx + 1]} pick={pick} />
+            {p ? <PatternView t={t} p={p} lesson={lessons[p.n]} step={idx + 1} prev={t.patterns[idx - 1]} next={t.patterns[idx + 1]} pick={pick} />
               : sel === EXTRA ? <ExtraView t={t} pick={pick} /> : <Overview t={t} pick={pick} />}
           </motion.div>
         </AnimatePresence>
@@ -106,7 +103,7 @@ export function TopicView({ id }: { id: string }) {
 function RailItem({ on, onClick, label, n, meta, done }: { on: boolean; onClick(): void; label: string; n?: number; meta?: string; done?: boolean }) {
   return (
     <button type="button" onClick={onClick} aria-current={on ? "page" : undefined}
-      className={`flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-control border px-2 py-1.5 text-left text-sm font-medium transition-colors xl:whitespace-normal xl:border-transparent ${on ? "border-accent bg-accent-soft text-ink" : "border-line text-muted hover:text-ink xl:hover:bg-surface-2"}`}>
+      className={`flex w-full cursor-pointer items-center gap-2 whitespace-nowrap rounded-control border px-2 py-1.5 text-left text-sm font-medium transition-colors xl:whitespace-normal xl:border-transparent ${on ? "border-transparent bg-accent-soft text-ink" : "border-transparent text-muted hover:text-ink hover:bg-surface-2"}`}>
       {n != null && <span className={`num w-5 shrink-0 text-center ${done ? "text-accent" : ""}`}>{done ? <Check size={14} weight="bold" className="mx-auto" aria-label="done" /> : n}</span>}
       <span className={`min-w-0 flex-1 leading-snug ${n == null ? "xl:pl-1" : ""}`}>{label}</span>
       {meta && <span className="num hidden text-xs font-normal text-muted xl:inline">{meta}</span>}
@@ -168,7 +165,7 @@ function ExtraView({ t, pick }: { t: Topic; pick(n: number): void }) {
         <p className="mt-2 text-base text-muted">Must-do questions on this topic that no pattern above lists. Solve them once you have worked through the patterns.</p>
       </header>
       <PracticeList id="must" title="Must-do questions outside the patterns" probs={problemsOf(t.id, 0)} />
-      <nav aria-label="Previous pattern and next topic" className="grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
+      <nav aria-label="Previous pattern and next topic" className="grid gap-3 pt-6 sm:grid-cols-2">
         {last && <button type="button" onClick={() => pick(last.n)} className="btn btn-nav justify-start"><ArrowLeft size={16} aria-hidden /><span><span className="block text-sm font-normal text-muted">Previous</span>{last.name}</span></button>}
         <NextTopic t={t} />
       </nav>
@@ -243,7 +240,7 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
         {WHY[t.id] && <p className="mt-2 max-w-[66ch] text-base leading-relaxed">{WHY[t.id]}</p>}
       </header>
       <EasyStart {...PLAIN[`${t.id}:0`]} />
-      <section aria-labelledby="basics" className="grid gap-6 border-y border-line py-6 md:grid-cols-3">
+      <section aria-labelledby="basics" className="grid gap-6 md:grid-cols-3">
         <h3 id="basics" className="sr-only">Basics</h3>
         {t.basics.map((b) => <p key={b} className="text-base leading-relaxed">{b}</p>)}
       </section>
@@ -254,15 +251,6 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
             <h2 id="ov-what" className="t-h2 mb-3">What it is</h2>
             <Explained paras={o.what} />
           </section>
-
-          {(TOPIC_FLOWS[t.id] ?? []).length > 0 && (
-            <section aria-labelledby="ov-watch" className="grid min-w-0 gap-4">
-              <h2 id="ov-watch" className="t-h2">See it move</h2>
-              {TOPIC_FLOWS[t.id].map((id) => <FlowPlayer key={id} id={id} />)}
-            </section>
-          )}
-
-          {PATTERN_PLAY[`${t.id}:0`] && <FlowLab id={PATTERN_PLAY[`${t.id}:0`]} />}
 
           {o.viz.length > 0 && <VizTabs variants={o.viz} id={`${t.id}-0`} />}
 
@@ -404,19 +392,20 @@ function PracticeList({ id, title, note = "Tracked here only, not in your daily 
   );
 }
 
-function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; step: number; prev?: Pattern; next?: Pattern; pick(n: number): void }) {
+function PatternView({ t, p, lesson, step, prev, next, pick }: { t: Topic; p: Pattern; lesson?: Lesson; step: number; prev?: Pattern; next?: Pattern; pick(n: number): void }) {
   const plain = PLAIN[`${t.id}:${p.n}`];
-  const variants = useMemo<(Viz & { name: string })[]>(() => [{ ...p.viz, name: "Main idea" }, ...(EXTRAS[`${t.id}:${p.n}`] ?? [])], [t.id, p]);
+  const variants = useMemo<(Viz & { name: string })[]>(() => { const x = EXTRAS[`${t.id}:${p.n}`]; return [{ ...p.viz, name: x?.main ?? p.name }, ...(x?.more ?? [])]; }, [t.id, p]);
   const [copied, setCopied] = useState(false);
   const [lang, setLang] = useCodeLang();
   const inCpp = lang === "cpp" && !!p.cpp, code = inCpp ? p.cpp! : p.code;
   const probs = problemsOf(t.id, p.n);
+  const viz = <VizTabs variants={variants} id={`${t.id}-${p.n}`} />, inLesson = lesson?.some((n) => n.t === "viz");
 
   return (
     <article aria-labelledby="pat" className="flex flex-col gap-10">
       <header>
         <div className="flex items-start justify-between gap-3">
-          <p className="t-eyebrow">{t.name}, pattern {step} of {t.patterns.length}. Step {STUDY_PATH.indexOf(`${t.id}:${p.n}`) + 1} of {STUDY_PATH.length} in the study path</p>
+          <p className="t-eyebrow">{t.name}, pattern {step} of {t.patterns.length}</p>
           <PatternDone k={patternKey(t.id, p.n)} />
         </div>
         <h1 id="pat" className="t-title mt-2">{p.name}</h1>
@@ -427,11 +416,11 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
 
       {plain && <EasyStart {...plain} />}
 
-      <VizTabs variants={variants} id={`${t.id}-${p.n}`} />
-      {PATTERN_PLAY[`${t.id}:${p.n}`] && <FlowLab id={PATTERN_PLAY[`${t.id}:${p.n}`]} />}
+      {lesson && <LessonView id={`${t.id}-${p.n}`} nodes={lesson} visual={(k) => k === "viz" ? viz : null} />}
+      {!inLesson && viz}
 
       <div className="grid gap-10">
-        <section aria-labelledby="idea">
+        {!lesson && <section aria-labelledby="idea">
           <h2 id="idea" className="t-h2 mb-3">How it works</h2>
           <div className="flex max-w-[68ch] flex-col gap-3 text-base leading-relaxed">{p.idea.map((x) => <p key={x}>{x}</p>)}</div>
           <ol className="mt-4 flex flex-col gap-3">
@@ -442,7 +431,7 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
               </li>
             ))}
           </ol>
-        </section>
+        </section>}
         <section aria-labelledby="when">
           <h2 id="when" className="t-h2 mb-3">When to use it</h2>
           <ul className="flex list-disc flex-col gap-2 pl-5 marker:text-accent">{p.signals.map((s) => <li key={s} className="text-base leading-relaxed">“{s}”</li>)}</ul>
@@ -496,7 +485,7 @@ function PatternView({ t, p, step, prev, next, pick }: { t: Topic; p: Pattern; s
         <PatternDone k={patternKey(t.id, p.n)} />
       </div>
 
-      <nav aria-label="Next and previous pattern" className="grid gap-3 border-t border-line pt-6 sm:grid-cols-2">
+      <nav aria-label="Next and previous pattern" className="grid gap-3 pt-6 sm:grid-cols-2">
         {prev ? <button type="button" onClick={() => pick(prev.n)} className="btn btn-nav justify-start"><ArrowLeft size={16} aria-hidden /><span><span className="block text-sm font-normal text-muted">Previous</span>{prev.name}</span></button> : <button type="button" onClick={() => pick(0)} className="btn btn-nav justify-start"><ArrowLeft size={16} aria-hidden /><span><span className="block text-sm font-normal text-muted">Back to</span>Overview</span></button>}
         {next ? <button type="button" onClick={() => pick(next.n)} className="btn btn-nav justify-end text-right sm:col-start-2"><span><span className="block text-sm font-normal text-muted">Next</span>{next.name}</span><ArrowRight size={16} aria-hidden /></button>
           : problemsOf(t.id, 0).length ? <button type="button" onClick={() => pick(EXTRA)} className="btn btn-nav justify-end text-right sm:col-start-2"><span><span className="block text-sm font-normal text-muted">Next</span>Extra questions</span><ArrowRight size={16} aria-hidden /></button>

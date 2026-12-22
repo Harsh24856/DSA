@@ -17,5 +17,18 @@ import { MUST } from "./must/index.ts";
 import { CODEFORCES } from "./codeforces.ts";
 import type { Solution } from "./types";
 
-export const SOLUTIONS: Record<string, Solution> = { ...ARRAY_SOLUTIONS, ...STRUCT_SOLUTIONS, ...SQL_SOLUTIONS, ...BATCH1, ...BATCH2, ...BATCH3, ...BATCH4, ...SQL2, ...PATTERN1, ...PATTERN2, ...PATTERN3, ...PATTERN4, ...PATTERN5, ...PATTERN6, ...MUST, ...CODEFORCES };
+const ALL: Record<string, Solution> = { ...ARRAY_SOLUTIONS, ...STRUCT_SOLUTIONS, ...SQL_SOLUTIONS, ...BATCH1, ...BATCH2, ...BATCH3, ...BATCH4, ...SQL2, ...PATTERN1, ...PATTERN2, ...PATTERN3, ...PATTERN4, ...PATTERN5, ...PATTERN6, ...MUST, ...CODEFORCES };
+/** Drawn as what they are: a heap as its tree (`last`: the root is the last item), heights and prices as columns. */
+const HEAPS: Record<string, "first" | "last"> = {
+  "top-k-frequent-elements": "last", "kth-largest-element-in-a-stream": "first", "last-stone-weight": "last", "minimum-number-of-refueling-stops": "last", "course-schedule-iii": "last",
+  "furthest-building-you-can-reach": "last", "smallest-number-in-infinite-set": "first", "seat-reservation-manager": "first", "remove-stones-to-minimize-the-total": "last", "ipo": "last",
+};
+const BARS = new Set(["container-with-most-water", "largest-rectangle-in-histogram", "find-peak-element", "longest-mountain-in-array", "maximum-score-of-a-good-subarray", "number-of-smooth-descent-periods-of-a-stock",
+  "best-time-to-buy-and-sell-stock", "best-time-to-buy-and-sell-stock-ii", "best-time-to-buy-and-sell-stock-iii", "best-time-to-buy-and-sell-stock-with-cooldown", "best-time-to-buy-and-sell-stock-with-transaction-fee"]);
+const drawn = (slug: string, s: Solution): Solution => {
+  const { viz } = s;
+  if (!viz || !(HEAPS[slug] || BARS.has(slug) || slug === "trapping-rain-water")) return s;
+  return { ...s, viz: () => { const d = viz(); return d.kind === "stack" ? { ...d, shape: "heap", top: HEAPS[slug] } : d.kind === "cells" ? { ...d, bars: slug === "trapping-rain-water" ? "water" : true } : d; } };
+};
+export const SOLUTIONS: Record<string, Solution> = Object.fromEntries(Object.entries(ALL).map(([slug, s]) => [slug, drawn(slug, s)]));
 export type { Solution };

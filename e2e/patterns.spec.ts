@@ -20,7 +20,7 @@ test("every pattern page shows its visualiser, deeper theory and C++ template", 
         await expect(page.getByRole("heading", { name: "Every operation and its cost" })).toBeVisible();
         await expect(page.getByRole("heading", { name: "From scratch in C++" })).toBeVisible();
         await expect(page.getByRole("button", { name: /Extra questions/ })).toBeVisible();   // must-do list sits after the last pattern
-        await expect(page.locator("[aria-label*='. Step 1 of']").first(), `${topic} overview visualiser`).toBeVisible();
+        await expect(page.locator("figure.viz").first(), `${topic} overview visualiser`).toBeVisible();
         continue;
       }
       // the overview is server-rendered, so it can show before the hash listener exists: retry until the pattern opens
@@ -32,7 +32,7 @@ test("every pattern page shows its visualiser, deeper theory and C++ template", 
       await expect(page.getByRole("region", { name: "Start here" }), `${topic}:${n} opens in plain words`).toBeVisible();
       await expect(page.getByRole("heading", { name: "Deeper theory" }), `${topic}:${n} theory`).toBeVisible();
       await expect(page.getByRole("heading", { name: "Template in C++" }), `${topic}:${n} C++`).toBeVisible();
-      await expect(page.locator("[aria-label*='. Step 1 of']").first(), `${topic}:${n} visualiser`).toBeVisible();
+      await expect(page.locator("figure.viz").first(), `${topic}:${n} visualiser`).toBeVisible();
     }
   }
   expect(errors).toEqual([]);

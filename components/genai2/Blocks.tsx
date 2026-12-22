@@ -9,9 +9,8 @@ import { RunPanel } from "../RunPanel";
 import { useMermaid } from "../useMermaid";
 import { Choices, ginline, GRich } from "./Questions";
 
-const FlowBlock = dynamic(() => import("../other/FlowStill"), { ssr: false, loading: () => <div className="gx-diagram h-[420px]" aria-hidden /> });
-const FlowLab = dynamic(() => Promise.all([import("../other/FlowLab"), import("../other/FlowStill")]).then(([lab, fb]) =>
-  function StillFlowLab({ id }: { id: string }) { return <lab.default id={id} still={fb.stillFlow} />; }), { ssr: false, loading: () => <div className="gx-diagram h-[560px]" aria-hidden /> });
+const FlowBlock = dynamic(() => import("../viz/FlowView"), { ssr: false, loading: () => <div className="viz h-[480px]" aria-hidden /> });
+const FlowLab = dynamic(() => import("../viz/FlowLab"), { ssr: false, loading: () => <div className="viz h-[480px]" aria-hidden /> });
 const GenaiLab = dynamic(() => import("../labs").then((m) => m.GenaiLab), { ssr: false, loading: () => <div className="gx-diagram h-[420px]" aria-hidden /> });
 
 // Figures load per stage: a page fetches only figures/s<N>.tsx for its own stage (each sN.tsx type-checks its own keys; genai.check asserts FIGURE_IDS is their union).

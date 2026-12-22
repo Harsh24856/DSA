@@ -49,7 +49,6 @@ export const ENCODER_DECODER: GModule = {
   N -->|"append, repeat"| T`,
     },
     { kind: "flow", id: "s4-cross-attn" },
-    { kind: "flow", id: "s4-objectives" },
     {
       kind: "compare",
       head: ["Family", "Attention and training", "Good at"],

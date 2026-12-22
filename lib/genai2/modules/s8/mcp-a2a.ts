@@ -73,7 +73,6 @@ assert "error" not in reply and reply["result"]["isError"]
     },
     { kind: "play", id: "s8-nm" },
     { kind: "text", md: "**A2A is for agents that talk to agents.** MCP connects an agent to tools; the tool does one thing and returns. A2A treats the other side as an agent with its own model, tools and memory, which it keeps private. You send it a message and get back a **task** that has a state, can run for a long time, can ask for more input, and ends with **artifacts**." },
-    { kind: "flow", id: "s8-a2a" },
     {
       kind: "mermaid",
       src: `flowchart TB

@@ -31,7 +31,7 @@ export function ApiCall() {
           </g>
         );
       })}
-      <text x={X} y={reqBottom - 6} fontSize={12} fill="var(--muted)">model · max_tokens 300 · stream on</text>
+      <text x={X} y={reqBottom - 6} fontSize={12} fill="var(--muted)">model, max_tokens 300, stream on</text>
       <line x1={W / 2} y1={reqBottom + 2} x2={W / 2} y2={resTop - 6} stroke="var(--accent)" strokeWidth={1.5} markerEnd={`url(#${t}a)`} />
       <defs><marker id={`${t}a`} viewBox="0 0 8 8" refX={7} refY={4} markerWidth={7} markerHeight={7} orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="var(--accent)" /></marker></defs>
       <text x={W / 2 + 8} y={reqBottom + 20} fontSize={12} fill="var(--muted)">the model reads it once</text>
@@ -42,7 +42,7 @@ export function ApiCall() {
       <text x={X - 8} y={resTop + 68} textAnchor="end" fontSize={12} fontWeight={600} fill="var(--muted)">stop</text>
       <text x={X} y={resTop + 68} fontSize={12} fill="var(--easy)">end_turn: it finished by itself</text>
       <text x={X - 8} y={resTop + 92} textAnchor="end" fontSize={12} fontWeight={600} fill="var(--muted)">usage</text>
-      <text x={X} y={resTop + 92} fontSize={12} fill="var(--ink)" className="num">{`input ${IN} · output ${OUT} tokens`}</text>
+      <text x={X} y={resTop + 92} fontSize={12} fill="var(--ink)" className="num">{`input ${IN}, output ${OUT} tokens`}</text>
     </svg>
   );
 }

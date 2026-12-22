@@ -22,15 +22,6 @@ const ipc: Flow = { kind: "lanes", title: "A pipe between two processes", lanes:
   { from: 2, to: 2, label: "shared memory?", note: "For big data, shared memory skips both copies, but then you need a semaphore or mutex yourself.", tone: "ok" },
 ] };
 
-/* ---------- DBMS ---------- */
-const threeSchema: Flow = { title: "One query through the three schemas", steps: [
-  { node: "external: view student_grades", note: "The registrar's app sees a view with only the columns it needs. No fee data, no internal ids." },
-  { node: "conceptual: students JOIN results", note: "The DBMS expands the view into the real tables and their constraints: the logical schema.", tone: "hot" },
-  { node: "internal: B+ tree on roll_no", note: "The optimizer picks an index scan; pages, files and indexes live at this level." },
-  { node: "add an index: app unchanged", note: "Physical data independence: storage changed, no query or view changed.", tone: "ok" },
-  { node: "split a table: view rewritten", note: "Logical data independence: the view is redefined over the new tables and the app still works.", tone: "ok" },
-] };
-
 const keysFlow = (): Flow => {
   const A = ["roll", "email", "name", "dept"], FDS: [string[], string[]][] = [[["roll"], ["email", "name", "dept"]], [["email"], ["roll"]]];
   const ck = candidateKeys(A, FDS).map((k) => k.join(", ")), cl = closure(["email"], FDS);
@@ -189,15 +180,6 @@ const di = (): Flow => {
   ] };
 };
 
-/* ---------- syntax ---------- */
-const typing: Flow = { title: "When is a type error caught?", steps: [
-  { node: "C++ / Java: int n = \"5\";", note: "The compiler rejects it. The program never runs, so the bug never ships.", tone: "ok" },
-  { node: "TypeScript: let n: number = \"5\"", note: "tsc reports the error before running, the same benefit, but only if you run the checker." },
-  { node: "tsc erases the types", note: "The emitted JavaScript is let n = \"5\". Types do not exist at run time, so no check happens there.", tone: "warn" },
-  { node: "Python: n = \"5\"; n + 1", note: "Fine until that line runs, then TypeError. A test or mypy finds it earlier.", tone: "warn" },
-  { node: "JavaScript: \"5\" + 1", note: "No error at all: it gives \"51\". Coercion is why === exists.", tone: "bad" },
-] };
-
 const loopTrace = (): Flow => {
   const rows: (string | number)[][] = []; let sum = 0; const steps: GridStep[] = [];
   for (let i = 1; i <= 6; i++) {
@@ -235,14 +217,6 @@ const tryFinally: Flow = { title: "Who runs when parse() throws?", steps: [
   { node: "finally: close()", note: "finally runs whether or not anything was thrown, even after a return. Or use try-with-resources, with, or using.", tone: "ok" },
 ] };
 
-const erasure: Flow = { title: "One generic, five languages", steps: [
-  { node: "Box<T> { T value }", note: "Write the container once, for any element type." },
-  { node: "C++: one class per type", note: "Templates are stamped out per type at compile time: fast, but a bigger binary and long error messages.", tone: "hot" },
-  { node: "Java: one Box at run time", note: "Generics are checked, then erased to Object. So no new T(), no int (use Integer), and List<String> equals List<Integer> at run time.", tone: "warn" },
-  { node: "TypeScript: types vanish", note: "The checker uses Box<number>; the JavaScript it emits has no types at all." },
-  { node: "Python hints, JS anything", note: "list[int] is a hint for tools such as mypy; nothing stops a string at run time.", tone: "ok" },
-] };
-
 const pipeline = (): Flow => {
   const xs = [1, 2, 3, 4, 5, 6], ev = xs.filter((x) => x % 2 === 0), sq = ev.map((x) => x * x), total = sq.reduce((a, b) => a + b, 0);
   return { kind: "grid", title: "filter, map, reduce", steps: [
@@ -252,15 +226,6 @@ const pipeline = (): Flow => {
     { note: `reduce((a, b) => a + b, 0) folds them into one value: ${sq.join(" + ")} = ${total}. Java streams and Python generators do this lazily, one item at a time.`, tone: "ok", tables: [{ label: "map", rows: [sq] }, { label: "reduce", rows: [[total]], tones: { "0:0": "ok" } }] },
   ] };
 };
-
-/* ---------- React ---------- */
-const jsx: Flow = { title: "From JSX to pixels", steps: [
-  { node: "<Greeting name=\"Asha\" />", note: "JSX is syntax for a function call. The compiler turns it into jsx(Greeting, { name: \"Asha\" })." },
-  { node: "React calls Greeting(props)", note: "Your component is a plain function: props in, a description of UI out.", tone: "hot" },
-  { node: "returns { type: \"h1\", children }", note: "The result is a small object, a React element. Nothing is on screen yet." },
-  { node: "compare with the last render", note: "Reconciliation: React diffs this tree against the previous one." },
-  { node: "DOM: change one text node", note: "Only what differs is written to the page. Same output, no DOM work at all.", tone: "ok" },
-] };
 
 const controlled: Flow = { kind: "lanes", title: "One keystroke in a controlled input", lanes: ["Input", "React state", "Render"], steps: [
   { from: 0, to: 1, label: "onChange: \"As\"", note: "You type s. The input fires onChange with the new text; React has not shown it yet." },
@@ -331,13 +296,10 @@ const queues = (): Flow => {
 };
 
 export const CORE_FLOWS: Record<string, Flow> = {
-  "os-states": states, "os-ipc": ipc,
-  "dbms-schema": threeSchema, "dbms-keys": keysFlow(), "dbms-er": er, "dbms-replica": replication,
+  "os-states": states, "os-ipc": ipc, "dbms-keys": keysFlow(), "dbms-er": er, "dbms-replica": replication,
   "cn-layers": layers(), "cn-csrf": csrf,
   "sql-correlated": correlated(), "sql-islands": gaps(), "sql-txn": txn,
   "oop-object": objects, "oop-encap": encapsulation, "oop-lookup": lookup, "oop-interface": abstraction, "oop-static": staticFlow(), "oop-relations": relationships, "oop-solid": openClosed,
-  "apt-di": di(),
-  "syn-types": typing, "syn-loop": loopTrace(), "syn-concat": concat(), "syn-dispatch": dispatchFlow, "syn-finally": tryFinally, "syn-generics": erasure, "syn-pipeline": pipeline(),
-  "react-jsx": jsx, "react-controlled": controlled, "react-context": contextFlow, "react-hooks": hookSlots, "react-rsc": rsc, "react-optimistic": optimistic,
+  "apt-di": di(), "syn-loop": loopTrace(), "syn-concat": concat(), "syn-dispatch": dispatchFlow, "syn-finally": tryFinally, "syn-pipeline": pipeline(), "react-controlled": controlled, "react-context": contextFlow, "react-hooks": hookSlots, "react-rsc": rsc, "react-optimistic": optimistic,
   "design-approach": approach(), "design-lb": roundRobin(), "design-queue": queues(),
 };

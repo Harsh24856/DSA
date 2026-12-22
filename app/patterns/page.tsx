@@ -4,7 +4,7 @@ import { ArrowRight, Check } from "@phosphor-icons/react";
 import { usePatterns } from "@/lib/patternStore";
 import { ALL_LC, patternByKey, patternKey, STUDY_PATH, TOPICS, topicById, topicProblems } from "@/lib/patterns";
 import { STAGES } from "@/lib/patterns/order";
-import { Card, Count, Group, RowLink } from "@/components/ui";
+import { Card, Group, RowLink } from "@/components/ui";
 
 export default function Patterns() {
   const { done } = usePatterns();
@@ -15,29 +15,26 @@ export default function Patterns() {
 
   return (
     <div className="study flex flex-col gap-12">
-      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
-        <p className="lede">{patternCount} patterns in {TOPICS.length} topics, in the order to learn them: nothing is taught before what it needs. Problems ticked here never change your daily plan.</p>
-        <div className="flex flex-wrap items-center gap-4">
-          <span className="num text-sm text-muted"><Count value={learned} className="text-xl font-semibold text-ink" /> of {patternCount} patterns, <Count value={solved} className="text-xl font-semibold text-ink" /> of {ALL_LC.length} problems</span>
-          {next && <Link href={`/patterns/${next.t.id}#p-${next.p.n}`} className="btn btn-primary">{learned ? "Continue" : "Start"}: {next.p.name}<ArrowRight size={16} aria-hidden /></Link>}
-        </div>
+      <div className="grid justify-items-start gap-6">
+        <p className="lede">{patternCount} ideas solve almost every DSA question. Learn them in this order: nothing is taught before what it needs. {learned > 0 && `You know ${learned} so far, and have solved ${solved} of their ${ALL_LC.length} problems.`}</p>
+        {next && <Link href={`/patterns/${next.t.id}#p-${next.p.n}`} className="btn btn-primary btn-lg max-w-full"><span className="truncate">{learned ? "Continue" : "Start"}: {next.p.name}</span><ArrowRight size={18} className="shrink-0" aria-hidden /></Link>}
       </div>
 
-      {STAGES.map((st, si) => (
-        <Group key={st.title} title={<>Stage {si + 1}: {st.title}</>} note={st.blurb}>
+      {STAGES.map((st) => (
+        <Group key={st.title} title={st.title} note={st.blurb}>
           {st.topics.map((id) => {
-            const t = topicById(id)!, probs = topicProblems(t);
+            const t = topicById(id)!, probs = topicProblems(t), ticked = probs.filter((p) => done[p[0]]).length;
             return (
-              <RowLink key={id} href={`/patterns/${t.id}`} mark={TOPICS.indexOf(t) + 1} title={t.name}
+              <RowLink key={id} href={`/patterns/${t.id}`} title={t.name}
                 note={t.patterns.map((p) => p.name).join(", ")}
                 progress={[t.patterns.filter((p) => done[patternKey(t.id, p.n)]).length, t.patterns.length, "patterns"]}
-                tags={<span className="num">{probs.filter((p) => done[p[0]]).length} / {probs.length} problems solved</span>} />
+                tags={ticked > 0 && <span className="num">{ticked} of {probs.length} problems solved</span>} />
             );
           })}
         </Group>
       ))}
 
-      <details className="card group p-4 sm:p-6">
+      <details className="card group p-4 sm:p-8">
         <summary className="cursor-pointer list-none">
           <h2 className="t-h2 inline">The full study path, pattern by pattern</h2>
           <p className="mt-0.5 text-base text-muted">All {STUDY_PATH.length} patterns in one order: each comes only after the patterns it needs, even from another topic.</p>
@@ -59,7 +56,7 @@ export default function Patterns() {
         <ol className="flex list-decimal flex-col gap-2 pl-6 text-base text-muted marker:text-accent">
           <li>Take the topics in order, and start each one with its Overview: what the structure is, how it is built and what each operation costs.</li>
           <li>Read when to use it and the core idea. Say the idea out loud in one sentence.</li>
-          <li>Step through the visualiser slowly, then change the input and predict each step before pressing next.</li>
+          <li>Step through the picture slowly, and guess each step before you press Next.</li>
           <li>Write the template from memory, then compare.</li>
           <li>Solve the first two problems without hints; tick them here when done.</li>
         </ol>
