@@ -10,7 +10,7 @@ import { Choices } from "./genai2/Questions";
 import { inline } from "./other/Rich";
 import { RunPanel } from "./RunPanel";
 
-const LANG: Record<string, string> = { python: "Python", torch: "PyTorch", keras: "TensorFlow/Keras", cpp: "C++", js: "JavaScript", ts: "TypeScript", sql: "SQL", http: "HTTP", json: "JSON", text: "Written out" };
+const LANG: Record<string, string> = { python: "Python", torch: "PyTorch", keras: "TensorFlow/Keras", cpp: "C++", java: "Java", tsx: "React", sh: "Shell", js: "JavaScript", ts: "TypeScript", sql: "SQL", http: "HTTP", json: "JSON", text: "Written out" };
 const Html = ({ html, className }: { html: string; className?: string }) => <div className={className} dangerouslySetInnerHTML={{ __html: html }} />;
 
 function Code({ c }: { c: Extract<LessonNode, { t: "code" }> }) {

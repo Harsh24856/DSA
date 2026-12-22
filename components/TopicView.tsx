@@ -92,7 +92,7 @@ export function TopicView({ id, lessons }: { id: string; lessons: Record<number,
         <AnimatePresence mode="wait">
           <motion.div key={sel} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.15, ease }} className="min-w-0">
             {p ? <PatternView t={t} p={p} lesson={lessons[p.n]} step={idx + 1} prev={t.patterns[idx - 1]} next={t.patterns[idx + 1]} pick={pick} />
-              : sel === EXTRA ? <ExtraView t={t} pick={pick} /> : <Overview t={t} pick={pick} />}
+              : sel === EXTRA ? <ExtraView t={t} pick={pick} /> : <Overview t={t} lesson={lessons[0]} pick={pick} />}
           </motion.div>
         </AnimatePresence>
       </div>
@@ -225,11 +225,12 @@ function CostTable({ head, rows, title }: { head: string[]; rows: string[][]; ti
   );
 }
 
-function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
+function Overview({ t, lesson, pick }: { t: Topic; lesson?: Lesson; pick(n: number): void }) {
   const o = t.overview;
   const [lang, setLang] = useCodeLang();
   const [copied, setCopied] = useState(false);
   const inCpp = lang === "cpp" && !!t.cpp, code = o ? (inCpp ? t.cpp! : o.code) : "";
+  const viz = o?.viz.length ? <VizTabs variants={o.viz} id={`${t.id}-0`} /> : null, inLesson = lesson?.some((n) => n.t === "viz");
   const hints = (xs: string[], warn = false) => <ul className={`flex flex-col ${warn ? "gap-2" : "list-disc gap-3 pl-5 marker:text-accent"}`}>{xs.map((x) => <li key={x} className={warn ? "callout callout-warn py-3 text-base leading-relaxed" : "text-base leading-relaxed"}>{inline(x)}</li>)}</ul>;
   return (
     <div className="flex flex-col gap-12">
@@ -240,6 +241,8 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
         {WHY[t.id] && <p className="mt-2 max-w-[66ch] text-base leading-relaxed">{WHY[t.id]}</p>}
       </header>
       <EasyStart {...PLAIN[`${t.id}:0`]} />
+      {lesson && <LessonView id={`${t.id}-0`} nodes={lesson} visual={(k) => k === "viz" ? viz : null} />}
+      {lesson && <div className="rule grid gap-2"><h2 className="t-h2">Go deeper</h2><p className="lede">The same topic as you would say it in an interview. Come back once the lesson above feels easy.</p></div>}
       <section aria-labelledby="basics" className="grid gap-6 md:grid-cols-3">
         <h3 id="basics" className="sr-only">Basics</h3>
         {t.basics.map((b) => <p key={b} className="text-base leading-relaxed">{b}</p>)}
@@ -252,7 +255,7 @@ function Overview({ t, pick }: { t: Topic; pick(n: number): void }) {
             <Explained paras={o.what} />
           </section>
 
-          {o.viz.length > 0 && <VizTabs variants={o.viz} id={`${t.id}-0`} />}
+          {!inLesson && viz}
 
           <section aria-labelledby="ov-build" className="grid min-w-0 gap-4">
             <h2 id="ov-build" className="t-h2">How it is built</h2>

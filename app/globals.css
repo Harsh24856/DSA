@@ -347,10 +347,11 @@
   .lesson>h3{font-size:22px;margin-top:20px;scroll-margin-top:88px}
   .lesson>:is(h2,h3)>.num{color:var(--accent);margin-right:4px}
   .lesson-text{display:grid;grid-template-columns:minmax(0,1fr);gap:16px}
-  .lesson-math{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 56px;overflow-x:auto;overflow-y:hidden;padding:12px 4px;font-size:1.1em}
+  .lesson-math{display:flex;flex-wrap:wrap;justify-content:safe center;gap:16px 56px;overflow-x:auto;overflow-y:hidden;padding:12px 4px;font-size:1.1em}
   .lesson .gx-table-wrap{padding:4px 12px}
   .lesson table{min-width:0}
   .lesson :is(th,td){padding:12px 8px}
+  .lesson td code{overflow-wrap:break-word}   /* a column is at least as wide as its longest word; "anywhere" split names in two */
   @media (max-width:640px){.lesson table{font-size:15px}.lesson .lesson-math{font-size:1em}}
   .lesson-ask .btn{background:var(--card)}
   .lesson-math .katex-display{margin:0}
