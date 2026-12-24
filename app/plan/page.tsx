@@ -23,7 +23,7 @@ const SLOTS: Record<string, [string, string, string][]> = {
   holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:00", "E"], ["17:15", "17:45", "V"], ["18:15", "19:45", "X"], ["20:45", "22:15", "X"]],
   light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["16:00", "18:00", "X"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
   wk: [["06:15", "07:45", "P"], ["18:00", "19:30", "Q"], ["19:45", "20:15", "E"], ["20:30", "22:00", "X"], ["22:10", "22:40", "V"]],
-  sat: [["09:00", "10:30", "Q"], ["10:45", "13:45", "P"], ["14:45", "16:45", "X"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
+  sat: [["09:00", "10:30", "Q"], ["10:45", "13:45", "P"], ["14:45", "16:45", "X"], ["16:45", "17:45", "D"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
   catch: [["10:00", "11:30", "Q"], ["11:45", "13:45", "C"], ["17:00", "18:00", "W"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
   revise: [["09:00", "10:30", "Q"], ["10:45", "13:00", "R"], ["14:30", "17:00", "R"], ["17:30", "18:00", "E"], ["18:15", "18:45", "V"]],
 };
@@ -200,7 +200,7 @@ export default function Plan() {
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
             <li>Patterns go most asked first, and a hard one gets more of the day.</li>
             <li>Holidays take at least two Gen AI topics a day. After that an important one has the day to itself and two lighter ones share. Each project gets its own day.</li>
-            <li>System Design starts when Gen AI is done, one chapter a day. Class days take 3 hours in all.</li>
+            <li>System Design starts when Gen AI is done: at least two chapters on Saturdays, and on class days one important chapter or two lighter ones. Class days take 3 hours in all.</li>
             <li>Later moves one item, or everything from it on. Moving Gen AI also moves System Design, so they never meet on a day.</li>
             <li>A day with nothing ticked moves its work to the next day on its own, and Sundays catch up.</li>
             <li>{short(BUFFER)} to 18 April is buffer, and 19 to 30 April is revision.</li>

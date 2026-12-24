@@ -68,11 +68,15 @@ for s in d1["stages"]:
         if m["id"] in AFTER:
             l = LABS[AFTER[m["id"]]]
             G.append([f"Project: {l[1]}", f"/genai/lab/{l[0]}", s["title"], "", 1])
+# The same for System Design: chapters asked less, or close to the one beside them.
+LIGHT_D = set("""crawler notifications nearby maps metrics adclick hotel email objectstore leaderboard wallet exchange live
+  delivery tricky production mlsearch mlads""".split())
+assert LIGHT_D <= {cid for cid, _ in d2["design"]}
 parts = {cid: name for name, cid in d2["parts"]}
 D, part = [], ""
 for cid, title in d2["design"]:
     part = parts.get(cid, part)
-    D.append([title, f"/other/design/{cid}", part, f"other:design:{cid}", 1])
+    D.append([title, f"/other/design/{cid}", part, f"other:design:{cid}", 0.5 if cid in LIGHT_D else 1])
 Q = {"P": P, "G": G, "D": D}
 
 HOL_END, STUDY_END, END = dt.date(2027, 1, 10), dt.date(2027, 4, 18), dt.date(2027, 4, 30)
@@ -143,13 +147,14 @@ while day <= END:
         project = lambda it: it[1].startswith("/genai/lab/")
         topic = lambda: next((i for i, it in enumerate(q) if not project(it)), None)   # the next one that is not a project
         got.append(q.pop(topic() if k == "light" else 0))   # a project is too much for a light day: it waits a day
-        if x == "G" and not project(got[0]) and topic() is not None:
-            # holidays take at least two topics, and more while they fit in 3 hours (size 2), reaching past a project if
+        long = k in ("holiday", "light") or k == "sat" and x == "D"   # Saturdays are the only long days System Design has
+        if not project(got[0]):
+            # long days take at least two topics, and more while they fit in 3 hours (size 2), reaching past a project if
             # need be; other days one, or two light neighbours
-            if k in ("holiday", "light"):
-                while (i := topic()) is not None and (len(got) < 2 or k == "holiday" and sum(it[4] for it in got) + q[i][4] <= 2): got.append(q.pop(i))
-            elif got[0][4] < 1 and topic() == 0 and q[0][4] < 1: got.append(q.pop(0))
-        items[x] = {"h": h["X"], "list": [item(it) for it in got]}
+            if long:
+                while (i := topic()) is not None and (len(got) < 2 or k != "light" and sum(it[4] for it in got) + q[i][4] <= 2): got.append(q.pop(i))
+            elif q and got[0][4] < 1 and topic() == 0 and q[0][4] < 1: got.append(q.pop(0))
+        items[x] = {"h": 3 if k == "sat" and x == "D" else h["X"], "list": [item(it) for it in got]}
     rec = {"d": day.isoformat(), "k": k, "items": items}
     if k == "revise": rec["rev"] = REVISE[day.isoformat()]
     days.append(rec); day += dt.timedelta(1)
@@ -158,7 +163,7 @@ while day <= END:
 assert not any(left.values()), left
 fin = {s: max(r["d"] for r in days if s in r["items"]) for s in Q}
 assert fin["G"] <= "2027-01-31", fin   # Gen AI by the end of January
-assert fin["D"] <= "2027-03-28", fin   # then System Design, one chapter a day
+assert fin["D"] <= "2027-03-07", fin   # then System Design
 assert fin["P"] <= "2027-04-11", fin   # patterns with a week of buffer left
 for s, q in Q.items():   # every item is finished exactly once
     assert sorted(x["u"] for r in days if s in r["items"] for x in r["items"][s]["list"] if x["fin"]) == sorted(x[1] for x in q), s
@@ -167,6 +172,8 @@ for r in days[len(json.load(open(H/"past.json"))):]:
     if "P" in r["items"]: assert 0 < sum(x["w"] for x in r["items"]["P"]["list"]) <= cap(r["items"]["P"]["h"]), r
     g = r["items"].get("G", {"list": []})["list"]
     if g and r["d"] < HOL_END.isoformat(): assert len(g) >= 2 or g[0]["u"].startswith("/genai/lab/"), r   # holidays: two topics at least
+    dl = r["items"].get("D", {"list": []})["list"]
+    if dl and r["k"] == "sat" and r["d"] < fin["D"]: assert len(dl) >= 2, r
     if any(x["u"].startswith("/genai/lab/") for x in g): assert len(g) == 1, r
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}}
 common = max(r["d"] for r in days for x in r["items"].get("P", {"list": []})["list"] if TIER.get(x["k"][8:]) == 1)
