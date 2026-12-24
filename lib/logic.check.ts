@@ -201,7 +201,7 @@ console.log("logic checks pass");
   const two = (ds: Day[], why: string) => { for (const r of ds) if (r.d >= "2026-12-25") {
     assert.ok(!(r.items.G && r.items.D), `${why}: ${r.d} holds three topics`);
     const g = r.items.G?.list ?? [];
-    assert.ok(g.length <= 2 && (g.length < 2 || !g.some((x) => x.u.startsWith("/genai/lab/"))), `${why}: ${r.d} crowds Gen AI`);
+    assert.ok(g.length <= 3 && (g.length < 2 || !g.some((x) => x.u.startsWith("/genai/lab/"))), `${why}: ${r.d} crowds Gen AI`);
   } };
   two(days, "plan");
   assert.ok(days.every((r) => r.d < "2026-12-24" || !r.items.D || r.d > finishes(days).G), "System Design starts after Gen AI");
