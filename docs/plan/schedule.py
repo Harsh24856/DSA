@@ -55,8 +55,8 @@ for key in order:
 LABS = {l[0]: l for l in d2["labs"]}
 AFTER = {"decoding": "transformer", "rl-verifiable": "lora", "rag-evals": "rag", "security-guardrails": "evals",
          "agent-frameworks": "agent", "observability-rollouts": "serving"}
-# Gen AI topics asked less or quick to revise: half a day each, so two neighbours share one. Every other topic, and every
-# project, has a day's Gen AI time to itself.
+# Gen AI topics asked less or quick to revise: half a day each, so two neighbours share a class day. Every other topic has a
+# class day's Gen AI time to itself, and every project has a day's, holidays too.
 LIGHT = set("""cnn text-as-numbers data-pipelines encoder-decoder api-roles-streaming prompting-patterns structured-output
   context-caching rag-ingest embedding-models state-graphs mcp-a2a agent-memory agent-frameworks speculative-decoding
   observability-rollouts mixture-of-experts vision-language""".split())
@@ -97,7 +97,7 @@ def kind(day):
     return ["mon", "tue", "wed", "thu", "fri", "sat", "catch"][day.weekday()]
 
 # Two topics a day: patterns and one other, X, which is Gen AI until it is finished and System Design after that.
-HOURS = {"holiday": {"P": 4, "X": 2}, "light": {"P": 2, "X": 1.5}, **{d: {"P": 1.5, "X": 1.5} for d in ("mon", "tue", "wed", "thu", "fri")},
+HOURS = {"holiday": {"P": 4, "X": 3}, "light": {"P": 2, "X": 2}, **{d: {"P": 1.5, "X": 1.5} for d in ("mon", "tue", "wed", "thu", "fri")},
          "sat": {"P": 3, "X": 2}, "catch": {}, "revise": {}}
 # A point of patterns is 45 minutes, at most 3 a day (4 from 5 hours). A pattern starts only on a day it fits in, so a hard one
 # gets a full day to itself; where the day itself is smaller (class days) it carries on the next day.
@@ -139,8 +139,16 @@ while day <= END:
         ph = h["P"] + (0 if x else h["X"])   # once both are finished, patterns take their time
         items["P"] = {"h": ph, "list": patterns(ph)}
     if h and x:
-        got = [left[x].pop(0)]
-        if got[0][4] < 1 and left[x] and left[x][0][4] < 1: got.append(left[x].pop(0))
+        q, got = left[x], []
+        project = lambda it: it[1].startswith("/genai/lab/")
+        topic = lambda: next((i for i, it in enumerate(q) if not project(it)), None)   # the next one that is not a project
+        got.append(q.pop(topic() if k == "light" else 0))   # a project is too much for a light day: it waits a day
+        if x == "G" and not project(got[0]) and topic() is not None:
+            # holidays take at least two topics, and more while they fit in 3 hours (size 2), reaching past a project if
+            # need be; other days one, or two light neighbours
+            if k in ("holiday", "light"):
+                while (i := topic()) is not None and (len(got) < 2 or k == "holiday" and sum(it[4] for it in got) + q[i][4] <= 2): got.append(q.pop(i))
+            elif got[0][4] < 1 and topic() == 0 and q[0][4] < 1: got.append(q.pop(0))
         items[x] = {"h": h["X"], "list": [item(it) for it in got]}
     rec = {"d": day.isoformat(), "k": k, "items": items}
     if k == "revise": rec["rev"] = REVISE[day.isoformat()]
@@ -149,15 +157,17 @@ while day <= END:
 # when each stream finishes
 assert not any(left.values()), left
 fin = {s: max(r["d"] for r in days if s in r["items"]) for s in Q}
-assert fin["G"] <= "2027-02-07", fin   # Gen AI by the first week of February
-assert fin["D"] <= "2027-04-04", fin   # then System Design, one chapter a day
+assert fin["G"] <= "2027-01-31", fin   # Gen AI by the end of January
+assert fin["D"] <= "2027-03-28", fin   # then System Design, one chapter a day
 assert fin["P"] <= "2027-04-11", fin   # patterns with a week of buffer left
 for s, q in Q.items():   # every item is finished exactly once
     assert sorted(x["u"] for r in days if s in r["items"] for x in r["items"][s]["list"] if x["fin"]) == sorted(x[1] for x in q), s
 for r in days[len(json.load(open(H/"past.json"))):]:
     assert not ("G" in r["items"] and "D" in r["items"]), r   # never three topics on a day
     if "P" in r["items"]: assert 0 < sum(x["w"] for x in r["items"]["P"]["list"]) <= cap(r["items"]["P"]["h"]), r
-    if any(x["u"].startswith("/genai/lab/") for x in r["items"].get("G", {"list": []})["list"]): assert len(r["items"]["G"]["list"]) == 1, r
+    g = r["items"].get("G", {"list": []})["list"]
+    if g and r["d"] < HOL_END.isoformat(): assert len(g) >= 2 or g[0]["u"].startswith("/genai/lab/"), r   # holidays: two topics at least
+    if any(x["u"].startswith("/genai/lab/") for x in g): assert len(g) == 1, r
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}}
 common = max(r["d"] for r in days for x in r["items"].get("P", {"list": []})["list"] if TIER.get(x["k"][8:]) == 1)
 print(fin, out["count"], "common patterns by", common)
