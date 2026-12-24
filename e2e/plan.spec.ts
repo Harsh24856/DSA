@@ -14,11 +14,11 @@ const later = (page: Page) => page.evaluate(() => Object.keys(JSON.parse(localSt
 const day = (page: Page, d: string) => page.getByLabel("Pick a date").fill(d);
 
 test("Later moves one section by a day, or one item to the end, and Undo puts it back", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-21T22:00:00"));   // four idle days have already moved the plan
+  await page.clock.setFixedTime(new Date("2026-12-24T22:00:00"));   // idle days have already moved the plan
   await page.goto("/plan");
   await day(page, "2027-01-12");
   const before = await sections(page);
-  expect(Object.keys(before)).toEqual(["Patterns", "Gen AI", "System design"]);
+  expect(Object.keys(before)).toEqual(["Patterns", "Gen AI"]);
   await day(page, "2027-01-13");
   const nextBefore = await sections(page);
   await day(page, "2027-01-12");
@@ -30,7 +30,6 @@ test("Later moves one section by a day, or one item to the end, and Undo puts it
   const after = await sections(page);
   expect(after["Gen AI"]).toBeUndefined();
   expect(after.Patterns).toEqual(before.Patterns);
-  expect(after["System design"]).toEqual(before["System design"]);
   expect(await later(page)).toHaveLength(1);
   await day(page, "2027-01-13");
   const next = await sections(page);
@@ -54,17 +53,17 @@ test("Later moves one section by a day, or one item to the end, and Undo puts it
 });
 
 test("a Later move in the week list can be undone there, also after a reload", async ({ page }) => {
-  await page.clock.setFixedTime(new Date("2026-12-21T22:00:00"));
+  await page.clock.setFixedTime(new Date("2026-12-24T22:00:00"));
   await page.goto("/plan");
-  const tile = page.locator(".tile", { has: page.getByRole("button", { name: /^Mon,? 21 Dec/ }) });
-  await tile.getByRole("button", { name: "Do Caching later" }).click();
+  const tile = page.locator(".tile", { has: page.getByRole("button", { name: /^Fri,? 25 Dec/ }) });
+  await tile.getByRole("button", { name: "Do Making deep nets train (init, normalisation, residuals, dropout) later" }).click();
   await tile.getByRole("button", { name: "Tomorrow", exact: true }).click();
-  await expect(tile.getByRole("link", { name: "Caching" })).toHaveCount(0);
+  await expect(tile.getByRole("link", { name: "Making deep nets train (init, normalisation, residuals, dropout)" })).toHaveCount(0);
   await page.getByRole("button", { name: "Dismiss" }).click();
-  await page.clock.setFixedTime(new Date("2026-12-21T22:01:00"));
+  await page.clock.setFixedTime(new Date("2026-12-24T22:01:00"));
   await page.reload();
   await expect(page.getByRole("button", { name: "Dismiss" })).toHaveCount(0);   // the bar is only for moves just made
   await tile.getByRole("button", { name: "Undo" }).click();
-  await expect(tile.getByRole("link", { name: "Caching" })).toBeVisible();
+  await expect(tile.getByRole("link", { name: "Making deep nets train (init, normalisation, residuals, dropout)" })).toBeVisible();
   expect(await later(page)).toHaveLength(0);
 });

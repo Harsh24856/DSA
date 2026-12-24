@@ -192,19 +192,32 @@ console.log("logic checks pass");
 }
 
 {
-  // study plan Later: Tomorrow shifts one stream only, Last keeps every item once, no ops is the plan itself
+  // study plan Later: patterns are one line, Gen AI then System Design another; Last keeps every item once, no ops is the plan itself
   const days = PLAN.days as Day[];
   const flat = (ds: Day[], s: "P" | "G" | "D") => ds.flatMap((r) => (r.items[s]?.list ?? []).map((it) => `${r.d} ${itemId(it)}`));
   const ids = (ds: Day[], s: "P" | "G" | "D") => [...new Set(ds.flatMap((r) => (r.items[s]?.list ?? []).map(itemId)))].sort();
   assert.equal(applyLater(days, []), days);
-  const g = days.find((r) => r.d === "2026-12-22")!.items.G!.list[0];
-  const t = applyLater(days, parseOps([`later:${Date.parse("2026-12-22T12:00:00+05:30")}:t:G:2026-12-22:${itemId(g)}`]));
+  // from 25 Dec a day never holds three topics, whatever is moved; a project never shares its day
+  const two = (ds: Day[], why: string) => { for (const r of ds) if (r.d >= "2026-12-25") {
+    assert.ok(!(r.items.G && r.items.D), `${why}: ${r.d} holds three topics`);
+    const g = r.items.G?.list ?? [];
+    assert.ok(g.length <= 2 && (g.length < 2 || !g.some((x) => x.u.startsWith("/genai/lab/"))), `${why}: ${r.d} crowds Gen AI`);
+  } };
+  two(days, "plan");
+  assert.ok(days.every((r) => r.d < "2026-12-24" || !r.items.D || r.d > finishes(days).G), "System Design starts after Gen AI");
+  const at = (d: string) => Date.parse(`${d}T21:00:00+05:30`);
+  const G1 = "2026-12-28", g = days.find((r) => r.d === G1)!.items.G!.list[0];
+  const t = applyLater(days, parseOps([`later:${at("2026-12-28")}:t:G:${G1}:${itemId(g)}`]));
   assert.deepEqual(flat(t, "P"), flat(days, "P"));
-  assert.deepEqual(flat(t, "D"), flat(days, "D"));
-  assert.ok(!t.find((r) => r.d === "2026-12-22")!.items.G, "Tomorrow empties the day from that item on");
-  assert.equal(t.find((r) => r.d === "2026-12-23")!.items.G!.list[0], g, "the item lands on the next Gen AI day");
-  assert.deepEqual(ids(t, "G"), ids(days, "G"));
-  assert.ok(finishes(t).G > finishes(days).G, "Gen AI ends a day later");
+  assert.ok(!t.find((r) => r.d === G1)!.items.G, "Tomorrow empties the day from that item on");
+  assert.equal(t.find((r) => r.d === "2026-12-29")!.items.G!.list[0], g, "the item lands on the next Gen AI day");
+  assert.deepEqual([ids(t, "G"), ids(t, "D")], [ids(days, "G"), ids(days, "D")]);
+  assert.ok(finishes(t).G > finishes(days).G && finishes(t).D > finishes(days).D, "Gen AI ends a day later and pushes System Design on");
+  two(t, "Tomorrow on Gen AI");
+  const gl = applyLater(days, parseOps([`later:${at("2026-12-28")}:l:G:${G1}:${itemId(g)}`]));
+  assert.ok(flat(gl, "G").at(-1)!.endsWith(itemId(g)) && flat(gl, "G").length === flat(days, "G").length, "Last in Gen AI is its last item");
+  assert.deepEqual(ids(gl, "D"), ids(days, "D"));
+  two(gl, "Last on Gen AI");
   const p = days.find((r) => r.d === "2026-12-20")?.items.P?.list[0] ?? days.find((r) => r.d === "2026-12-21")!.items.P!.list[0];
   const pd = days.find((r) => r.items.P?.list.includes(p))!.d;
   const l = applyLater(days, parseOps([`later:${Date.parse("2026-12-22T12:00:00+05:30")}:l:P:${pd}:${itemId(p)}`]));
@@ -214,7 +227,7 @@ console.log("logic checks pass");
   assert.deepEqual(flat(l, "G"), flat(days, "G"));
   assert.deepEqual(applyLater(days, parseOps(["later:3:t:G:2026-12-15:nope"])), days.map((r) => ({ ...r, items: { ...r.items } })));
   // a day with no click moves its work on; two idle days push it two study days; a clicked day stays
-  const busy = days.filter((r) => r.d >= "2026-12-21" && r.items.P && r.items.G).slice(0, 3).map((r) => r.d);
+  const busy = days.filter((r) => r.d >= "2026-12-25" && r.items.P && r.items.G).slice(0, 3).map((r) => r.d);
   const a1 = autoShift(days, busy[0], busy[1], new Set());
   assert.deepEqual(a1.moved, [busy[0]]);
   assert.ok(!a1.days.find((r) => r.d === busy[0])!.items.P, "the idle day is emptied");
@@ -230,21 +243,13 @@ console.log("logic checks pass");
   assert.ok(!a3.find((r) => r.d === wd.d)!.items.G?.list.some((x) => itemId(x) === itemId(it)), "Tomorrow works after an idle day");
   assert.deepEqual(a3.find((r) => r.d > wd.d && r.items.G)!.items.G!.list, wd.items.G!.list, "and lands on the next study day");
   assert.deepEqual(a3.map((r) => r.items.P), a2.days.map((r) => r.items.P), "without touching Patterns");
-  // Gen AI is one whole topic a day from Optimisers on 21 Dec: neither idle days before that nor moves on the old schedule push it back
-  const ga = autoShift(days, "2026-12-17", "2026-12-21", new Set(), parseOps([`later:${Date.parse("2026-12-20T20:00:00+05:30")}:t:G:2026-12-21:genai2:optimisers`])).days.filter((r) => r.d >= "2026-12-21" && r.items.G);
-  assert.deepEqual([ga[0].d, ga[0].items.G!.list[0].k], ["2026-12-21", "genai2:optimisers"]);
-  assert.ok(ga.every((r) => r.items.G!.list.length === 1 && r.items.G!.list[0].fin && !r.items.G!.list[0].cont), "one Gen AI topic a day");
+  // moves made on the schedule before 24 Dec are ignored, and idle days push the line on without a three-topic day
+  const G0 = "genai2:deep-nets-train", oldG = `later:${at("2026-12-23")}:t:G:2026-12-24:${G0}`;
+  assert.equal(parseOps([oldG]).length, 0, "Gen AI moves made on the old schedule are ignored");
+  assert.equal(parseOps([oldG.replace(/later:\d+/, `later:${at("2026-12-24")}`)]).length, 1);
+  two(autoShift(days, "2026-12-25", "2027-02-20", new Set(days.map((r) => r.d).filter((_, i) => i % 5))).days, "idle days");
   assert.equal(new Set(days.flatMap((r) => (r.items.G?.list ?? []).map(itemId))).size, PLAN.count.G, "no Gen AI topic lost");
-  // System Design is one whole topic a day from Caching on 21 Dec, and idle days before that do not push it back
-  const sd = autoShift(days, "2026-12-17", "2026-12-21", new Set()).days.filter((r) => r.d >= "2026-12-21" && r.items.D);
-  assert.deepEqual([sd[0].d, sd[0].items.D!.list[0].k], ["2026-12-21", "other:design:caching"]);
-  // Tomorrow clicked twice on the old schedule would push Caching to 23 Dec; clicked after the new one it still works
-  const click = (at: string, d: string, id: string) => `later:${Date.parse(at)}:t:D:${d}:other:design:${id}`;
-  const caching = (keys: string[]) => autoShift(days, "2026-12-17", "2026-12-21", new Set(), parseOps(keys)).days.find((r) => r.items.D?.list.some((it) => it.k === "other:design:caching"))!.d;
-  const old = [click("2026-12-15T20:00:00+05:30", "2026-12-15", "scaling"), click("2026-12-16T20:00:00+05:30", "2026-12-16", "scaling")];
-  assert.equal(caching(old), "2026-12-21", "moves made on the old schedule are ignored");
-  assert.equal(caching([...old, click("2026-12-21T20:00:00+05:30", "2026-12-21", "caching")]), "2026-12-22", "a new move still counts");
-  assert.ok(sd.every((r) => r.items.D!.list.length === 1 && r.items.D!.list[0].fin), "one System Design topic a day");
+  assert.equal(new Set(days.flatMap((r) => (r.items.D?.list ?? []).map(itemId))).size, PLAN.count.D, "no System Design chapter lost");
   // patterns stay within the day's limit, in the plan and after any mix of moves and idle days, and a hard one is never split up needlessly or shared
   const NEW = Date.parse("2026-12-22T12:00:00+05:30");
   const pts = (ds: Day[]) => ds.reduce((m, r) => { for (const x of r.items.P?.list ?? []) m.set(itemId(x), (m.get(itemId(x)) ?? 0) + x.w!); return m; }, new Map<string, number>());
