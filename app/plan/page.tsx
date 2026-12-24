@@ -19,10 +19,11 @@ if (TWISTERS.length < DAYS.length) throw new Error(`lib/twisters.ts has ${TWISTE
 const NAME: Record<string, string> = { P: "Patterns", G: "Gen AI", D: "System design" };
 const KIND: Record<string, string> = { holiday: "Holiday", light: "Light holiday", mon: "Class day", tue: "Class day", wed: "Class day", thu: "Class day", fri: "Class day", sat: "Saturday", catch: "Catch-up day", revise: "Revision" };
 const SLOTS: Record<string, [string, string, string][]> = {
-  holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:15", "G"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"], ["21:00", "22:15", "D"]],
-  light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["17:00", "17:45", "G"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"], ["21:00", "22:15", "D"]],
-  wk: [["06:10", "06:40", "V"], ["06:45", "07:45", "P"], ["18:00", "19:30", "Q"], ["19:45", "20:15", "E"], ["20:30", "21:15", "G"], ["21:30", "22:45", "D"]],
-  sat: [["09:00", "10:30", "Q"], ["10:45", "13:45", "P"], ["14:45", "15:30", "G"], ["16:00", "17:15", "D"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
+  // X is the day's second topic: Gen AI, then System Design, then more patterns once both are finished
+  holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:00", "E"], ["17:15", "17:45", "V"], ["18:30", "20:30", "X"]],
+  light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["16:30", "18:00", "X"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
+  wk: [["06:15", "07:45", "P"], ["18:00", "19:30", "Q"], ["19:45", "20:15", "E"], ["20:30", "22:00", "X"], ["22:10", "22:40", "V"]],
+  sat: [["09:00", "10:30", "Q"], ["10:45", "13:45", "P"], ["14:45", "16:45", "X"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
   catch: [["10:00", "11:30", "Q"], ["11:45", "13:45", "C"], ["17:00", "18:00", "W"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
   revise: [["09:00", "10:30", "Q"], ["10:45", "13:00", "R"], ["14:30", "17:00", "R"], ["17:30", "18:00", "E"], ["18:15", "18:45", "V"]],
 };
@@ -86,7 +87,7 @@ function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
   );
 }
 
-const moveText = (o: Op) => `${DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((it) => itemId(it) === o.id)?.t ?? o.id} ${o.type === "t" ? `and the rest of ${NAME[o.s]} moved on a day` : `moved to the end of ${NAME[o.s]}`}`;
+const moveText = (o: Op) => `${DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((it) => itemId(it) === o.id)?.t ?? o.id} ${o.type === "t" ? `and what follows in ${o.s === "G" ? "Gen AI and System design" : NAME[o.s]} moved on a day` : `moved to the end of ${NAME[o.s]}`}`;
 
 /** The Later moves made on a day, each with its Undo, shown where the item used to be. */
 function Moves({ ops, d, className }: { ops: Op[]; d: string; className: string }) {
@@ -193,14 +194,14 @@ export default function Plan() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="lede">On top of the 3 daily questions, to 1 May. Gen AI revision ends {short(fin.G)}, System Design {short(fin.D)} and patterns {short(fin.P)}.</p>
+        <p className="lede">On top of the 3 daily questions, to 1 May. Patterns and one other topic a day: Gen AI until {short(fin.G)}, then System Design until {short(fin.D)}. Patterns end {short(fin.P)}.</p>
         <details className="group mt-2 max-w-prose text-sm text-muted">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink [&::-webkit-details-marker]:hidden">How this plan works<CaretDown size={14} className="transition-transform duration-300 group-open:rotate-180" aria-hidden /></summary>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
-            <li>Patterns go most asked first: the common ones by 11 Feb, the rest after.</li>
-            <li>System Design is one topic a day, except Sundays from 10 Jan, which are for catching up.</li>
-            <li>Holidays carry the load. Class days take 3 hours, with all three sections every day.</li>
-            <li>Later moves one item or a whole section without touching the others.</li>
+            <li>Patterns go most asked first, and a hard one gets more of the day.</li>
+            <li>An important Gen AI topic has the day to itself, two lighter ones share a day, and each project gets its own.</li>
+            <li>System Design starts when Gen AI is done, one chapter a day. Class days take 3 hours in all.</li>
+            <li>Later moves one item, or everything from it on. Moving Gen AI also moves System Design, so they never meet on a day.</li>
             <li>A day with nothing ticked moves its work to the next day on its own, and Sundays catch up.</li>
             <li>{short(BUFFER)} to 18 April is buffer, and 19 to 30 April is revision.</li>
             <li>Every day to 30 April also has 30 minutes of Stimuler and 30 minutes of voice clarity.</li>
@@ -241,7 +242,7 @@ export default function Plan() {
                         {fmt(r.d, { weekday: "short", day: "numeric", month: "short" })} <span className="text-xs font-normal text-muted">{kind(r)}</span>
                       </button>
                       {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : moved.includes(r.d) ? "Nothing ticked, its work moved on a day" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
-                        : <div className="grid gap-4 md:grid-cols-3">{(["P", "G", "D"] as S[]).filter((s) => r.items[s]).map((s) => <div key={s} className="min-w-0"><p className="caption-1 mb-2 text-muted">{NAME[s]}</p><Items list={r.items[s]!.list} s={s} d={r.d} /></div>)}</div>}
+                        : <div className="grid gap-4 md:grid-cols-2">{(["P", "G", "D"] as S[]).filter((s) => r.items[s]).map((s) => <div key={s} className="min-w-0"><p className="caption-1 mb-2 text-muted">{NAME[s]}</p><Items list={r.items[s]!.list} s={s} d={r.d} /></div>)}</div>}
                       <Moves ops={ops} d={r.d} className="mt-4" />
                     </div>
                   ))}
