@@ -19,11 +19,11 @@ if (TWISTERS.length < DAYS.length) throw new Error(`lib/twisters.ts has ${TWISTE
 const NAME: Record<string, string> = { P: "Patterns", G: "Gen AI", D: "System design" };
 const KIND: Record<string, string> = { holiday: "Holiday", light: "Light holiday", mon: "Class day", tue: "Class day", wed: "Class day", thu: "Class day", fri: "Class day", sat: "Saturday", catch: "Catch-up day", revise: "Revision" };
 const SLOTS: Record<string, [string, string, string][]> = {
-  // X is the day's second topic: Gen AI, then System Design, then more patterns once both are finished
+  // X is the day's second topic: System Design, then Gen AI, then more patterns once both are finished
   holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:00", "E"], ["17:15", "17:45", "V"], ["18:15", "19:45", "X"], ["20:45", "22:15", "X"]],
   light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["16:00", "18:00", "X"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
   wk: [["06:15", "07:45", "P"], ["18:00", "19:30", "Q"], ["19:45", "20:15", "E"], ["20:30", "22:00", "X"], ["22:10", "22:40", "V"]],
-  sat: [["09:00", "10:30", "Q"], ["10:45", "13:45", "P"], ["14:45", "16:45", "X"], ["16:45", "17:45", "D"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
+  sat: [["09:00", "10:30", "Q"], ["10:45", "13:45", "P"], ["14:45", "17:45", "X"], ["18:00", "18:30", "E"], ["18:45", "19:15", "V"]],
   catch: [["10:00", "11:30", "Q"], ["11:45", "13:45", "C"], ["17:00", "18:00", "W"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
   revise: [["09:00", "10:30", "Q"], ["10:45", "13:00", "R"], ["14:30", "17:00", "R"], ["17:30", "18:00", "E"], ["18:15", "18:45", "V"]],
 };
@@ -87,7 +87,7 @@ function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
   );
 }
 
-const moveText = (o: Op) => `${DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((it) => itemId(it) === o.id)?.t ?? o.id} ${o.type === "t" ? `and what follows in ${o.s === "G" ? "Gen AI and System design" : NAME[o.s]} moved on a day` : `moved to the end of ${NAME[o.s]}`}`;
+const moveText = (o: Op) => `${DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((it) => itemId(it) === o.id)?.t ?? o.id} ${o.type === "t" ? `and what follows in ${o.s === "D" ? "System design and Gen AI" : NAME[o.s]} moved on a day` : `moved to the end of ${NAME[o.s]}`}`;
 
 /** The Later moves made on a day, each with its Undo, shown where the item used to be. */
 function Moves({ ops, d, className }: { ops: Op[]; d: string; className: string }) {
@@ -194,14 +194,14 @@ export default function Plan() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="lede">On top of the 3 daily questions, to 1 May. Patterns and one other topic a day: Gen AI until {short(fin.G)}, then System Design until {short(fin.D)}. Patterns end {short(fin.P)}.</p>
+        <p className="lede">On top of the 3 daily questions, to 1 May. Patterns and one other topic a day: System Design until {short(fin.D)}, then Gen AI until {short(fin.G)}. Patterns end {short(fin.P)}.</p>
         <details className="group mt-2 max-w-prose text-sm text-muted">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink [&::-webkit-details-marker]:hidden">How this plan works<CaretDown size={14} className="transition-transform duration-300 group-open:rotate-180" aria-hidden /></summary>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
             <li>Patterns go most asked first, and a hard one gets more of the day.</li>
-            <li>Holidays take at least two Gen AI topics a day. After that an important one has the day to itself and two lighter ones share. Each project gets its own day.</li>
-            <li>System Design starts when Gen AI is done: at least two chapters on Saturdays, and on class days one important chapter or two lighter ones. Class days take 3 hours in all.</li>
-            <li>Later moves one item, or everything from it on. Moving Gen AI also moves System Design, so they never meet on a day.</li>
+            <li>System Design comes first. Holidays and Saturdays take at least two topics; on class days an important one has the day to itself and two lighter ones share.</li>
+            <li>Gen AI starts when System Design is done, by the same rule, and each project gets its own day. Class days take 3 hours in all.</li>
+            <li>Later moves one item, or everything from it on. Moving System Design also moves Gen AI, so they never meet on a day.</li>
             <li>A day with nothing ticked moves its work to the next day on its own, and Sundays catch up.</li>
             <li>{short(BUFFER)} to 18 April is buffer, and 19 to 30 April is revision.</li>
             <li>Every day to 30 April also has 30 minutes of Stimuler and 30 minutes of voice clarity.</li>

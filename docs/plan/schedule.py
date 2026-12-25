@@ -100,15 +100,15 @@ def kind(day):
     if day > STUDY_END: return "revise"
     return ["mon", "tue", "wed", "thu", "fri", "sat", "catch"][day.weekday()]
 
-# Two topics a day: patterns and one other, X, which is Gen AI until it is finished and System Design after that.
+# Two topics a day: patterns and one other, X, which is System Design until it is finished and Gen AI after that.
 HOURS = {"holiday": {"P": 4, "X": 3}, "light": {"P": 2, "X": 2}, **{d: {"P": 1.5, "X": 1.5} for d in ("mon", "tue", "wed", "thu", "fri")},
-         "sat": {"P": 3, "X": 2}, "catch": {}, "revise": {}}
+         "sat": {"P": 3, "X": 3}, "catch": {}, "revise": {}}
 # A point of patterns is 45 minutes, at most 3 a day (4 from 5 hours). A pattern starts only on a day it fits in, so a hard one
 # gets a full day to itself; where the day itself is smaller (class days) it carries on the next day.
 # lib/planLater.ts (cap, pack) repacks with the same rule when work is moved.
 cap = lambda h: 4 if h >= 5 else max(1, min(3, int(h * 4 / 3)))
 
-# The days up to the last replanning (24 Dec 2026) stay as they were; everything not on them is planned from the next day.
+# The days up to the last replanning (25 Dec 2026) stay as they were; everything not on them is planned from the next day.
 days = json.load(open(H/"past.json"))
 had = {x["u"] for r in days for v in r["items"].values() for x in v["list"] if x["fin"]}
 left = {s: [x for x in q if x[1] not in had] for s, q in Q.items()}
@@ -138,7 +138,7 @@ def patterns(h):
 day = dt.date.fromisoformat(days[-1]["d"]) + dt.timedelta(1)
 while day <= END:
     k = kind(day); h = HOURS.get(k, {}); items = {}
-    x = next((s for s in "GD" if left[s]), "")
+    x = next((s for s in "DG" if left[s]), "")
     if h and left["P"]:
         ph = h["P"] + (0 if x else h["X"])   # once both are finished, patterns take their time
         items["P"] = {"h": ph, "list": patterns(ph)}
@@ -146,15 +146,14 @@ while day <= END:
         q, got = left[x], []
         project = lambda it: it[1].startswith("/genai/lab/")
         topic = lambda: next((i for i, it in enumerate(q) if not project(it)), None)   # the next one that is not a project
-        got.append(q.pop(topic() if k == "light" else 0))   # a project is too much for a light day: it waits a day
-        long = k in ("holiday", "light") or k == "sat" and x == "D"   # Saturdays are the only long days System Design has
+        got.append(q.pop(0))
         if not project(got[0]):
-            # long days take at least two topics, and more while they fit in 3 hours (size 2), reaching past a project if
+            # long days take two topics, or three when they fit in 3 hours (size 2), reaching past a project if
             # need be; other days one, or two light neighbours
-            if long:
-                while (i := topic()) is not None and (len(got) < 2 or k != "light" and sum(it[4] for it in got) + q[i][4] <= 2): got.append(q.pop(i))
+            if k in ("holiday", "light", "sat"):
+                while (i := topic()) is not None and (len(got) < 2 or len(got) < 3 and k != "light" and sum(it[4] for it in got) + q[i][4] <= 2): got.append(q.pop(i))
             elif q and got[0][4] < 1 and topic() == 0 and q[0][4] < 1: got.append(q.pop(0))
-        items[x] = {"h": 3 if k == "sat" and x == "D" else h["X"], "list": [item(it) for it in got]}
+        items[x] = {"h": h["X"], "list": [item(it) for it in got]}
     rec = {"d": day.isoformat(), "k": k, "items": items}
     if k == "revise": rec["rev"] = REVISE[day.isoformat()]
     days.append(rec); day += dt.timedelta(1)
@@ -162,8 +161,8 @@ while day <= END:
 # when each stream finishes
 assert not any(left.values()), left
 fin = {s: max(r["d"] for r in days if s in r["items"]) for s in Q}
-assert fin["G"] <= "2027-01-31", fin   # Gen AI by the end of January
-assert fin["D"] <= "2027-03-07", fin   # then System Design
+assert fin["D"] <= "2027-01-31", fin   # System Design by the end of January
+assert fin["G"] <= "2027-03-07", fin   # then Gen AI
 assert fin["P"] <= "2027-04-11", fin   # patterns with a week of buffer left
 for s, q in Q.items():   # every item is finished exactly once
     assert sorted(x["u"] for r in days if s in r["items"] for x in r["items"][s]["list"] if x["fin"]) == sorted(x[1] for x in q), s
@@ -171,9 +170,9 @@ for r in days[len(json.load(open(H/"past.json"))):]:
     assert not ("G" in r["items"] and "D" in r["items"]), r   # never three topics on a day
     if "P" in r["items"]: assert 0 < sum(x["w"] for x in r["items"]["P"]["list"]) <= cap(r["items"]["P"]["h"]), r
     g = r["items"].get("G", {"list": []})["list"]
-    if g and r["d"] < HOL_END.isoformat(): assert len(g) >= 2 or g[0]["u"].startswith("/genai/lab/"), r   # holidays: two topics at least
-    dl = r["items"].get("D", {"list": []})["list"]
-    if dl and r["k"] == "sat" and r["d"] < fin["D"]: assert len(dl) >= 2, r
+    two = g + r["items"].get("D", {"list": []})["list"]
+    if two and r["k"] in ("holiday", "light", "sat") and r["d"] not in fin.values():   # long days: two topics at least, or a project
+        assert len(two) >= 2 or two[0]["u"].startswith("/genai/lab/"), r
     if any(x["u"].startswith("/genai/lab/") for x in g): assert len(g) == 1, r
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}}
 common = max(r["d"] for r in days for x in r["items"].get("P", {"list": []})["list"] if TIER.get(x["k"][8:]) == 1)
