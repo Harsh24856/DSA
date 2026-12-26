@@ -198,7 +198,7 @@ export default function Plan() {
         <details className="group mt-2 max-w-prose text-sm text-muted">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink [&::-webkit-details-marker]:hidden">How this plan works<CaretDown size={14} className="transition-transform duration-300 group-open:rotate-180" aria-hidden /></summary>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
-            <li>Patterns go most asked first, and a hard one gets more of the day.</li>
+            <li>Patterns go DP, graphs, trees, then the rest most asked first. What a pattern builds on comes before it, and a hard one gets more of the day.</li>
             <li>System Design comes first. Holidays and Saturdays take at least two topics; on class days an important one has the day to itself and two lighter ones share.</li>
             <li>Gen AI starts when System Design is done, by the same rule, and each project gets its own day. Class days take 3 hours in all.</li>
             <li>Later moves one item, or everything from it on. Moving System Design also moves Gen AI, so they never meet on a day.</li>

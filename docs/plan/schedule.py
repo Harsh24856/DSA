@@ -35,14 +35,21 @@ NEEDS = json.load(open(H/"needs.json"))
 NAMES = {key: name for key, _, name in d1["path"]}
 STUDY = [key for key, _, _ in d1["path"]]
 assert set(TIER) | set(POINTS) <= set(STUDY), (set(TIER) | set(POINTS)) - set(STUDY)
-order = []
-def take(key):
+# Learned first, topic by topic, chosen on 26 Dec 2026: the end of stacks, then DP, graphs and trees. Their rare patterns (tier 3)
+# wait for the end like every other, and so does dp:12, which needs one of those. DP on trees (dp:10) comes after trees.
+FIRST = [["stack:4"], ["dp:1", "dp:5", "dp:2", "dp:3", "dp:4", "dp:7", "dp:6", "dp:11"],
+         ["graph:1", "graph:2", "graph:8", "graph:10", "graph:3", "graph:4", "graph:5", "graph:9", "graph:7", "graph:6"],
+         ["binary-tree:1", "binary-tree:2", "binary-tree:3", "binary-tree:4", "binary-tree:6", "binary-tree:5", "binary-tree:7", "dp:10"]]
+order, GROUP = [], {}   # GROUP: the block of FIRST or the tier a pattern is learned in
+def take(key, group):
     if key in order or key in DONE: return
-    for n in NEEDS.get(key, []): take(n)
-    order.append(key)
+    for n in NEEDS.get(key, []): take(n, group)
+    order.append(key); GROUP[key] = group
+for i, block in enumerate(FIRST):
+    for key in block: take(key, f"first {i}")
 for tier in (1, 2, 3):
     for key in STUDY:
-        if TIER.get(key, 2) == tier: take(key)
+        if TIER.get(key, 2) == tier: take(key, tier)
 assert sorted(order) == sorted(k for k in STUDY if k not in DONE)
 # queues of [label, url, group, tick key in the app's patterns store or "", size]: points for patterns, share of a day for the rest
 P, seen = [], set()
@@ -115,16 +122,16 @@ left = {s: [x for x in q if x[1] not in had] for s, q in Q.items()}
 order_done = {x[3][8:] for x in P if x[1] in had} | DONE
 item = lambda it, **kw: {"t": it[0], "u": it[1], "g": it[2], "k": it[3], "cont": False, "fin": True, **kw}
 
-def ready(x, nxt):   # may x come before nxt? same tier, its topic already open, everything it builds on already learned
+def ready(x, nxt):   # may x come before nxt? same group, its topic already open, everything it builds on already learned
     key = x[3][8:]
-    return bool(key) and TIER.get(key, 2) == TIER.get(nxt[3][8:], 2) and f"/patterns/{key.split(':')[0]}" in had \
+    return bool(key) and GROUP[key] == GROUP.get(nxt[3][8:]) and f"/patterns/{key.split(':')[0]}" in had \
         and all(n in order_done for n in NEEDS.get(key, []))
 
 def patterns(h):
     todo, room, got = left["P"], cap(h), []
     while todo and room:
         it = todo[0]; rest = it[5] if len(it) > 5 else it[4]
-        if got and (rest > room or rest == 3):   # it does not fit: the next pattern of the same tier that does, if it is ready
+        if got and (rest > room or rest == 3):   # it does not fit: the next pattern of the same group that does, if it is ready
             j = next((j for j in range(1, len(todo)) if todo[j][4] <= min(room, 2) and ready(todo[j], it)), 0)
             if not j: break
             todo.insert(0, todo.pop(j)); continue
