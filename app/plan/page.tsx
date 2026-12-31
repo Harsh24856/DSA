@@ -146,7 +146,7 @@ function DayCard({ r, i, go, ops, moved }: { r: Day; i: number; go(i: number): v
             </div>
           </div>
         ))}
-        {moved && <p className="pt-4 text-sm text-muted">Nothing was ticked this day, so its work moved on a day.</p>}
+        {moved && <p className="pt-4 text-sm text-muted">What was not ticked this day moved on a day.</p>}
         <Moves ops={ops} d={r.d} className="pt-4" />
       </div>
     </Card>
@@ -164,8 +164,8 @@ export default function Plan() {
   const [i, setI] = useState(first);
   // the plan with your Later moves applied; each move is a key in the patterns store, so it syncs like a tick
   const ops = useMemo(() => parseOps(Object.keys(done)), [done]);
-  // and any past day with no click at all pushes its work on a day (every tick, habit tick and Later move is dated)
-  const { days, moved } = useMemo(() => autoShift(DAYS, AUTO_FROM, today, new Set(Object.values(done).map((v) => v.d)), ops), [ops, today, done]);
+  // and whatever was not ticked on a past day moves on a day by itself
+  const { days, moved } = useMemo(() => autoShift(DAYS, AUTO_FROM, today, done, ops), [ops, today, done]);
   const { DUE, WEEKS, fin } = useMemo(() => ({ DUE: due(days), WEEKS: weeks(days), fin: finishes(days) }), [days]);
   const BUFFER = ymd(addDays(parse([fin.P, fin.G, fin.D].sort().at(-1)!), 1));   // first day with nothing new
   const stats = useMemo(() => {
@@ -202,7 +202,7 @@ export default function Plan() {
             <li>System Design comes first. Holidays and Saturdays take at least two topics; on class days an important one has the day to itself and two lighter ones share.</li>
             <li>Gen AI starts when System Design is done, by the same rule, and each project gets its own day. Class days take 3 hours in all.</li>
             <li>Later moves one item, or everything from it on. Moving System Design also moves Gen AI, so they never meet on a day.</li>
-            <li>A day with nothing ticked moves its work to the next day on its own, and Sundays catch up.</li>
+            <li>What you do not tick on a day moves to the next study day on its own, with everything after it in that section.</li>
             <li>{short(BUFFER)} to 18 April is buffer, and 19 to 30 April is revision.</li>
             <li>Every day to 30 April also has 30 minutes of Stimuler and 30 minutes of voice clarity.</li>
             <li>Ticks here are the same ticks as on each page.</li>
@@ -241,7 +241,7 @@ export default function Plan() {
                       <button type="button" className="mb-2 text-left font-semibold underline-offset-2 hover:underline" onClick={() => { setI(AT[r.d]); scrollTo({ top: 0, behavior: "smooth" }); }}>
                         {fmt(r.d, { weekday: "short", day: "numeric", month: "short" })} <span className="text-xs font-normal text-muted">{kind(r)}</span>
                       </button>
-                      {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : moved.includes(r.d) ? "Nothing ticked, its work moved on a day" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
+                      {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : moved.includes(r.d) ? "Not ticked, so its work moved on a day" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
                         : <div className="grid gap-4 md:grid-cols-2">{(["P", "G", "D"] as S[]).filter((s) => r.items[s]).map((s) => <div key={s} className="min-w-0"><p className="caption-1 mb-2 text-muted">{NAME[s]}</p><Items list={r.items[s]!.list} s={s} d={r.d} /></div>)}</div>}
                       <Moves ops={ops} d={r.d} className="mt-4" />
                     </div>

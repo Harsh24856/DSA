@@ -228,18 +228,32 @@ console.log("logic checks pass");
   assert.deepEqual(applyLater(days, parseOps(["later:3:t:G:2026-12-15:nope"])), days.map((r) => ({ ...r, items: { ...r.items } })));
   // a day with no click moves its work on; two idle days push it two study days; a clicked day stays
   const busy = days.filter((r) => r.d >= "2026-12-26" && r.items.P && r.items.D).slice(0, 3).map((r) => r.d);
-  const a1 = autoShift(days, busy[0], busy[1], new Set());
+  const a1 = autoShift(days, busy[0], busy[1], {});
   assert.deepEqual(a1.moved, [busy[0]]);
   assert.ok(!a1.days.find((r) => r.d === busy[0])!.items.P, "the idle day is emptied");
   assert.deepEqual(a1.days.find((r) => r.d === busy[1])!.items.P!.list, days.find((r) => r.d === busy[0])!.items.P!.list);
   assert.deepEqual(ids(a1.days, "P"), ids(days, "P"));
-  const a2 = autoShift(days, busy[0], busy[2], new Set());
+  const a2 = autoShift(days, busy[0], busy[2], {});
   assert.deepEqual(a2.days.find((r) => r.d === busy[2])!.items.D!.list, days.find((r) => r.d === busy[0])!.items.D!.list, "two idle days push it two on");
-  assert.equal(autoShift(days, busy[0], busy[1], new Set([busy[0]])).days, days, "a day with a click stays");
+  const b0 = days.find((r) => r.d === busy[0])!, tick = (ks: string[], d: string) => Object.fromEntries(ks.map((k) => [k, { d }]));
+  const all = [...b0.items.P!.list, ...b0.items.D!.list].map((x) => x.k).filter(Boolean);
+  assert.equal(autoShift(days, busy[0], busy[1], tick(all, busy[0])).days, days, "a finished day stays");
+  // only what was ticked stays: a habit, a Later move or the other section's tick does not hold the rest back
+  assert.deepEqual(autoShift(days, busy[0], busy[1], tick([`habit:E:${busy[0]}`, `later:1:t:D:${busy[0]}:x`, "704"], busy[0])).days, a1.days, "other clicks do not count as work done");
+  const [d1, d2] = b0.items.D!.list, half = autoShift(days, busy[0], busy[1], tick([d2.k], busy[0])).days;
+  assert.deepEqual(half.find((r) => r.d === busy[0])!.items.D!.list, [d2], "the ticked chapter stays");
+  assert.deepEqual(half.find((r) => r.d === busy[1])!.items.D!.list, [d1], "the other one moves on");
+  assert.deepEqual(ids(half, "D"), ids(days, "D"));
+  assert.deepEqual(autoShift(days, busy[0], busy[1], tick(all, busy[1])).days, a1.days, "ticking it the day after does not pull the plan back");
+  // an overview has no tick: it stays when its section was worked on; a lab alone stays when anything was studied that day
+  const ov = days.find((r) => r.d >= busy[0] && r.items.P && !r.items.P.list[0].k && r.items.P.list.length > 1)!, nx = days.find((r) => r.d > ov.d)!.d;
+  assert.ok(autoShift(days, ov.d, nx, tick(ov.items.P!.list.map((x) => x.k).filter(Boolean), ov.d)).days.find((r) => r.d === ov.d)!.items.P!.list.length === ov.items.P!.list.length, "the overview stays");
+  const lab = days.find((r) => r.items.G?.list[0].u.startsWith("/genai/lab/"))!, ln = days.find((r) => r.d > lab.d)!.d;
+  assert.ok(autoShift(days, lab.d, ln, tick(["704"], lab.d)).days.find((r) => r.d === lab.d)!.items.G && !autoShift(days, lab.d, ln, {}).days.find((r) => r.d === lab.d)!.items.G, "a lab moves only from an idle day");
   // a Later move made after an idle day names the day the item was shown on, so it must land on the shifted plan
   const wd = a2.days.find((r) => r.d > busy[2] && r.items.D && days.find((x) => x.d === r.d)!.items.D?.list[0] !== r.items.D.list[0])!;
   const it = wd.items.D!.list[0], op = parseOps([`later:${new Date(`${busy[2]}T12:00:00`).getTime()}:t:D:${wd.d}:${itemId(it)}`]);
-  const a3 = autoShift(days, busy[0], busy[2], new Set(), op).days;
+  const a3 = autoShift(days, busy[0], busy[2], {}, op).days;
   assert.ok(!a3.find((r) => r.d === wd.d)!.items.D?.list.some((x) => itemId(x) === itemId(it)), "Tomorrow works after an idle day");
   assert.deepEqual(a3.find((r) => r.d > wd.d && r.items.D)!.items.D!.list, wd.items.D!.list, "and lands on the next study day");
   assert.deepEqual(a3.map((r) => r.items.P), a2.days.map((r) => r.items.P), "without touching Patterns");
@@ -247,7 +261,14 @@ console.log("logic checks pass");
   const oldG = `later:${at("2026-12-24")}:t:G:2026-12-25:genai2:cnn`;
   assert.equal(parseOps([oldG]).length, 0, "Gen AI moves made on the old schedule are ignored");
   assert.equal(parseOps([oldG.replace(/later:\d+/, `later:${at("2026-12-25")}`)]).length, 1);
-  two(autoShift(days, "2026-12-26", "2027-02-20", new Set(days.map((r) => r.d).filter((_, i) => i % 5))).days, "idle days");
+  // the store of someone who, up to `today`, ticks all the plan shows them, except on the days `keep` leaves out
+  const study = (from: string, today: string, keep: (i: number) => unknown) => {
+    const got: Record<string, { d: string }> = {};
+    for (const [i, { d }] of days.entries()) if (d < today && keep(i))
+      for (const v of Object.values(autoShift(days, from, d, got).days[i].items)) for (const x of v!.list) if (x.k && x.fin) got[x.k] ??= { d };
+    return got;
+  };
+  two(autoShift(days, "2026-12-26", "2027-02-20", study("2026-12-26", "2027-02-20", (i) => i % 5)).days, "idle days");
   assert.equal(new Set(days.flatMap((r) => (r.items.G?.list ?? []).map(itemId))).size, PLAN.count.G, "no Gen AI topic lost");
   assert.equal(new Set(days.flatMap((r) => (r.items.D?.list ?? []).map(itemId))).size, PLAN.count.D, "no System Design chapter lost");
   // patterns stay within the day's limit, in the plan and after any mix of moves and idle days, and a hard one is never split up needlessly or shared
@@ -264,7 +285,7 @@ console.log("logic checks pass");
   const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
   for (let run = 0; run < 60; run++) {
     const today = days[14 + rnd(60)].d, keys: string[] = [];
-    const active = new Set(days.map((r) => r.d).filter(() => rnd(20)));   // a few idle days
+    const active = study("2026-12-17", today, () => rnd(20));   // a few idle days
     let now = autoShift(days, "2026-12-17", today, active).days;
     for (let c = 0; c < 6; c++) {
       const open = now.filter((r) => r.d >= today && r.items.P), r = open[rnd(open.length - 8)], x = r.items.P!.list[rnd(r.items.P!.list.length)];

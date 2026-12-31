@@ -67,3 +67,19 @@ test("a Later move in the week list can be undone there, also after a reload", a
   await expect(tile.getByRole("link", { name: "Making deep nets train (init, normalisation, residuals, dropout)" })).toBeVisible();
   expect(await later(page)).toHaveLength(0);
 });
+
+test("what is not ticked on a past day moves to the next one, whatever else was clicked", async ({ page }) => {
+  await page.addInitScript((x) => localStorage.setItem("dsa-patterns-v1", JSON.stringify(x)), { "habit:E:2026-12-29": { d: "2026-12-29" } });
+  await page.clock.setFixedTime(new Date("2026-12-29T10:00:00"));
+  await page.goto("/plan");
+  await day(page, "2026-12-29");
+  const work = await sections(page);
+  expect(Object.keys(work).length).toBeGreaterThan(0);
+  await page.clock.setFixedTime(new Date("2026-12-30T10:00:00"));
+  await page.reload();
+  await day(page, "2026-12-29");
+  expect(await sections(page)).toEqual({});
+  await expect(page.getByText("What was not ticked this day moved on a day.")).toBeVisible();
+  await day(page, "2026-12-30");
+  expect(await sections(page)).toEqual(work);
+});

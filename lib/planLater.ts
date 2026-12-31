@@ -106,26 +106,44 @@ export const finishes = (days: Day[]) => {
   return f as Record<S, string>;
 };
 
-/** Days from this one on move themselves: a past day with plan work and no click at all is pushed on a day. */
+/** Days from this one on move themselves: what was not ticked on a past day is pushed on a day. */
 export const AUTO_FROM = "2026-12-17";
 
 /**
- * Every past day from `from` to before `today` on which nothing was clicked (`active` holds the dates with any
- * tick, Later move or habit tick) gets a Tomorrow on each of its streams, from its first item, one day at a time,
- * so idle days in a row keep pushing the same work on. Later moves (`later`) are replayed in between, each after
- * the shifts of the days before it was made: it names the day the item was shown on then.
+ * The items of a day's section still open when day `d` ended. Topic overviews, labs and the first half of a long
+ * pattern have no tick to give, so they count as done when something else in the section was ticked by then, or,
+ * on a day with nothing to tick, when any study tick was made that day (`worked`).
  */
-export function autoShift(days: Day[], from: string, today: string, active: Set<string>, later: Op[] = []): { days: Day[]; moved: string[] } {
+function openItems(list: Item[], d: string, done: Record<string, { d: string }>, worked: boolean): Item[] {
+  const ticked = (it: Item) => !!it.k && !!done[it.k] && done[it.k].d <= d;
+  const can = list.filter((it) => it.k && it.fin);
+  const rest = list.some(ticked) || (!can.length && worked);
+  return list.filter((it) => !ticked(it) && (can.includes(it) || !rest));
+}
+
+/**
+ * Every past day from `from` to before `today` gets a Tomorrow on each of its sections, from the first item not
+ * ticked by the end of that day (`done` is the patterns store), one day at a time, so work left open keeps moving
+ * on. An item ticked later stays on the day it had moved to. Later moves (`later`) are replayed in between, each
+ * after the shifts of the days before it was made: it names the day the item was shown on then.
+ */
+export function autoShift(days: Day[], from: string, today: string, done: Record<string, { d: string }>, later: Op[] = []): { days: Day[]; moved: string[] } {
   const moved: string[] = [];
   const rest = [...later];
   const replay = (upTo?: string) => { const n = upTo ? rest.findIndex((o) => ymd(new Date(o.ms)) > upTo) : -1; days = applyLater(days, rest.splice(0, n < 0 ? rest.length : n)); };
+  const worked = new Set(Object.entries(done).filter(([k]) => !/^(later|habit):/.test(k)).map(([, v]) => v.d));
   for (const d0 of days.map((r) => r.d)) {
-    if (d0 < from || d0 >= today || active.has(d0)) continue;
+    if (d0 < from || d0 >= today) continue;
     replay(d0);
-    const r = days.find((x) => x.d === d0)!;
-    const ops = (Object.keys(r.items) as S[]).map((s): Op => ({ key: `auto:${d0}:${s}`, ms: 0, type: "t", s, d: d0, id: itemId(r.items[s]!.list[0]) }));
+    const r = days.find((x) => x.d === d0)!, items = { ...r.items }, ops: Op[] = [];
+    for (const s of Object.keys(items) as S[]) {
+      const { list } = items[s]!, open = openItems(list, d0, done, worked.has(d0));
+      if (!open.length) continue;
+      items[s] = { ...items[s], list: [...list.filter((it) => !open.includes(it)), ...open] };   // what is done stays on the day
+      ops.push({ key: `auto:${d0}:${s}`, ms: 0, type: "t", s, d: d0, id: itemId(open[0]) });
+    }
     if (!ops.length) continue;
-    days = applyLater(days, ops);
+    days = applyLater(days.map((x) => (x === r ? { ...r, items } : x)), ops);
     moved.push(d0);
   }
   replay();
