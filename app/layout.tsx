@@ -21,8 +21,8 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = { width: "device-width", initialScale: 1, viewportFit: "cover" };
 
-// sets the saved palette, mode, look (dark unless chosen otherwise) before first paint, so nothing flashes or jumps
-const themeScript = `try{var p=localStorage.getItem("dsa-daily-palette"),m=localStorage.getItem("dsa-daily-theme");if(p&&p!=="midnight")document.documentElement.dataset.palette=p;if(m==="light"||m==="dark")document.documentElement.dataset.theme=m;else if(!m)document.documentElement.dataset.theme="dark";var l=localStorage.getItem("dsa-daily-look");if(l&&l!=="classic"){document.documentElement.dataset.look=l;document.documentElement.dataset.kind=${JSON.stringify(LOOKS.filter((x) => x.photo).map((x) => x.id))}.indexOf(l)>=0?"photo":"drawn";if(${JSON.stringify(LOOKS.filter((x) => x.light).map((x) => x.id))}.indexOf(l)>=0)document.documentElement.dataset.light="";}}catch(e){}`;
+// sets the saved palette, mode, look, hidden sidebar (dark unless chosen otherwise) before first paint, so nothing flashes or jumps
+const themeScript = `try{if(localStorage.getItem("dsa-outline")==="off")document.documentElement.dataset.outline="off";var p=localStorage.getItem("dsa-daily-palette"),m=localStorage.getItem("dsa-daily-theme");if(p&&p!=="midnight")document.documentElement.dataset.palette=p;if(m==="light"||m==="dark")document.documentElement.dataset.theme=m;else if(!m)document.documentElement.dataset.theme="dark";var l=localStorage.getItem("dsa-daily-look");if(l&&l!=="classic"){document.documentElement.dataset.look=l;document.documentElement.dataset.kind=${JSON.stringify(LOOKS.filter((x) => x.photo).map((x) => x.id))}.indexOf(l)>=0?"photo":"drawn";if(${JSON.stringify(LOOKS.filter((x) => x.light).map((x) => x.id))}.indexOf(l)>=0)document.documentElement.dataset.light="";}}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

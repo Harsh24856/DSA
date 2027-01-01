@@ -9,6 +9,7 @@ import { usePatterns } from "@/lib/patternStore";
 import type { Easy } from "@/lib/other/easy";
 import { EasyStart } from "../EasyStart";
 import { BlockView } from "./Blocks";
+import { HideSidebar, ShowSidebar } from "../SidebarToggle";
 import { CourseOutline } from "./CourseOutline";
 import { ModulePractice } from "./PracticeList";
 import { NEETCODE, ncKey } from "@/lib/genai2/practice";
@@ -33,15 +34,16 @@ export function ModuleView({ module: m, easy, lesson, prev, next, lab = null }: 
   const jumps: [string, string][] = [["gm-learn", "Learn"], ...(lesson ? [["gm-deeper", "Go deeper"] as [string, string]] : []), ...(hasNc ? [["gn-title", "Practice"] as [string, string]] : []), ...(lab ? [["gl-title", "Lab"] as [string, string]] : []), ["gq-list", "Questions"]];
 
   return (
-    <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start">
-      <aside className="hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
-        <Link href="/genai" className="back mb-4 px-2"><ArrowLeft size={14} aria-hidden />Course home</Link>
+    <div className="reader grid gap-x-12 gap-y-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start">
+      <aside className="reader-side hidden lg:sticky lg:top-24 lg:block lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto">
+        <span className="mb-4 flex items-center justify-between gap-2 pl-2"><Link href="/genai" className="back"><ArrowLeft size={14} aria-hidden />Course home</Link><HideSidebar /></span>
         <CourseOutline current={id} />
       </aside>
 
       <div className="flex min-w-0 flex-col gap-10">
-        <div className="flex items-center justify-between gap-3 lg:hidden">
+        <div className="reader-bar flex items-center justify-between gap-3 lg:hidden">
           <Link href="/genai" className="back"><ArrowLeft size={14} aria-hidden />Course home</Link>
+          <span className="ml-auto"><ShowSidebar /></span>
           <details className="group relative">
             <summary className="btn btn-sm list-none"><ListBullets size={16} aria-hidden />Outline</summary>
             <div className="card absolute right-0 z-20 mt-2 max-h-[70dvh] w-[min(320px,calc(100vw-32px))] overflow-y-auto p-3">
@@ -86,7 +88,7 @@ export function ModuleView({ module: m, easy, lesson, prev, next, lab = null }: 
           <section className="rule flex flex-col gap-4" aria-labelledby="gk-title">
             <h2 id="gk-title" className="t-h2">{lesson ? "Simply remember" : "The short version"}</h2>
             <ol className="m-0 grid list-none gap-3 p-0 text-base leading-relaxed">{m.keyPoints.map((p, i) => (
-              <li key={p} className="grid max-w-[72ch] grid-cols-[24px_minmax(0,1fr)] gap-3">
+              <li key={p} className="grid measure grid-cols-[24px_minmax(0,1fr)] gap-3">
                 <span className="marker" aria-hidden>{i + 1}</span>
                 <span>{ginline(p)}</span>
               </li>))}
