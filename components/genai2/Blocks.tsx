@@ -94,12 +94,12 @@ export function BlockView({ b, seed }: { b: Block; seed: string }) {
     }
     case "mermaid": return <Mermaid src={b.src} caption={b.caption} />;
     // prose: the bold lead line is the idea, the rest explains it
-    case "text": return <div className="gm-prose max-w-[70ch] text-base leading-7"><GRich text={b.md} className="gap-3" /></div>;
+    case "text": return <div className="gm-prose measure text-base leading-7"><GRich text={b.md} className="gap-3" /></div>;
     case "points": return (
       <section className="rule flex flex-col gap-4">
         <h2 className="t-h2">{b.title}</h2>
         <ol className="m-0 grid list-none gap-3 p-0 text-base leading-relaxed">{b.items.map((p, i) => (
-          <li key={i} className="grid max-w-[72ch] grid-cols-[24px_minmax(0,1fr)] gap-3">
+          <li key={i} className="grid measure grid-cols-[24px_minmax(0,1fr)] gap-3">
             <span className="marker" aria-hidden>{i + 1}</span>
             <GRich text={p} className="gap-2" />
           </li>))}

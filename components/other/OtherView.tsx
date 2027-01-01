@@ -20,6 +20,7 @@ import { Rich, inline } from "./Rich";
 import { OtherLab } from "./OtherLab";
 import type { Lesson as LessonNodes } from "@/lib/lesson";
 import { Lesson } from "../Lesson";
+import { HideSidebar, ShowSidebar } from "../SidebarToggle";
 import { ChapterOutline } from "./ChapterOutline";
 import { joinFiles, type PlayMode } from "@/lib/other/playground/compile";
 import { STARTERS, type Starter } from "@/lib/other/playground/starters";
@@ -338,14 +339,15 @@ export function ChapterPage({ subject, chapter: ch, lesson }: { subject: Subject
   const left = (kind: string) => !lesson?.some((x) => x.t === "viz" && x.kind === kind);
 
   return (
-    <div className="grid gap-x-12 gap-y-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start">
-      <aside className="hidden lg:sticky lg:top-24 lg:grid lg:max-h-[calc(100dvh-7rem)] lg:gap-4 lg:overflow-y-auto">
-        <span className="px-2"><Link href={`/other/${subject.id}`} className="back"><ArrowLeft size={14} aria-hidden />{subject.name}</Link></span>
+    <div className="reader grid gap-x-12 gap-y-6 lg:grid-cols-[232px_minmax(0,1fr)] lg:items-start">
+      <aside className="reader-side hidden lg:sticky lg:top-24 lg:grid lg:max-h-[calc(100dvh-7rem)] lg:gap-4 lg:overflow-y-auto">
+        <span className="flex items-center justify-between gap-2 pl-2"><Link href={`/other/${subject.id}`} className="back"><ArrowLeft size={14} aria-hidden />{subject.name}</Link><HideSidebar /></span>
         <ChapterOutline subject={subject} current={ch.id} />
       </aside>
     <div className="gx flex min-w-0 flex-col gap-10">
-      <div className="flex items-center justify-between gap-3 lg:hidden">
+      <div className="reader-bar flex items-center justify-between gap-3 lg:hidden">
         <Link href={`/other/${subject.id}`} className="back"><ArrowLeft size={14} aria-hidden />{subject.name}</Link>
+        <span className="ml-auto"><ShowSidebar /></span>
         <details className="relative">
           <summary className="btn btn-sm list-none"><ListBullets size={16} aria-hidden />Outline</summary>
           <div className="card absolute right-0 z-20 mt-2 max-h-[70dvh] w-[min(320px,calc(100vw-32px))] overflow-y-auto p-3">

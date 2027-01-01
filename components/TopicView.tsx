@@ -19,6 +19,7 @@ import { Lesson as LessonView } from "./Lesson";
 import type { Lesson } from "@/lib/lesson";
 import { inline } from "./other/Rich";
 import { CODE_LANGS, useCodeLang } from "./useCodeLang";
+import { HideSidebar, ShowSidebar } from "./SidebarToggle";
 import { SolveButton } from "./SolvePanel";
 import { TickBurst } from "./TickBurst";
 
@@ -63,13 +64,16 @@ export function TopicView({ id, lessons }: { id: string; lessons: Record<number,
     <div ref={top} className="study scroll-mt-20">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <Link href="/patterns" className="back"><ArrowLeft size={14} aria-hidden />Patterns</Link>
-        <p className="num text-sm text-muted">{learned || dn ? `${learned} of ${t.patterns.length} patterns, ${dn} of ${probs.length} problems solved` : `${t.patterns.length} patterns, ${probs.length} problems`}</p>
+        <div className="flex items-center gap-4">
+          <p className="num text-sm text-muted">{learned || dn ? `${learned} of ${t.patterns.length} patterns, ${dn} of ${probs.length} problems solved` : `${t.patterns.length} patterns, ${probs.length} problems`}</p>
+          <span className="hidden xl:contents"><ShowSidebar /></span>
+        </div>
       </div>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 xl:grid-cols-[232px_minmax(0,1fr)]">
+      <div className="reader reader-xl grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-6 xl:grid-cols-[232px_minmax(0,1fr)]">
         {/* pattern list: rail on wide screens, chip strip otherwise */}
         <nav aria-label={`${t.name} patterns`} className="topic-rail">
-          <p className="mb-3 hidden px-2 font-semibold xl:block">{t.name}</p>
+          <div className="mb-3 hidden items-center justify-between gap-2 pl-2 xl:flex"><p className="font-semibold">{t.name}</p><HideSidebar /></div>
           <Bar value={learned} max={t.patterns.length} className="mx-2 mb-4 hidden xl:block" />
           <ol ref={rail} className="flex gap-2 overflow-x-auto xl:max-h-[calc(100dvh-136px)] xl:flex-col xl:gap-0.5 xl:overflow-y-auto">
             <li><RailItem on={sel === 0} onClick={() => pick(0)} label="Overview" /></li>
@@ -115,7 +119,7 @@ function RailItem({ on, onClick, label, n, meta, done }: { on: boolean; onClick(
 /** A block of theory as points: each paragraph is one numbered point, its key idea in bold, the rest of it underneath. */
 function Explained({ paras }: { paras: string[] }) {
   return (
-    <ol className="grid max-w-[72ch] gap-6">
+    <ol className="grid measure gap-6">
       {paras.map((p, i) => {
         const key = keyPoint(p), lead = firstSentence(p), rest = p.slice(p.indexOf(lead) + lead.length).trim();
         const cut = key.endsWith(" ..."), whole = cut && lead.length > 180;   // a short opener before a long sentence stands alone
@@ -237,8 +241,8 @@ function Overview({ t, lesson, pick }: { t: Topic; lesson?: Lesson; pick(n: numb
       <header>
         <StudyStep t={t} />
         <h1 className="t-title mt-1">{t.name}</h1>
-        <p className="mt-1 max-w-[66ch] text-base leading-relaxed text-muted">{t.blurb}</p>
-        {WHY[t.id] && <p className="mt-2 max-w-[66ch] text-base leading-relaxed">{WHY[t.id]}</p>}
+        <p className="mt-1 measure text-base leading-relaxed text-muted">{t.blurb}</p>
+        {WHY[t.id] && <p className="mt-2 measure text-base leading-relaxed">{WHY[t.id]}</p>}
       </header>
       <EasyStart {...PLAIN[`${t.id}:0`]} />
       {lesson && <LessonView id={`${t.id}-0`} nodes={lesson} visual={(k) => k === "viz" ? viz : null} />}
@@ -412,7 +416,7 @@ function PatternView({ t, p, lesson, step, prev, next, pick }: { t: Topic; p: Pa
           <PatternDone k={patternKey(t.id, p.n)} />
         </div>
         <h1 id="pat" className="t-title mt-2">{p.name}</h1>
-        <p className="mt-2 max-w-[68ch] text-base leading-relaxed text-muted">{p.summary}</p>
+        <p className="mt-2 measure text-base leading-relaxed text-muted">{p.summary}</p>
       </header>
 
       <LearnFirst t={t} p={p} pick={pick} />
@@ -425,7 +429,7 @@ function PatternView({ t, p, lesson, step, prev, next, pick }: { t: Topic; p: Pa
       <div className="grid gap-10">
         {!lesson && <section aria-labelledby="idea">
           <h2 id="idea" className="t-h2 mb-3">How it works</h2>
-          <div className="flex max-w-[68ch] flex-col gap-3 text-base leading-relaxed">{p.idea.map((x) => <p key={x}>{x}</p>)}</div>
+          <div className="flex measure flex-col gap-3 text-base leading-relaxed">{p.idea.map((x) => <p key={x}>{x}</p>)}</div>
           <ol className="mt-4 flex flex-col gap-3">
             {p.steps.map((s, i) => (
               <li key={s} className="flex items-start gap-3">
@@ -450,7 +454,7 @@ function PatternView({ t, p, lesson, step, prev, next, pick }: { t: Topic; p: Pa
                 <div key={k} className="tile"><dt className="text-sm text-muted">{k}</dt><dd className={`num mt-0.5 text-base font-semibold ${cls}`}>{val}</dd></div>
               ))}
             </dl>
-            <p className="mt-3 max-w-[72ch] text-base leading-relaxed text-muted">{p.complexity.note}</p>
+            <p className="mt-3 measure text-base leading-relaxed text-muted">{p.complexity.note}</p>
           </div>
         </ComplexityChart>
       </section>
