@@ -51,8 +51,11 @@ export type Chapter = {
   read?: Reading[];    // further reading: papers, engineering blogs, talks
   steps?: Step[];      // the chapter told in numbered steps (System Design), shown right after the summary
   needs?: string[];    // chapter ids to finish first (the System Design roadmap)
+  practice?: Practice[];   // LeetCode questions from the daily plan that train this chapter (SQL), shown before the interview questions
   cards: Card[];
 };
+/** A question of the daily plan by LeetCode slug, how this chapter solves it, and a `code` version when the site's own solution goes another way. */
+export type Practice = { slug: string; how: string; code?: Code };
 /** One numbered step; `text` uses the Rich markup (paragraphs, "- " lists, **bold**, `code`). */
 export type Step = { title: string; text: string };
 

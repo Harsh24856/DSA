@@ -241,6 +241,57 @@ FROM orders
 ORDER BY day, id;`, sqlSetup: SETUP, result: { head: ["day", "amount", "running_total", "change"], rows: [["2026-01-01", "250", "250", "NULL"], ["2026-01-02", "100", "350", "-150"], ["2026-01-02", "400", "750", "300"], ["2026-01-03", "120", "870", "-280"], ["2026-01-03", "60", "930", "-60"], ["2026-01-05", "80", "1010", "20"]] } },
           trap: "With ORDER BY and no frame, the default frame is RANGE UNBOUNDED PRECEDING to CURRENT ROW, so rows with equal sort keys get the same running total. Add a unique tie-break (here id) or say ROWS BETWEEN explicitly." },
       ],
+      practice: [
+        { slug: "rank-scores", how: "`DENSE_RANK()` over the score, highest first. Ties share a rank and no rank is skipped." },
+        { slug: "department-highest-salary", how: "`DENSE_RANK()` with `PARTITION BY` department, then keep rank 1 in an outer query so ties stay.",
+          code: { sql: `SELECT Department, Employee, Salary
+FROM (
+  SELECT d.name AS Department, e.name AS Employee, e.salary AS Salary,
+         DENSE_RANK() OVER (PARTITION BY e.departmentId ORDER BY e.salary DESC) AS rnk
+  FROM Employee e
+  JOIN Department d ON d.id = e.departmentId
+) t
+WHERE rnk = 1
+ORDER BY Department, Employee;`, sqlSetup: `CREATE TABLE Department (id INT, name TEXT);
+CREATE TABLE Employee (id INT, name TEXT, salary INT, departmentId INT);
+INSERT INTO Department VALUES (1, 'IT'), (2, 'Sales');
+INSERT INTO Employee VALUES (1, 'Joe', 70000, 1), (2, 'Jim', 90000, 1), (3, 'Henry', 80000, 2), (4, 'Sam', 60000, 2), (5, 'Max', 90000, 1);`, result: { head: ["Department", "Employee", "Salary"], rows: [["IT", "Jim", "90000"], ["IT", "Max", "90000"], ["Sales", "Henry", "80000"]] } } },
+        { slug: "department-top-three-salaries", how: "The same query with rank 3 or better. `DENSE_RANK()` counts different salaries, not people." },
+        { slug: "product-price-at-a-given-date", how: "Drop changes after the date, number each product's rows newest first, and keep row 1. Products with no row left cost 10.",
+          code: { sql: `WITH latest AS (
+  SELECT product_id, new_price,
+         ROW_NUMBER() OVER (PARTITION BY product_id ORDER BY change_date DESC) AS rn
+  FROM Products
+  WHERE change_date <= '2019-08-16'
+)
+SELECT p.product_id, COALESCE(l.new_price, 10) AS price
+FROM (SELECT DISTINCT product_id FROM Products) p
+LEFT JOIN latest l ON l.product_id = p.product_id AND l.rn = 1
+ORDER BY p.product_id;`, sqlSetup: `CREATE TABLE Products (product_id INT, new_price INT, change_date TEXT);
+INSERT INTO Products VALUES (1, 20, '2019-08-14'), (2, 50, '2019-08-14'), (1, 30, '2019-08-15'), (1, 35, '2019-08-16'), (2, 65, '2019-08-17'), (3, 20, '2019-08-18');`, result: { head: ["product_id", "price"], rows: [["1", "35"], ["2", "50"], ["3", "10"]] } } },
+        { slug: "game-play-analysis-iv", how: "`ROW_NUMBER()` finds each player's first login and `LEAD()` reads the login after it. Count the players whose next login is one day later.",
+          code: { sql: `SELECT ROUND(1.0 * COUNT(CASE WHEN next_day = DATE(event_date, '+1 day') THEN 1 END) / COUNT(*), 2) AS fraction
+FROM (
+  SELECT event_date,
+         ROW_NUMBER()     OVER (PARTITION BY player_id ORDER BY event_date) AS rn,
+         LEAD(event_date) OVER (PARTITION BY player_id ORDER BY event_date) AS next_day
+  FROM Activity
+) t
+WHERE rn = 1;  -- in MySQL write DATE_ADD(event_date, INTERVAL 1 DAY)`, sqlSetup: `CREATE TABLE Activity (player_id INT, device_id INT, event_date TEXT, games_played INT);
+INSERT INTO Activity VALUES (1, 2, '2016-03-01', 5), (1, 2, '2016-03-02', 6), (2, 3, '2017-06-25', 1), (3, 1, '2016-03-02', 0), (3, 4, '2018-07-03', 5);`, result: { head: ["fraction"], rows: [["0.33"]] } } },
+        { slug: "count-salary-categories", how: "No window function needed: one `COUNT(*)` per category joined with `UNION ALL`, because an empty category must still show 0." },
+        { slug: "restaurant-growth", how: "Total each day first, then `SUM()` and `AVG()` over `ROWS 6 PRECEDING`, a window of 7 days. Skip the first 6 days." },
+        { slug: "consecutive-numbers", how: "`LAG(num, 1)` and `LAG(num, 2)` read the two rows before. Keep the number when all three are equal.",
+          code: { sql: `SELECT DISTINCT num AS ConsecutiveNums
+FROM (
+  SELECT num,
+         LAG(num, 1) OVER (ORDER BY id) AS prev1,
+         LAG(num, 2) OVER (ORDER BY id) AS prev2
+  FROM Logs
+) t
+WHERE num = prev1 AND num = prev2;`, sqlSetup: `CREATE TABLE Logs (id INT, num INT);
+INSERT INTO Logs VALUES (1, 1), (2, 1), (3, 1), (4, 2), (5, 1), (6, 2), (7, 2);`, result: { head: ["ConsecutiveNums"], rows: [["1"]] } } },
+      ],
     },
     {
       id: "patterns",
