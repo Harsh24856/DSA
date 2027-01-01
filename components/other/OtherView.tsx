@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, ArrowRight, ArrowSquareOut, BookOpen, Briefcase, Buildings, CaretDown, Check, Code as CodeIcon, Flask, ListBullets, WarningCircle } from "@phosphor-icons/react";
-import type { Card, Chapter, Code, Step, Table } from "@/lib/other/types";
+import type { Card, Chapter, Code, Practice, Step, Table } from "@/lib/other/types";
 import { cardKey, chapterKey, partsOf, type ChapterMeta, type SubjectMeta } from "@/lib/other";
 import { usePatterns } from "@/lib/patternStore";
 import { useStore } from "@/lib/store";
@@ -180,6 +180,26 @@ function SqlPractice() {
       <p>The same SQL problems as your daily plan, in plan order. Ticking one here ticks it everywhere.</p>
       {ready && <div>{ids.slice(0, shown).map((i) => <ProblemRow key={i} i={i} side={`#${ids.indexOf(i) + 1}`} />)}</div>}
       {ids.length > shown && <div className="flex justify-center"><button type="button" className="btn" onClick={() => setShown((n) => n + 20)}>Show more</button></div>}
+    </section>
+  );
+}
+
+/** The chapter's questions from the daily plan, each with how this chapter solves it. */
+function ChapterPractice({ list, lang, setLang }: { list: Practice[]; lang: Lang; setLang(l: Lang): void }) {
+  const { ready } = useStore();
+  return (
+    <section className="gx-slide rule" id="practice" aria-labelledby="ch-practice">
+      <h3 id="ch-practice">Practise on LeetCode</h3>
+      <p className="m-0 text-sm text-muted">These are in your daily plan too. Ticking one here ticks it everywhere.</p>
+      {ready && <ul className="m-0 grid list-none gap-4 p-0">{list.map((x) => (
+        <li key={x.slug} className="max-w-none">
+          <ProblemRow i={P.findIndex((r) => r[2] === x.slug)} />
+          <div className="grid gap-2 px-3 sm:pl-12 sm:pr-4">
+            <p className="m-0 text-sm text-muted">{inline(x.how)}</p>
+            {x.code && <details><summary className="no-count">Window function version</summary><div className="px-4 pb-4"><CodeBlock code={x.code} lang={lang} setLang={setLang} /></div></details>}
+          </div>
+        </li>
+      ))}</ul>}
     </section>
   );
 }
@@ -363,6 +383,7 @@ export function ChapterPage({ subject, chapter: ch, lesson }: { subject: Subject
           {left("lab") && visual("lab")}
           <RealWorld ch={ch} />
         </motion.article>
+        {ch.practice && <ChapterPractice list={ch.practice} lang={lang} setLang={setLang} />}
         {ch.cards.length > 0 && (
           <section className="gx-slide rule" aria-labelledby="ch-qs">
             <h3 id="ch-qs">Interview questions</h3>

@@ -47,6 +47,7 @@ const VIEWS: { name: string; path: string; open?: (p: Page) => Promise<void>; pr
   { name: "aptitude-logic", path: "/other/aptitude/seating" },
   { name: "other-chapter-code", path: "/other/oops/polymorphism" },
   ...["os/storage", "sql/nulls", "design/estimation", "design/consistency", "design/reliability", "react/perf", "aptitude/reasoning", "cn/layers", "os/sync", "dbms/acid", "dbms/concurrency", "sql/joins", "sql/windows", "oops/ctors", "oops/exceptions"].map((c) => ({ name: `other-lab-${c.replace("/", "-")}`, path: `/other/${c}` })),
+  { name: "other-sql-practice", path: "/other/sql/windows#practice", prep: async (p) => { for (const s of await p.getByText("Window function version").all()) await s.click(); } },
   { name: "revise", path: "/other/revise" },
   { name: "revise-dsa", path: "/other/revise/dsa" },
   { name: "revise-dsa-open", path: "/other/revise/dsa", prep: async (p) => { await p.getByRole("button", { name: "Open all topics" }).click(); } },

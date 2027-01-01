@@ -124,6 +124,7 @@ import { createRequire } from "node:module";
 import { geohash, matchBuy } from "./flows-design.ts";
 import { CPP_TEMPLATES } from "../revise/cpp.ts";
 import { short } from "../revise/extract.ts";
+import { P } from "../problems.ts";
 import { EXTRAS } from "../genai2/extras/index.ts";
 
 const SUBJECTS: Subject[] = [OS, DBMS, CN, SQL, OOPS, APTITUDE, SYNTAX, REACT, NODE, DESIGN];
@@ -235,7 +236,8 @@ let sqlRun = 0;
 for (const s of SUBJECTS) for (const ch of s.chapters) {
   if (ch.anim) assert.ok(FLOWS[ch.anim], `${s.id}/${ch.id}: unknown animation ${ch.anim}`);
   for (const r of ch.real ?? []) assert.ok(/^https:\/\//.test(r.url) && r.what && r.lesson, `${s.id}/${ch.id}: story ${r.who} needs a source and a takeaway`);
-  const codes: [string, Code | undefined][] = [[`${s.id}/${ch.id}`, ch.code], ...ch.cards.map((c) => [`${s.id}/${ch.id}/${c.id}`, c.code] as [string, Code | undefined])];
+  const codes: [string, Code | undefined][] = [[`${s.id}/${ch.id}`, ch.code], ...ch.cards.map((c) => [`${s.id}/${ch.id}/${c.id}`, c.code] as [string, Code | undefined]), ...(ch.practice ?? []).map((x) => [`${s.id}/${ch.id}/${x.slug}`, x.code] as [string, Code | undefined])];
+  for (const x of ch.practice ?? []) assert.ok(P.some((r) => r[2] === x.slug), `${s.id}/${ch.id}: ${x.slug} is not in the daily plan`);
   for (const [where, code] of codes) {
     if (!code) continue;
     try {
