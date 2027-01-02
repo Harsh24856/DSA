@@ -1,20 +1,25 @@
-// "Later" on the study plan: replays the postpones stored in the patterns store over the generated plan.
-// A postpone is the key `later:<ms>:<t|l>:<stream>:<day>:<item id>`: t moves that item and everything after it
-// one study day on; l moves only that item to the end of its stream. Patterns are a line of their own; System
-// Design and Gen AI are one line, one after the other, so a late chapter pushes Gen AI on instead of
-// landing on the same day as it.
+// "Move" on the study plan: replays the moves stored in the patterns store over the generated plan.
+// A move is the key `later:<ms>:<t|e|l>:<stream>:<day>:<item id>`: t moves that item and everything after it
+// one study day on; e moves them one study day earlier, never before the day the move is made; l moves only that
+// item to the end of its stream. Each stream moves alone, except that Gen AI waits for System Design's building
+// blocks: moving one of those a day moves Gen AI with it.
 import { ymd } from "./logic.ts";
 
 export type S = "P" | "G" | "D";
 export type Item = { t: string; u: string; g: string; k: string; cont: boolean; fin: boolean; w?: number };   // w: points of a pattern done that day (easy 1, medium 2, hard 3), never shown
 export type Day = { d: string; k: string; items: Partial<Record<S, { h?: number; list: Item[] }>>; rev?: [string, string] };
-export type Op = { key: string; ms: number; type: "t" | "l"; s: S; d: string; id: string };
+export type Move = "t" | "e" | "l";
+export type Op = { key: string; ms: number; type: Move; s: S; d: string; id: string };
 
 export const itemId = (it: Item) => it.k || it.u;
-export const laterKey = (type: "t" | "l", s: S, d: string, id: string) => `later:${Date.now()}:${type}:${s}:${d}:${id}`;
+export const laterKey = (type: Move, s: S, d: string, id: string) => `later:${Date.now()}:${type}:${s}:${d}:${id}`;
 
+const REPLAN = Date.parse("2027-01-02T16:10:00+05:30");
 /** Streams that got new dates, and when: their moves from before then belong to the old schedule and are ignored. */
-const REPLANNED: Partial<Record<S, number>> = { P: Date.parse("2026-12-21T12:54:00+05:30"), G: Date.parse("2026-12-25T19:50:00+05:30"), D: Date.parse("2026-12-25T19:50:00+05:30") };
+const REPLANNED: Partial<Record<S, number>> = { P: REPLAN, G: REPLAN, D: REPLAN };
+
+/** The System Design stage Gen AI waits for. */
+export const BASICS = "Building blocks";
 
 /** Points of patterns a day of `h` hours takes, one per 45 minutes. Same rule as cap in docs/plan/schedule.py. */
 export const cap = (h = 3) => (h >= 5 ? 4 : Math.max(1, Math.min(3, Math.floor((h * 4) / 3))));
@@ -45,8 +50,8 @@ export function pack(list: Item[], next: () => { h?: number; list: Item[] } | un
 export function parseOps(keys: string[]): Op[] {
   return keys.filter((k) => k.startsWith("later:")).map((key) => {
     const [, ms, type, s, d, ...id] = key.split(":");
-    return { key, ms: +ms, type: type as "t" | "l", s: s as S, d, id: id.join(":") };
-  }).filter((o) => (o.type === "t" || o.type === "l") && "PGD".includes(o.s) && o.ms >= (REPLANNED[o.s] ?? 0)).sort((a, b) => a.ms - b.ms);
+    return { key, ms: +ms, type: type as Move, s: s as S, d, id: id.join(":") };
+  }).filter((o) => "tel".includes(o.type) && "PGD".includes(o.s) && o.ms >= (REPLANNED[o.s] ?? 0)).sort((a, b) => a.ms - b.ms);
 }
 
 /** The plan with every postpone applied, in the order they were made. */
@@ -56,14 +61,15 @@ export function applyLater(days: Day[], ops: Op[]): Day[] {
   const open = days.filter((r) => r.k !== "catch" && r.k !== "revise").map((r) => r.d);
   const after = (d: string) => open.find((x) => x > d) ?? open.at(-1)!;
   const out = days.map((r) => ({ ...r, items: { ...r.items } }));
+  const before = (d: string) => open.findLast((x) => x < d) ?? "";
   const at = new Map(out.map((r) => [r.d, r]));
-  for (const line of [["P"], ["G", "D"]] as S[][]) {
-    const mine = ops.filter((o) => line.includes(o.s));
+  const basics = new Set(days.flatMap((r) => r.items.D?.list ?? []).filter((it) => it.g === BASICS).map(itemId));
+  const hit = new Set<Op>();   // moves that found their item
+  for (const s of ["P", "D", "G"] as S[]) {   // Gen AI after System Design, which it can follow
+    const mine = ops.filter((o) => o.s === s || (s === "G" && o.type !== "l" && basics.has(o.id) && hit.has(o) && !days.some((r) => r.d === o.d && r.items.G)));   // Gen AI beside it already: it does not wait
     if (!mine.length) continue;
-    const of = new Map<string, S>();   // which stream an item is from
-    for (const r of days) for (const s of line) for (const it of r.items[s]?.list ?? []) of.set(itemId(it), s);
-    // the line's sessions in order; a session keeps its day even when emptied, so a later shift can fill it
-    const ses = days.filter((r) => line.some((s) => r.items[s])).map((r) => ({ d: r.d, h: line.map((s) => r.items[s]?.h).find((h) => h), list: line.flatMap((s) => r.items[s]?.list ?? []) }));
+    // the stream's sessions in order; a session keeps its day even when emptied, so a later shift can fill it
+    const ses = days.filter((r) => r.items[s]).map((r) => ({ d: r.d, h: r.items[s]!.h, list: [...r.items[s]!.list] }));
     const grow = () => { const d = after(ses.length ? ses.at(-1)!.d : days[0].d); if (ses.at(-1)?.d === d) return false; ses.push({ d, h: undefined, list: [] }); return true; };
     // puts these items on session m, and what was there on the next one, until nothing is pushed out
     const shift = (carry: Item[], m: number) => {
@@ -73,28 +79,41 @@ export function applyLater(days: Day[], ops: Op[]): Day[] {
       }
     };
     for (const o of mine) {
-      const j = ses.findIndex((x) => x.d === o.d && x.list.some((it) => itemId(it) === o.id));
+      const along = o.s !== s;   // Gen AI moving with a building block: everything after that day
+      const j = ses.findIndex((x) => (along ? x.d > o.d && x.list.length : x.d === o.d && x.list.some((it) => itemId(it) === o.id)));
       if (j < 0) continue;   // the item has moved or the plan changed: nothing to do
-      const p = ses[j].list.findIndex((it) => itemId(it) === o.id);
-      if (o.type === "t" && o.s === "P") {
+      const p = along ? 0 : ses[j].list.findIndex((it) => itemId(it) === o.id);
+      if (o.type === "e") {
+        const made = ymd(new Date(o.ms)), prev = before(ses[j].d), to = prev > made ? prev : made;
+        if (to >= ses[j].d || !at.has(to)) continue;   // already today
+        hit.add(o);
+        const from = ses[j], tail = from.list.splice(p);
+        let n = ses.findIndex((x) => x.d >= to);
+        if (ses[n].d !== to) ses.splice(n, 0, { d: to, h: undefined, list: [] });
+        ses[n].list.push(...tail);
+        n = ses.indexOf(from);
+        if (s === "P") {   // the days after it fill up again within their limits
+          const rest = ses.slice(n).flatMap((x) => x.list.splice(0));
+          n--;
+          ses.at(-1)!.list.push(...pack(rest, () => (++n < ses.length || grow() ? ses[n] : undefined)));
+        } else for (; n + 1 < ses.length; n++) ses[n].list.push(...ses[n + 1].list.splice(0));
+      } else if (o.type === "t" && s === "P") {
         const rest = [...ses[j].list.splice(p), ...ses.slice(j + 1).flatMap((x) => x.list.splice(0))];
         let m = j;
         const left = pack(rest, () => (++m < ses.length || grow() ? ses[m] : undefined));
         ses.at(-1)!.list.push(...left);
       } else if (o.type === "t") {
+        hit.add(o);
         shift(ses[j].list.splice(p), j + 1);
       } else {
         const it = ses[j].list[p], w = ses.flatMap((x) => x.list).reduce((a, y) => a + (itemId(y) === o.id ? y.w ?? 0 : 0), 0);
         for (const x of ses) x.list = x.list.filter((y) => itemId(y) !== o.id);
-        const last = ses.findLastIndex((x) => x.list.some((y) => of.get(itemId(y)) === o.s));
-        shift([{ ...it, cont: false, fin: true, ...(o.s === "P" && { w }) }], last + 1);
+        const last = ses.findLastIndex((x) => x.list.length);
+        shift([{ ...it, cont: false, fin: true, ...(s === "P" && { w }) }], last + 1);
       }
     }
-    for (const r of out) for (const s of line) delete r.items[s];
-    for (const x of ses) for (const s of line) {
-      const list = x.list.filter((it) => of.get(itemId(it)) === s);
-      if (list.length) at.get(x.d)!.items[s] = { h: x.h, list };
-    }
+    for (const r of out) delete r.items[s];
+    for (const x of ses) if (x.list.length) at.get(x.d)!.items[s] = { h: x.h, list: x.list };
   }
   return out;
 }

@@ -50,6 +50,7 @@ for i, block in enumerate(FIRST):
 for tier in (1, 2, 3):
     for key in STUDY:
         if TIER.get(key, 2) == tier: take(key, tier)
+order.sort(key=lambda k: k == "linkedlist:6")   # moved to the end on 23 Dec
 assert sorted(order) == sorted(k for k in STUDY if k not in DONE)
 # queues of [label, url, group, tick key in the app's patterns store or "", size]: points for patterns, share of a day for the rest
 P, seen = [], set()
@@ -107,7 +108,8 @@ def kind(day):
     if day > STUDY_END: return "revise"
     return ["mon", "tue", "wed", "thu", "fri", "sat", "catch"][day.weekday()]
 
-# Two topics a day: patterns and one other, X, which is System Design until it is finished and Gen AI after that.
+# Patterns and X: System Design alone until its stage 2 is finished, then one System Design chapter and one Gen AI topic,
+# which share X's time, and whichever is left once the other is finished.
 HOURS = {"holiday": {"P": 4, "X": 3}, "light": {"P": 2, "X": 2}, **{d: {"P": 1.5, "X": 1.5} for d in ("mon", "tue", "wed", "thu", "fri")},
          "sat": {"P": 3, "X": 3}, "catch": {}, "revise": {}}
 # A point of patterns is 45 minutes, at most 3 a day (4 from 5 hours). A pattern starts only on a day it fits in, so a hard one
@@ -115,7 +117,7 @@ HOURS = {"holiday": {"P": 4, "X": 3}, "light": {"P": 2, "X": 2}, **{d: {"P": 1.5
 # lib/planLater.ts (cap, pack) repacks with the same rule when work is moved.
 cap = lambda h: 4 if h >= 5 else max(1, min(3, int(h * 4 / 3)))
 
-# The days up to the last replanning (25 Dec 2026) stay as they were; everything not on them is planned from the next day.
+# The days up to the last replanning (2 Jan 2027) stay as they were; everything not on them is planned from the next day.
 days = json.load(open(H/"past.json"))
 had = {x["u"] for r in days for v in r["items"].values() for x in v["list"] if x["fin"]}
 left = {s: [x for x in q if x[1] not in had] for s, q in Q.items()}
@@ -142,14 +144,19 @@ def patterns(h):
         if n == 3: break   # nothing beside a hard one
     return got
 
+STAGE_1_2 = [name for name, _ in d2["parts"]][:2]
 day = dt.date.fromisoformat(days[-1]["d"]) + dt.timedelta(1)
 while day <= END:
     k = kind(day); h = HOURS.get(k, {}); items = {}
+    basics = any(it[2] in STAGE_1_2 for it in left["D"])
+    both = not basics and left["D"] and left["G"]
     x = next((s for s in "DG" if left[s]), "")
     if h and left["P"]:
         ph = h["P"] + (0 if x else h["X"])   # once both are finished, patterns take their time
         items["P"] = {"h": ph, "list": patterns(ph)}
-    if h and x:
+    if h and both:
+        for s in "DG": items[s] = {"h": h["X"] / 2, "list": [item(left[s].pop(0))]}
+    elif h and x:
         q, got = left[x], []
         project = lambda it: it[1].startswith("/genai/lab/")
         topic = lambda: next((i for i, it in enumerate(q) if not project(it)), None)   # the next one that is not a project
@@ -168,21 +175,22 @@ while day <= END:
 # when each stream finishes
 assert not any(left.values()), left
 fin = {s: max(r["d"] for r in days if s in r["items"]) for s in Q}
-assert fin["D"] <= "2027-01-31", fin   # System Design by the end of January
-assert fin["G"] <= "2027-03-07", fin   # then Gen AI
+assert fin["D"] <= "2027-02-14", fin   # System Design by the middle of February
+assert fin["G"] <= "2027-03-07", fin   # Gen AI by early March
 assert fin["P"] <= "2027-04-11", fin   # patterns with a week of buffer left
 for s, q in Q.items():   # every item is finished exactly once
     assert sorted(x["u"] for r in days if s in r["items"] for x in r["items"][s]["list"] if x["fin"]) == sorted(x[1] for x in q), s
 for r in days[len(json.load(open(H/"past.json"))):]:
-    assert not ("G" in r["items"] and "D" in r["items"]), r   # never three topics on a day
+    if "G" in r["items"] and "D" in r["items"]:   # three subjects: one topic of each
+        assert len(r["items"]["G"]["list"]) == len(r["items"]["D"]["list"]) == 1 and r["items"]["D"]["list"][0]["g"] not in STAGE_1_2, r
     if "P" in r["items"]: assert 0 < sum(x["w"] for x in r["items"]["P"]["list"]) <= cap(r["items"]["P"]["h"]), r
     g = r["items"].get("G", {"list": []})["list"]
     two = g + r["items"].get("D", {"list": []})["list"]
-    if two and r["k"] in ("holiday", "light", "sat") and r["d"] not in fin.values():   # long days: two topics at least, or a project
+    if two and not ("G" in r["items"] and "D" in r["items"]) and r["k"] in ("holiday", "light", "sat") and r["d"] not in fin.values():   # long days: two topics at least, or a project
         assert len(two) >= 2 or two[0]["u"].startswith("/genai/lab/"), r
     if any(x["u"].startswith("/genai/lab/") for x in g): assert len(g) == 1, r
 out = {"days": days, "fin": fin, "count": {s: len(q) for s, q in Q.items()}}
-common = max(r["d"] for r in days for x in r["items"].get("P", {"list": []})["list"] if TIER.get(x["k"][8:]) == 1)
+common = max(r["d"] for r in days for x in r["items"].get("P", {"list": []})["list"] if TIER.get(x["k"][8:]) == 1 and x["k"] != "pattern:linkedlist:6")
 print(fin, out["count"], "common patterns by", common)
 if APP: (H/"../../lib/plan.json").write_text(json.dumps(out, separators=(",", ":")))
 else:
