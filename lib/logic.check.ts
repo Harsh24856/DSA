@@ -2,7 +2,7 @@
 import assert from "node:assert";
 import { afterRevisit, diffDays, mockPick, normQuota, pace, parse, phases, revisitsDue, TAG_TOPIC, todayPlan, upcoming, weakTopics, windowInfo, ymd, type State } from "./logic.ts";
 import { P } from "./problems.ts";
-import { applyLater, autoShift, cap, finishes, itemId, parseOps, type Day } from "./planLater.ts";
+import { applyLater, autoShift, BASICS, cap, finishes, itemId, parseOps, type Day } from "./planLater.ts";
 import { graphWalk } from "./graphWalk.ts";
 import PLAN from "./plan.json" with { type: "json" };
 import { clock, drillRound, hasPuzzle, mockLeft, nextStepOptions, oaRound, patternOptions, puzzleLines, puzzleRight, puzzleSolved, puzzleTiles } from "./practice.ts";
@@ -192,42 +192,66 @@ console.log("logic checks pass");
 }
 
 {
-  // study plan Later: patterns are one line, Gen AI then System Design another; Last keeps every item once, no ops is the plan itself
+  // study plan moves: each section moves alone, except that Gen AI waits for the building blocks; Last keeps every item once, no ops is the plan itself
   const days = PLAN.days as Day[];
   const flat = (ds: Day[], s: "P" | "G" | "D") => ds.flatMap((r) => (r.items[s]?.list ?? []).map((it) => `${r.d} ${itemId(it)}`));
   const ids = (ds: Day[], s: "P" | "G" | "D") => [...new Set(ds.flatMap((r) => (r.items[s]?.list ?? []).map(itemId)))].sort();
   assert.equal(applyLater(days, []), days);
-  // from 25 Dec a day never holds three topics, whatever is moved; a project never shares its day
+  // Gen AI never meets a building block, whatever is moved later; a project never shares Gen AI's time
   const two = (ds: Day[], why: string) => { for (const r of ds) if (r.d >= "2026-12-25") {
-    assert.ok(!(r.items.G && r.items.D), `${why}: ${r.d} holds three topics`);
+    assert.ok(!(r.items.G && r.items.D?.list.some((x) => x.g === BASICS)), `${why}: ${r.d} has Gen AI beside a building block`);
     const g = r.items.G?.list ?? [];
     assert.ok(g.length <= 3 && (g.length < 2 || !g.some((x) => x.u.startsWith("/genai/lab/"))), `${why}: ${r.d} crowds Gen AI`);
   } };
   two(days, "plan");
-  assert.ok(days.every((r) => r.d <= "2026-12-25" || !r.items.G || r.d > finishes(days).D), "Gen AI goes on after System Design");
+  for (const r of days) if (r.d >= "2027-01-05" && r.items.D) assert.deepEqual([r.items.P!.list.length > 0, r.items.D.list.length, r.items.G!.list.length], [true, 1, 1], `${r.d}: patterns, one chapter, one Gen AI topic`);
   const at = (d: string) => Date.parse(`${d}T21:00:00+05:30`);
-  const D1 = "2026-12-28", g = days.find((r) => r.d === D1)!.items.D!.list[0];
+  const D1 = "2027-01-03", g = days.find((r) => r.d === D1)!.items.D!.list[0];
   const t = applyLater(days, parseOps([`later:${at(D1)}:t:D:${D1}:${itemId(g)}`]));
   assert.deepEqual(flat(t, "P"), flat(days, "P"));
   assert.ok(!t.find((r) => r.d === D1)!.items.D, "Tomorrow empties the day from that item on");
-  assert.equal(t.find((r) => r.d === "2026-12-29")!.items.D!.list[0], g, "the item lands on the next System Design day");
+  assert.equal(t.find((r) => r.d === "2027-01-04")!.items.D!.list[0], g, "the item lands on the next System Design day");
   assert.deepEqual([ids(t, "G"), ids(t, "D")], [ids(days, "G"), ids(days, "D")]);
-  assert.ok(finishes(t).G > finishes(days).G && finishes(t).D > finishes(days).D, "System Design ends a day later and pushes Gen AI on");
+  assert.ok(finishes(t).G > finishes(days).G && finishes(t).D > finishes(days).D, "System Design ends a day later and, from a building block, pushes Gen AI on");
   two(t, "Tomorrow on System Design");
   const gl = applyLater(days, parseOps([`later:${at(D1)}:l:D:${D1}:${itemId(g)}`]));
   assert.ok(flat(gl, "D").at(-1)!.endsWith(itemId(g)) && flat(gl, "D").length === flat(days, "D").length, "Last in System Design is its last chapter");
   assert.deepEqual(ids(gl, "G"), ids(days, "G"));
-  two(gl, "Last on System Design");
-  const p = days.find((r) => r.d === "2026-12-20")?.items.P?.list[0] ?? days.find((r) => r.d === "2026-12-21")!.items.P!.list[0];
+  // once the building blocks are over, System Design and Gen AI move alone
+  const D2 = "2027-01-12", dt = applyLater(days, parseOps([`later:${at(D1)}:t:D:${D2}:${itemId(days.find((r) => r.d === D2)!.items.D!.list[0])}`]));
+  assert.deepEqual(flat(dt, "G"), flat(days, "G"));
+  assert.ok(finishes(dt).D > finishes(days).D);
+  // a day earlier: the item and everything after it, never before the day the move is made, and nothing lost
+  const on = (ds: Day[], d: string, s: "P" | "G" | "D") => (ds.find((r) => r.d === d)!.items[s]?.list ?? []).map(itemId);
+  const early = (d: string, s: "P" | "G" | "D", made: string, n = 0) => applyLater(days, parseOps([`later:${at(made)}:e:${s}:${d}:${on(days, d, s)[n]}`]));
+  const e1 = early("2027-01-13", "D", D1);
+  assert.deepEqual(on(e1, "2027-01-12", "D"), [...on(days, "2027-01-12", "D"), ...on(days, "2027-01-13", "D")]);
+  assert.deepEqual(on(e1, "2027-01-13", "D"), on(days, "2027-01-14", "D"));
+  assert.deepEqual([on(e1, "2027-01-15", "D"), on(e1, "2027-01-16", "D")], [on(days, "2027-01-16", "D"), on(days, "2027-01-18", "D")], "over a Sunday too");
+  assert.deepEqual([ids(e1, "D"), flat(e1, "G"), flat(e1, "P")], [ids(days, "D"), flat(days, "G"), flat(days, "P")]);
+  assert.ok(finishes(e1).D < finishes(days).D);
+  assert.deepEqual(early(D1, "D", D1), days.map((r) => ({ ...r, items: { ...r.items } })), "today's work has no day before it");
+  const sun = early("2027-01-11", "G", "2027-01-10");
+  assert.deepEqual([on(sun, "2027-01-10", "G"), on(sun, "2027-01-11", "G")], [on(days, "2027-01-11", "G"), on(days, "2027-01-12", "G")], "on a Sunday, Monday's work comes to today");
+  const eb = early("2027-01-04", "D", D1);
+  assert.deepEqual([on(eb, D1, "D").length, on(eb, "2027-01-04", "D"), on(eb, "2027-01-04", "G")], [4, on(days, "2027-01-05", "D"), on(days, "2027-01-05", "G")], "the last building blocks bring Gen AI forward");
+  const sum = (ds: Day[]) => ids(ds, "P").map((k) => ds.flatMap((r) => r.items.P?.list ?? []).reduce((a, x) => a + (itemId(x) === k ? x.w ?? 0 : 0), 0));
+  for (const r of days) if (r.d > D1 && r.items.P) for (const n of r.items.P.list.keys()) {
+    const e = early(r.d, "P", D1, n), to = days.findLast((x) => x.d < r.d && x.k !== "catch")!.d;
+    assert.ok(on(e, to, "P").includes(on(days, r.d, "P")[n]), `${r.d}: the pattern comes a day earlier`);
+    assert.deepEqual([ids(e, "P"), sum(e)], [ids(days, "P"), sum(days)], `${r.d}: no pattern lost or shortened`);
+    for (const x of e) if (x.d > to && x.items.P) assert.ok(x.items.P.list.reduce((a, y) => a + y.w!, 0) <= cap(x.items.P.h), `${r.d} earlier: ${x.d} is over its limit`);
+  }
+  const pRow = days.find((r) => r.d > D1 && r.items.P && r.items.P.list.length)!, p = pRow.items.P!.list[0];
   const pd = days.find((r) => r.items.P?.list.includes(p))!.d;
-  const l = applyLater(days, parseOps([`later:${Date.parse("2026-12-22T12:00:00+05:30")}:l:P:${pd}:${itemId(p)}`]));
+  const l = applyLater(days, parseOps([`later:${at(D1)}:l:P:${pd}:${itemId(p)}`]));
   assert.deepEqual(ids(l, "P"), ids(days, "P"));
   const lp = flat(l, "P");
   assert.ok(lp.at(-1)!.endsWith(itemId(p)) && lp.filter((x) => x.endsWith(" " + itemId(p))).length === 1, "Last puts the item once, at the end");
   assert.deepEqual(flat(l, "G"), flat(days, "G"));
   assert.deepEqual(applyLater(days, parseOps(["later:3:t:G:2026-12-15:nope"])), days.map((r) => ({ ...r, items: { ...r.items } })));
   // a day with no click moves its work on; two idle days push it two study days; a clicked day stays
-  const busy = days.filter((r) => r.d >= "2026-12-26" && r.items.P && r.items.D).slice(0, 3).map((r) => r.d);
+  const busy = days.filter((r) => r.d >= "2027-01-03" && r.items.P && r.items.D).slice(0, 3).map((r) => r.d);
   const a1 = autoShift(days, busy[0], busy[1], {});
   assert.deepEqual(a1.moved, [busy[0]]);
   assert.ok(!a1.days.find((r) => r.d === busy[0])!.items.P, "the idle day is emptied");
@@ -257,10 +281,10 @@ console.log("logic checks pass");
   assert.ok(!a3.find((r) => r.d === wd.d)!.items.D?.list.some((x) => itemId(x) === itemId(it)), "Tomorrow works after an idle day");
   assert.deepEqual(a3.find((r) => r.d > wd.d && r.items.D)!.items.D!.list, wd.items.D!.list, "and lands on the next study day");
   assert.deepEqual(a3.map((r) => r.items.P), a2.days.map((r) => r.items.P), "without touching Patterns");
-  // moves made on the schedule before 25 Dec are ignored, and idle days push the line on without a three-topic day
+  // moves made on the schedule before 2 Jan are ignored, and idle days push the line on without a three-topic day
   const oldG = `later:${at("2026-12-24")}:t:G:2026-12-25:genai2:cnn`;
   assert.equal(parseOps([oldG]).length, 0, "Gen AI moves made on the old schedule are ignored");
-  assert.equal(parseOps([oldG.replace(/later:\d+/, `later:${at("2026-12-25")}`)]).length, 1);
+  assert.equal(parseOps([oldG.replace(/later:\d+/, `later:${at(D1)}`)]).length, 1);
   // the store of someone who, up to `today`, ticks all the plan shows them, except on the days `keep` leaves out
   const study = (from: string, today: string, keep: (i: number) => unknown) => {
     const got: Record<string, { d: string }> = {};
@@ -268,14 +292,14 @@ console.log("logic checks pass");
       for (const v of Object.values(autoShift(days, from, d, got).days[i].items)) for (const x of v!.list) if (x.k && x.fin) got[x.k] ??= { d };
     return got;
   };
-  two(autoShift(days, "2026-12-26", "2027-02-20", study("2026-12-26", "2027-02-20", (i) => i % 5)).days, "idle days");
+  two(autoShift(days, "2027-01-03", "2027-02-20", study("2027-01-03", "2027-02-20", (i) => i % 5)).days, "idle days");
   assert.equal(new Set(days.flatMap((r) => (r.items.G?.list ?? []).map(itemId))).size, PLAN.count.G, "no Gen AI topic lost");
   assert.equal(new Set(days.flatMap((r) => (r.items.D?.list ?? []).map(itemId))).size, PLAN.count.D, "no System Design chapter lost");
   // patterns stay within the day's limit, in the plan and after any mix of moves and idle days, and a hard one is never split up needlessly or shared
-  const NEW = Date.parse("2026-12-22T12:00:00+05:30");
+  const NEW = at(D1);
   const pts = (ds: Day[]) => ds.reduce((m, r) => { for (const x of r.items.P?.list ?? []) m.set(itemId(x), (m.get(itemId(x)) ?? 0) + x.w!); return m; }, new Map<string, number>());
   const lastDay = days.findLast((r) => r.k !== "catch" && r.k !== "revise")!.d;   // work that no longer fits before revision piles up here
-  const within = (ds: Day[], why: string) => { for (const r of ds) if (r.d >= "2026-12-21" && r.items.P && (why === "plan" || r.d !== lastDay)) {
+  const within = (ds: Day[], why: string) => { for (const r of ds) if (r.d >= "2027-01-03" && r.items.P && (why === "plan" || r.d !== lastDay)) {
     const w = r.items.P.list.map((x) => x.w!), sum = w.reduce((a, b) => a + b, 0);
     assert.ok(sum > 0 && sum <= cap(r.items.P.h), `${why}: ${r.d} holds ${sum} points`);
     assert.ok(!w.includes(3) || w.length === 1, `${why}: ${r.d} shares a hard pattern's day`);
@@ -284,13 +308,13 @@ console.log("logic checks pass");
   let seed = 7;
   const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
   for (let run = 0; run < 60; run++) {
-    const today = days[14 + rnd(60)].d, keys: string[] = [];
-    const active = study("2026-12-17", today, () => rnd(20));   // a few idle days
-    let now = autoShift(days, "2026-12-17", today, active).days;
+    const today = days[23 + rnd(60)].d, keys: string[] = [];
+    const active = study("2027-01-03", today, () => rnd(20));   // a few idle days
+    let now = autoShift(days, "2027-01-03", today, active).days;
     for (let c = 0; c < 6; c++) {
       const open = now.filter((r) => r.d >= today && r.items.P), r = open[rnd(open.length - 8)], x = r.items.P!.list[rnd(r.items.P!.list.length)];
       keys.push(`later:${Date.parse(today + "T12:00:00") + c}:t:P:${r.d}:${itemId(x)}`);
-      now = autoShift(days, "2026-12-17", today, active, parseOps(keys)).days;
+      now = autoShift(days, "2027-01-03", today, active, parseOps(keys)).days;
       within(now, `run ${run}`);
       assert.deepEqual(pts(now), pts(days), "no pattern lost, added or shortened");
     }

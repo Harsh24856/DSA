@@ -11,7 +11,7 @@ import { Bar, Card, Skeleton, Stat, Stats } from "@/components/ui";
 import { PaceChart } from "@/components/charts";
 import PLAN from "@/lib/plan.json";
 import { TWISTERS } from "@/lib/twisters";
-import { AUTO_FROM, autoShift, finishes, itemId, laterKey, parseOps, type Day, type Item, type Op, type S } from "@/lib/planLater";
+import { AUTO_FROM, BASICS, autoShift, finishes, itemId, laterKey, parseOps, type Day, type Item, type Move, type Op, type S } from "@/lib/planLater";
 
 const DAYS = PLAN.days as Day[];
 const AT = Object.fromEntries(DAYS.map((r, i) => [r.d, i]));
@@ -19,7 +19,7 @@ if (TWISTERS.length < DAYS.length) throw new Error(`lib/twisters.ts has ${TWISTE
 const NAME: Record<string, string> = { P: "Patterns", G: "Gen AI", D: "System design" };
 const KIND: Record<string, string> = { holiday: "Holiday", light: "Light holiday", mon: "Class day", tue: "Class day", wed: "Class day", thu: "Class day", fri: "Class day", sat: "Saturday", catch: "Catch-up day", revise: "Revision" };
 const SLOTS: Record<string, [string, string, string][]> = {
-  // X is the day's second topic: System Design, then Gen AI, then more patterns once both are finished
+  // X is System Design, Gen AI or both in turn, then more patterns once both are finished
   holiday: [["09:00", "10:30", "Q"], ["10:45", "12:45", "P"], ["14:00", "16:00", "P"], ["16:30", "17:00", "E"], ["17:15", "17:45", "V"], ["18:15", "19:45", "X"], ["20:45", "22:15", "X"]],
   light: [["10:00", "11:30", "Q"], ["12:00", "14:00", "P"], ["16:00", "18:00", "X"], ["18:15", "18:45", "E"], ["19:00", "19:30", "V"]],
   wk: [["06:15", "07:45", "P"], ["18:00", "19:30", "Q"], ["19:45", "20:15", "E"], ["20:30", "22:00", "X"], ["22:10", "22:40", "V"]],
@@ -40,11 +40,21 @@ const fmt = (d: string, o: Intl.DateTimeFormatOptions = { weekday: "long", day: 
 const kind = (r: Day) => (!Object.keys(r.items).length && !r.rev && r.k !== "catch" ? "Buffer day" : KIND[r.k]);
 const short = (d: string) => fmt(d, { day: "numeric", month: "short" });
 
+const mins = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
+const half = (a: string, b: string) => { const m = (mins(a) + mins(b)) / 2; return `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`; };
+
 /** The day's time blocks: a finished stream's slot goes to the stream that took its time. */
 function slots(r: Day) {
   const keys = Object.keys(r.items) as S[];
   if (!keys.length && !r.rev && r.k !== "catch") return [{ s: "Q", times: [["09:00", "10:30"]] }, { s: "C", times: [["10:45", "12:45"]] }, { s: "E", times: [["14:00", "14:30"]] }, { s: "V", times: [["14:45", "15:15"]] }];   // buffer days: nothing new
-  const t = (SLOTS[r.k] ?? SLOTS.wk).map(([a, b, s]) => [a, b, s === "X" ? keys.find((x) => x !== "P") ?? "P" : s]);
+  const xs = (["D", "G"] as S[]).filter((s) => keys.includes(s)), plan = SLOTS[r.k] ?? SLOTS.wk;
+  let n = 0;
+  const t = plan.flatMap(([a, b, s]) => {
+    if (s !== "X") return [[a, b, s]];
+    if (xs.length < 2) return [[a, b, xs[0] ?? "P"]];
+    if (plan.filter((x) => x[2] === "X").length > 1) return [[a, b, xs[n++ % 2]]];
+    return [[a, half(a, b), xs[0]], [half(a, b), b, xs[1]]];   // one slot for the two of them
+  });
   const spare = keys.filter((x) => !t.some((s) => s[2] === x));
   for (const s of t) if ("PGD".includes(s[2]) && !keys.includes(s[2] as S)) s[2] = spare.shift() ?? s[2];
   const out: { s: string; times: string[][] }[] = [];
@@ -53,13 +63,15 @@ function slots(r: Day) {
     const o = out.find((x) => x.s === s);
     if (o) o.times.push([a, b]); else out.push({ s, times: [[a, b]] });
   }
-  for (const s of keys) if (!out.some((o) => o.s === s)) out.push({ s, times: [] });   // work moved here by Later, on a day with no slot for it
+  for (const s of keys) if (!out.some((o) => o.s === s)) out.push({ s, times: [] });   // work moved here, on a day with no slot for it
   return out;
 }
 
 function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
   const { done, toggle } = usePatterns();
+  const today = ymd(useStore().now);
   const [open, setOpen] = useState("");
+  const move = (type: Move, it: Item) => { setOpen(""); toggle(laterKey(type, s, d, itemId(it)), true); };
   return (
     <ul className="flex flex-col gap-2">
       {list.map((it) => { const on = !!it.k && !!done[it.k]; return (
@@ -75,11 +87,12 @@ function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
             <span className="text-xs text-muted"> {it.g}{it.fin ? "" : ", carries on next session"}</span>
             {!on && (open === itemId(it) ? (
               <span className="mt-2 flex flex-wrap gap-2">
-                <button type="button" className="btn btn-sm" onClick={() => { setOpen(""); toggle(laterKey("t", s, d, itemId(it)), true); }}>Tomorrow</button>
-                <button type="button" className="btn btn-sm" onClick={() => { setOpen(""); toggle(laterKey("l", s, d, itemId(it)), true); }}>Last</button>
+                {d > today && <button type="button" className="btn btn-sm" onClick={() => move("e", it)}>A day earlier</button>}
+                <button type="button" className="btn btn-sm" onClick={() => move("t", it)}>A day later</button>
+                <button type="button" className="btn btn-sm" onClick={() => move("l", it)}>Last</button>
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => setOpen("")}>Cancel</button>
               </span>
-            ) : <button type="button" className="btn btn-sm btn-ghost ml-2 align-middle" aria-label={`Do ${it.t} later`} onClick={() => setOpen(itemId(it))}>Later</button>)}
+            ) : <button type="button" className="btn btn-sm btn-ghost ml-2 align-middle" aria-label={`Move ${it.t}`} onClick={() => setOpen(itemId(it))}>Move</button>)}
           </span>
         </li>
       ); })}
@@ -87,9 +100,12 @@ function Items({ list, s, d }: { list: Item[]; s: S; d: string }) {
   );
 }
 
-const moveText = (o: Op) => `${DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((it) => itemId(it) === o.id)?.t ?? o.id} ${o.type === "t" ? `and what follows in ${o.s === "D" ? "System design and Gen AI" : NAME[o.s]} moved on a day` : `moved to the end of ${NAME[o.s]}`}`;
+const moveText = (o: Op) => {
+  const it = DAYS.flatMap((x) => x.items[o.s]?.list ?? []).find((x) => itemId(x) === o.id), line = it?.g === BASICS ? "System design and Gen AI" : NAME[o.s];
+  return `${it?.t ?? o.id} ${o.type === "l" ? `moved to the end of ${NAME[o.s]}` : `and what follows in ${line} moved a day ${o.type === "e" ? "earlier" : "later"}`}`;
+};
 
-/** The Later moves made on a day, each with its Undo, shown where the item used to be. */
+/** The moves made on a day, each with its Undo, shown where the item used to be. */
 function Moves({ ops, d, className }: { ops: Op[]; d: string; className: string }) {
   const { toggle } = usePatterns();
   return ops.filter((o) => o.d === d).map((o) => (
@@ -100,7 +116,7 @@ function Moves({ ops, d, className }: { ops: Op[]; d: string; className: string 
   ));
 }
 
-/** Right after a Later move: what moved, with Undo, on screen wherever the page is scrolled to. */
+/** Right after a move: what moved, with Undo, on screen wherever the page is scrolled to. */
 function LastMove({ ops }: { ops: Op[] }) {
   const { toggle } = usePatterns();
   const [since, setSince] = useState(() => Date.now());   // only moves made on this visit
@@ -162,7 +178,7 @@ export default function Plan() {
   const { ready, done } = usePatterns();
   const today = ymd(now), first = today < DAYS[0].d ? 0 : today > DAYS.at(-1)!.d ? DAYS.length - 1 : AT[today];
   const [i, setI] = useState(first);
-  // the plan with your Later moves applied; each move is a key in the patterns store, so it syncs like a tick
+  // the plan with your moves applied; each move is a key in the patterns store, so it syncs like a tick
   const ops = useMemo(() => parseOps(Object.keys(done)), [done]);
   // and whatever was not ticked on a past day moves on a day by itself
   const { days, moved } = useMemo(() => autoShift(DAYS, AUTO_FROM, today, done, ops), [ops, today, done]);
@@ -194,14 +210,14 @@ export default function Plan() {
   return (
     <div className="flex flex-col gap-6">
       <header>
-        <p className="lede">On top of the 3 daily questions, to 1 May. Patterns and one other topic a day: System Design until {short(fin.D)}, then Gen AI until {short(fin.G)}. Patterns end {short(fin.P)}.</p>
+        <p className="lede">On top of the 3 daily questions, to 1 May. Patterns every day, with System Design until {short(fin.D)} and Gen AI until {short(fin.G)}. Patterns end {short(fin.P)}.</p>
         <details className="group mt-2 max-w-prose text-sm text-muted">
           <summary className="inline-flex cursor-pointer list-none items-center gap-1 font-medium text-ink [&::-webkit-details-marker]:hidden">How this plan works<CaretDown size={14} className="transition-transform duration-300 group-open:rotate-180" aria-hidden /></summary>
           <ul className="mt-2 flex list-disc flex-col gap-1 pl-4">
             <li>Patterns go DP, graphs, trees, then the rest most asked first. What a pattern builds on comes before it, and a hard one gets more of the day.</li>
-            <li>System Design comes first. Holidays and Saturdays take at least two topics; on class days an important one has the day to itself and two lighter ones share.</li>
-            <li>Gen AI starts when System Design is done, by the same rule, and each project gets its own day. Class days take 3 hours in all.</li>
-            <li>Later moves one item, or everything from it on. Moving System Design also moves Gen AI, so they never meet on a day.</li>
+            <li>System Design has its time to itself until its building blocks are finished. After that each day has patterns, one System Design chapter and one Gen AI topic.</li>
+            <li>When System Design is finished, Gen AI takes its time too. A project is the only Gen AI work on its day. Class days take 3 hours in all.</li>
+            <li>Move puts an item a day earlier or a day later, and everything after it in that section moves with it. Last moves only that item, to the end. Gen AI waits for the building blocks, so moving one of them moves Gen AI too.</li>
             <li>What you do not tick on a day moves to the next study day on its own, with everything after it in that section.</li>
             <li>{short(BUFFER)} to 18 April is buffer, and 19 to 30 April is revision.</li>
             <li>Every day to 30 April also has 30 minutes of Stimuler and 30 minutes of voice clarity.</li>
@@ -241,7 +257,7 @@ export default function Plan() {
                       <button type="button" className="mb-2 text-left font-semibold underline-offset-2 hover:underline" onClick={() => { setI(AT[r.d]); scrollTo({ top: 0, behavior: "smooth" }); }}>
                         {fmt(r.d, { weekday: "short", day: "numeric", month: "short" })} <span className="text-xs font-normal text-muted">{kind(r)}</span>
                       </button>
-                      {r.rev ? <p className="text-sm">{r.rev[0]}</p> : r.k === "catch" || !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : moved.includes(r.d) ? "Not ticked, so its work moved on a day" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
+                      {r.rev ? <p className="text-sm">{r.rev[0]}</p> : !Object.keys(r.items).length ? <p className="text-sm text-muted">{r.k === "catch" ? "Catch-up and week review" : moved.includes(r.d) ? "Not ticked, so its work moved on a day" : "Buffer: catch up, then extra questions from the pattern practice lists"}</p>
                         : <div className="grid gap-4 md:grid-cols-2">{(["P", "G", "D"] as S[]).filter((s) => r.items[s]).map((s) => <div key={s} className="min-w-0"><p className="caption-1 mb-2 text-muted">{NAME[s]}</p><Items list={r.items[s]!.list} s={s} d={r.d} /></div>)}</div>}
                       <Moves ops={ops} d={r.d} className="mt-4" />
                     </div>
